@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -14,74 +14,76 @@
 #include "crash_exit.h"
 
 #ifdef _WIN32
-#    include <csignal>
-#    include <windows.h>
+#include <csignal>
+#include <windows.h>
 #else
-#    include <sys/signal.h>
+#include <sys/signal.h>
 #endif
 
-void yy::CrashExit::regeditSigalWork(void* handle, ExitTask&& task)
+namespace yy {
+
+void CrashExit::regeditSigalWork( void* handle, ExitTask&& task )
 {
-    std::lock_guard<std::mutex> ul(_mutex);
-    _listTask.emplace(handle, task);
+    std::scoped_lock ul( _mutex );
+    _listTask.emplace( handle, task );
 }
 
-void yy::CrashExit::removeSigaWork(void* handle)
+void CrashExit::removeSigaWork( void* handle )
 {
-    std::lock_guard<std::mutex> ul(_mutex);
-    _listTask.erase(handle);
+    std::lock_guard<std::mutex> ul( _mutex );
+    _listTask.erase( handle );
 }
 
-yy::CrashExit::~CrashExit() = default;
+CrashExit::~CrashExit() = default;
 
-void yy::CrashExit::doWork(int32_t id)
+void CrashExit::doWork( int32_t id )
 {
-    for (auto& it : _listTask)
+    for ( auto& it : _listTask )
     {
-        it.second(id);
+        it.second( id );
     }
     _listTask.clear();
 }
 
-yy::CrashExit::CrashExit()
+CrashExit::CrashExit()
 {
-    auto normalExit = []() {
+    auto normalExit = []()
+    {
         auto& crash = CrashExit::getCrashExit();
         crash.doWork();
     };
 
-    ::atexit(normalExit);
+    ::atexit( normalExit );
 
-    auto abnormalExit = [](int32_t id) {
+    auto abnormalExit = []( int32_t id )
+    {
         auto& crash = CrashExit::getCrashExit();
-        crash.doWork(id);
-        exit(id);
+        crash.doWork( id );
+        exit( id );
     };
 
 #ifdef _WIN32
     // Windows: register handlers for signals available on this platform
     uint8_t exit_group[] = {
-        SIGINT,
-        SIGILL,
-        SIGFPE,
-        SIGSEGV,
-        SIGTERM,
-        SIGABRT,
+        SIGINT, SIGILL, SIGFPE, SIGSEGV, SIGTERM, SIGABRT,
     };
 
-    for (auto i : exit_group)
+    for ( auto i : exit_group )
     {
-        ::signal(i, abnormalExit);
+        ::signal( i, abnormalExit );
     }
 
-    // Register Windows Structured Exception Handler via SetUnhandledExceptionFilter
-    // This catches access violations, etc. that don't map to C signals
+    // Register Windows Structured Exception Handler via
+    // SetUnhandledExceptionFilter This catches access violations, etc. that
+    // don't map to C signals
     ::SetUnhandledExceptionFilter(
-        [](EXCEPTION_POINTERS* ep) -> LONG {
+        []( EXCEPTION_POINTERS* ep ) -> LONG
+        {
             auto& crash = CrashExit::getCrashExit();
-            crash.doWork(static_cast<int32_t>(ep->ExceptionRecord->ExceptionCode));
+            crash.doWork(
+                static_cast<int32_t>( ep->ExceptionRecord->ExceptionCode ) );
             return EXCEPTION_EXECUTE_HANDLER;
-        });
+        } );
 #else
     // Linux: register handlers for all POSIX signals
     uint8_t exit_group[] = {
@@ -107,9 +109,10 @@ yy::CrashExit::CrashExit()
         SIGVTALRM,
     };
 
-    for (auto i : exit_group)
+    for ( auto i : exit_group )
     {
-        ::signal(i, abnormalExit);
+        ::signal( i, abnormalExit );
     }
 #endif
 }
+}  // namespace yy

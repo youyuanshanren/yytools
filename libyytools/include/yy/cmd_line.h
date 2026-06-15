@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023 Chengdu BTS
  *            All rights reserved.
  * **********************************************************************
  * @brief 解析命令行参数
@@ -22,7 +22,7 @@
  *
  *     int depth = CmdLineParser::getSysDefaultCmdLine().getArg( 1, "-d",
  *                      "--depth", "--max-depth");
- * @file    cmd_line.h
+ * @file cmd_line.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.1.1
  * @date    2023-04-21 15:59
@@ -54,21 +54,21 @@ inline T as( const std::string& self )
 template <>
 inline char as( const std::string& self )
 {
-    return self.size() == 1 ? static_cast<char>( self[ 0 ] )
+    return self.size() == 1 ? static_cast<char>( self.at( 0 ) )
                             : static_cast<char>( as<int>( self ) );
 }
 
 template <>
 inline signed char as( const std::string& self )
 {
-    return self.size() == 1 ? static_cast<signed char>( self[ 0 ] )
+    return self.size() == 1 ? static_cast<signed char>( self.at( 0 ) )
                             : static_cast<signed char>( as<int>( self ) );
 }
 
 template <>
 inline unsigned char as( const std::string& self )
 {
-    return self.size() == 1 ? static_cast<unsigned char>( self[ 0 ] )
+    return self.size() == 1 ? static_cast<unsigned char>( self.at( 0 ) )
                             : static_cast<unsigned char>( as<int>( self ) );
 }
 
@@ -173,16 +173,6 @@ public:
      * @remarks 如果key不存在则返回空字符串
      ************************************************************************/
     std::string& operator[]( const std::string& key ) { return _cmdMap[ key ]; }
-
-    /************************************************************************
-     * @brief   获取参数值
-     * @param   key
-     * @return  std::string&
-     * @date    2023-05-04 15:13
-     * **********************************************************************
-     * @remarks 如果key不存在则返回空字符串
-     ************************************************************************/
-    std::string& operator[]( std::string&& key ) { return _cmdMap[ key ]; }
 
     /************************************************************************
      * @brief   Get the Arg object

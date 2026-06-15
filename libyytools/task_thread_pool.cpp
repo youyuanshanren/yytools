@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -14,11 +14,11 @@
 #include "yy/task_thread_pool.h"
 
 #ifdef _WIN32
-#    include <windows.h>
+#include <windows.h>
 #else
-#    include <malloc.h>
-#    include <sys/syscall.h>
-#    include <unistd.h>
+#include <malloc.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 #endif
 
 #include <atomic>
@@ -40,7 +40,7 @@ namespace yy {
 
 struct TaskThreadPoolData
 {
-    DELETE_COPY_MOVE(TaskThreadPoolData)
+    DELETE_COPY_MOVE( TaskThreadPoolData )
 
     TaskThreadPoolData() = default;
 
@@ -50,46 +50,47 @@ struct TaskThreadPoolData
     {
         flag_running = true;
 #ifdef _WIN32
-        auto tid = static_cast<int64_t>(GetCurrentThreadId());
+        auto tid = static_cast<int64_t>( GetCurrentThreadId() );
 #else
-        auto tid = syscall(SYS_gettid);
+        auto tid = syscall( SYS_gettid );
 #endif
     BEGIN:
         try
         {
-            yyNotice("workrun run! TID: %ld", tid);
-            while (!flag_stop)
+            yyNotice( "workrun run! TID: %ld", tid );
+            while ( !flag_stop )
             {
                 TaskWork task;
                 {
-                    std::unique_lock<std::mutex> ul(mutex_lock);
-                    condition.wait(ul, [this]() {
-                        return !task_queue.empty() || flag_stop;
-                    });
+                    std::unique_lock<std::mutex> ul( mutex_lock );
+                    condition.wait(
+                        ul,
+                        [ this ]()
+                        { return !task_queue.empty() || flag_stop; } );
 
-                    if (flag_stop && task_queue.empty())
+                    if ( flag_stop && task_queue.empty() )
                     {
                         break;
                     }
 
-                    task = std::move(task_queue.front());
+                    task = std::move( task_queue.front() );
                     task_queue.pop_front();
                 }
 
                 task();
             }
-            yyNotice("workrun exit! TID %ld", tid);
+            yyNotice( "workrun exit! TID %ld", tid );
         }
-        catch (...)
+        catch ( ... )
         {
-            yyCritica("workrun TID %ld get exetion", tid);
+            yyCritica( "workrun TID %ld get exetion", tid );
             yy::ProcessCatchExeption();
 
-            yyNotice("restart workrun!");
+            yyNotice( "restart workrun!" );
 
 #ifndef _WIN32
             // NOTE! if use glibc, call malloc_trim ,free memory
-            malloc_trim(0);
+            malloc_trim( 0 );
 #endif
 
             // WARING!
@@ -97,11 +98,13 @@ struct TaskThreadPoolData
         }
     }
 
-    void startRun(uint32_t threadNum)
+    void startRun( uint32_t threadNum )
     {
-        for (uint32_t i = static_cast<uint32_t>(thread_pool.size()); i < threadNum; i++)
+        for ( uint32_t i = static_cast<uint32_t>( thread_pool.size() );
+              i < threadNum;
+              i++ )
         {
-            thread_pool.emplace_back([this]() { threadRun(); });
+            thread_pool.emplace_back( [ this ]() { threadRun(); } );
         }
     }
 
@@ -113,19 +116,19 @@ struct TaskThreadPoolData
 
     void waitStop()
     {
-        if (flag_running)
+        if ( flag_running )
         {
             flag_stop = true;
             condition.notify_all();
-            for (auto& thread : thread_pool)
+            for ( auto& thread : thread_pool )
             {
-                if (thread.joinable())
+                if ( thread.joinable() )
                 {
                     thread.join();
                 }
             }
             thread_pool.clear();
-            yyNotice("All thread exit!");
+            yyNotice( "All thread exit!" );
             flag_running = false;
         }
     }
@@ -133,7 +136,7 @@ struct TaskThreadPoolData
     //==============================================================
     // member data
     //==============================================================
-    std::atomic_bool flag_stop = false;
+    std::atomic_bool flag_stop    = false;
     std::atomic_bool flag_running = false;
 
     std::deque<TaskWork> task_queue;
@@ -143,20 +146,21 @@ struct TaskThreadPoolData
 };
 
 TaskThreadPool::TaskThreadPool() noexcept
-    : DATA_NEW_UNIQUE(TaskThreadPool)
-{}
+    : DATA_NEW_UNIQUE( TaskThreadPool )
+{
+}
 
-TaskThreadPool::TaskThreadPool(uint32_t threadNum) noexcept
+TaskThreadPool::TaskThreadPool( uint32_t threadNum ) noexcept
     : TaskThreadPool()
 {
-    _pdata->startRun(threadNum);
+    _pdata->startRun( threadNum );
 }
 
 TaskThreadPool::~TaskThreadPool() = default;
 
-void TaskThreadPool::startRun(uint32_t threadNum)
+void TaskThreadPool::startRun( uint32_t threadNum )
 {
-    _pdata->startRun(threadNum);
+    _pdata->startRun( threadNum );
 }
 
 void TaskThreadPool::waitStop()
@@ -171,7 +175,7 @@ void TaskThreadPool::tryStop()
 
 bool TaskThreadPool::isTaskEmpty() const
 {
-    lock_guard<mutex> lg(_pdata->mutex_lock);
+    lock_guard<mutex> lg( _pdata->mutex_lock );
     return _pdata->task_queue.empty();
 }
 
@@ -187,37 +191,37 @@ bool TaskThreadPool::isRunning() const
 
 void TaskThreadPool::clearTask()
 {
-    lock_guard<mutex> lg(_pdata->mutex_lock);
+    lock_guard<mutex> lg( _pdata->mutex_lock );
     _pdata->task_queue.clear();
 }
 
-void TaskThreadPool::pushBack(TaskWork&& task)
+void TaskThreadPool::pushBack( TaskWork&& task )
 {
     {
-        lock_guard<mutex> lg(_pdata->mutex_lock);
-        _pdata->task_queue.emplace_back(std::move(task));
+        lock_guard<mutex> lg( _pdata->mutex_lock );
+        _pdata->task_queue.emplace_back( std::move( task ) );
     }
 
     _pdata->condition.notify_all();
 }
 
-void TaskThreadPool::pushBack(const TaskWork& task)
+void TaskThreadPool::pushBack( const TaskWork& task )
 {
-    TaskWork work(task);
-    pushBack(std::move(work));
+    TaskWork work( task );
+    pushBack( std::move( work ) );
 }
 
-void TaskThreadPool::pushFront(const TaskWork& task)
+void TaskThreadPool::pushFront( const TaskWork& task )
 {
-    TaskWork work(task);
-    pushFront(std::move(work));
+    TaskWork work( task );
+    pushFront( std::move( work ) );
 }
 
-void TaskThreadPool::pushFront(TaskWork&& task)
+void TaskThreadPool::pushFront( TaskWork&& task )
 {
     {
-        lock_guard<mutex> lg(_pdata->mutex_lock);
-        _pdata->task_queue.emplace_front(std::move(task));
+        lock_guard<mutex> lg( _pdata->mutex_lock );
+        _pdata->task_queue.emplace_front( std::move( task ) );
     }
 
     _pdata->condition.notify_all();
@@ -225,13 +229,13 @@ void TaskThreadPool::pushFront(TaskWork&& task)
 
 uint32_t TaskThreadPool::getTaskNum() const
 {
-    lock_guard<mutex> lg(_pdata->mutex_lock);
-    return static_cast<uint32_t>(_pdata->task_queue.size());
+    lock_guard<mutex> lg( _pdata->mutex_lock );
+    return static_cast<uint32_t>( _pdata->task_queue.size() );
 }
 
 TaskThreadPool& TaskThreadPool::GetDefaultQueue()
 {
-    static TaskThreadPool pool(1);
+    static TaskThreadPool pool( 1 );
     return pool;
 }
 

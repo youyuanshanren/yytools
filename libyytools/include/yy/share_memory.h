@@ -1,9 +1,9 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023 Chengdu BTS
  *            All rights reserved.
  * **********************************************************************
  * @brief
- * @file    share_memory.h
+ * @file share_memory.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-21 17:27
@@ -19,25 +19,27 @@ namespace yy {
 
 class YY_API PosixShareMemory
 {
-    DELETE_COPY_MOVE(PosixShareMemory)
-    DATA_STRUCT_UNIQUE(PosixShareMemory)
+    DELETE_COPY_MOVE( PosixShareMemory )
+    DATA_STRUCT_UNIQUE( PosixShareMemory )
 
 public:
     PosixShareMemory();
     ~PosixShareMemory();
 
     /************************************************************************
-     * @brief   鍒濆鍖杙osix绫诲瀷鐨勫叡浜唴瀛?     * @param   name 鍏变韩鍐呭瓨鍚嶇О
-     * @param   size 鏁版嵁澶у皬
-     * @return  void* 杩斿洖鍏变韩鍐呭瓨鍦板潃
+     * @brief   初始化posix类型的共享内存
+     * @param   name 共享内存名称
+     * @param   size 数据大小
+     * @return  void* 返回共享内存地址
      * @date    2023-05-04 15:43
      * **********************************************************************
-     * @remarks 杩斿洖nullptr浠ｈ〃澶辫触
+     * @remarks 返回nullptr代表失败
      ************************************************************************/
-    void* init(const char* name, size_t size);
+    void* init( const char* name, size_t size );
 
     /************************************************************************
-     * @brief   妫€鏌ユ槸鍚﹀瓨鍦ㄥ叡浜唴瀛?     * @return  瀛樺湪杩斿洖true锛屼笉瀛樺湪杩斿洖false
+     * @brief   检查是否存在共享内存
+     * @return  存在返回true，不存在返回false
      * @date    2023-05-04 15:43
      * **********************************************************************
      * @remarks
@@ -45,10 +47,10 @@ public:
     [[nodiscard]] bool isCreate() const;
 
     /************************************************************************
-     * @brief   鎵嬪姩閲婃斁鍏变韩鍐呭瓨
+     * @brief   手动释放共享内存
      * @date    2023-05-04 15:44
      * **********************************************************************
-     * @remarks 閫氬父鎯呭喌涓嬩笉闇€瑕佹墜鍔ㄩ噴鏀撅紝濡傛灉绋嬪簭鏈夊紓甯稿穿婧冿紝鍙兘娌℃湁閲婃斁
+     * @remarks 通常情况下不需要手动释放，如果程序有异常崩溃，可能没有释放
      ************************************************************************/
     void release();
 };
@@ -57,8 +59,8 @@ public:
 
 class YY_API SysvShareMemory
 {
-    DELETE_COPY_MOVE(SysvShareMemory)
-    DATA_STRUCT_UNIQUE(SysvShareMemory)
+    DELETE_COPY_MOVE( SysvShareMemory )
+    DATA_STRUCT_UNIQUE( SysvShareMemory )
 
 public:
     SysvShareMemory();
@@ -66,14 +68,15 @@ public:
     ~SysvShareMemory();
 
     /************************************************************************
-     * @brief   鍒濆鍖朣ystemV绫诲瀷鍏变韩鍐呭瓨
-     * @param   key 鍏变韩鍐呭瓨閿€?     * @param   size 鏁版嵁澶у皬
-     * @return  void* 杩斿洖鍏变韩鍐呭瓨鍦板潃
+     * @brief   初始化SystemV类型共享内存
+     * @param   key 共享内存键值
+     * @param   size 数据大小
+     * @return  void* 返回共享内存地址
      * @date    2023-05-04 15:44
      * **********************************************************************
-     * @remarks 杩斿洖nullptr浠ｈ〃澶辫触
+     * @remarks 返回nullptr代表失败
      ************************************************************************/
-    void* init(int key, size_t size);
+    void* init( int key, size_t size );
 
     /************************************************************************
      * @brief   Get the Shmid object
@@ -94,7 +97,8 @@ public:
     [[nodiscard]] int getKey() const;
 
     /************************************************************************
-     * @brief   妫€鏌ユ槸鍚﹀瓨鍦ㄥ叡浜唴瀛?     * @return  瀛樺湪杩斿洖true锛屼笉瀛樺湪杩斿洖false
+     * @brief   检查是否存在共享内存
+     * @return  存在返回true，不存在返回false
      * @date    2023-05-04 15:44
      * **********************************************************************
      * @remarks
@@ -102,10 +106,10 @@ public:
     [[nodiscard]] bool isCreate() const;
 
     /************************************************************************
-     * @brief   鎵嬪姩閲婃斁鍏变韩鍐呭瓨
+     * @brief   手动释放共享内存
      * @date    2023-05-04 15:44
      * **********************************************************************
-     * @remarks 閫氬父鎯呭喌涓嬩笉闇€瑕佹墜鍔ㄩ噴鏀撅紝濡傛灉绋嬪簭鏈夊紓甯稿穿婧冿紝鍙兘娌℃湁閲婃斁
+     * @remarks 通常情况下不需要手动释放，如果程序有异常崩溃，可能没有释放
      ************************************************************************/
     void release();
 };

@@ -288,7 +288,7 @@ namespace yy {
 struct CFifoReadData
 {
     DELETE_COPY_MOVE( CFifoReadData )
-    CFifoReadData() = default;
+    CFifoReadData()  = default;
     ~CFifoReadData() = default;
 };
 

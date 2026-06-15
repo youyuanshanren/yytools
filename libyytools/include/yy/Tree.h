@@ -1,8 +1,7 @@
 ﻿/*******************************************************************************
  * @copyright
- * Copyright (c) 2024  All rights reserved.
  * *****************************************************************************
- * @brief   Tree data structure (header-only, Qt-free version using STL)
+ * @brief
  * @file    Tree.h
  * @author
  * @version 0.0.1
@@ -11,11 +10,10 @@
  * @remarks
  ******************************************************************************/
 
-#ifndef YY_TREE_H
-#define YY_TREE_H
+#ifndef TREE_H
+#define TREE_H
 
 #include <algorithm>
-#include <list>
 #include <memory>
 #include <vector>
 
@@ -43,10 +41,11 @@ public:
         {
         }
 
-        // 瑙ｅ紩鐢ㄦ搷浣滅
+        // 解引用操作符
         Ptr operator*() const { return current; }
 
-        // 鍓嶇疆閫掑鎿嶄綔绗?        Iterator& operator++()
+        // 前置递增操作符
+        Iterator& operator++()
         {
             if ( !stack.empty() )
             {
@@ -74,19 +73,22 @@ public:
             return *this;
         }
 
-        // 鍚庣疆閫掑鎿嶄綔绗?        Iterator operator++( int )
+        // 后置递增操作符
+        Iterator operator++( int )
         {
             Iterator temp = *this;
             ++( *this );
             return temp;
         }
 
-        // 鐩哥瓑姣旇緝鎿嶄綔绗?        bool operator==( const Iterator& other ) const
+        // 相等比较操作符
+        bool operator==( const Iterator& other ) const
         {
             return current == other.current;
         }
 
-        // 涓嶇瓑姣旇緝鎿嶄綔绗?        bool operator!=( const Iterator& other ) const
+        // 不等比较操作符
+        bool operator!=( const Iterator& other ) const
         {
             return !( *this == other );
         }
@@ -102,10 +104,11 @@ public:
     {
     }
 
-    // 棰勫垎閰嶅瓙鑺傜偣鏁伴噺
+    // 预分配子节点数量
     void Reserve( int size ) { children_.reserve( size ); }
 
-    // 娣诲姞瀛愯妭鐐?    void AddChild( Ptr child ) { children_.emplace_back( child ); }
+    // 添加子节点
+    void AddChild( Ptr child ) { children_.emplace_back( child ); }
 
     Ptr AddChild( const Key& key, const Value& value )
     {
@@ -114,7 +117,8 @@ public:
         return p;
     }
 
-    // 鍒犻櫎瀛愯妭鐐?    void RemoveChild( const Key& key )
+    // 删除子节点
+    void RemoveChild( const Key& key )
     {
         children_.erase( std::remove_if( children_.begin(),
                                          children_.end(),
@@ -123,21 +127,22 @@ public:
                          children_.end() );
     }
 
-    // 娓呴櫎鎵€鏈夊瓙鑺傜偣
+    // 清除所有子节点
     void Clear() { children_.clear(); }
 
-    // 鑾峰彇key
+    // 获取key
     const Key& GetKey() const { return key_; }
 
-    // 鑾峰彇value
+    // 获取value
     const Value& GetValue() const { return value_; }
 
-    // 鑾峰彇瀛愯妭鐐?    std::vector<Ptr> GetChildren() { return children_; };
+    // 获取子节点
+    std::vector<Ptr> GetChildren() { return children_; };
 
-    // 鏄惁鏈夊瓙鑺傜偣
+    // 是否有子节点
     bool HaveChildren() { return !children_.empty(); }
 
-    // 璁剧疆value
+    // 设置value
     void SetValue( const Value& value ) { value_ = value; }
 
     //=========================================================================
@@ -146,7 +151,7 @@ public:
         return std::make_shared<TreeType>( key, value );
     }
 
-    // 鍏ㄥ眬鎼滅储
+    // 全局搜索
     static Ptr FindNode( const Ptr root, const Key& key )
     {
         if ( root->key_ == key )
@@ -165,7 +170,7 @@ public:
         return nullptr;
     }
 
-    // 鍏ㄥ眬鍒犻櫎
+    // 全局删除
     static bool RemoveNode( Ptr& root, const Key& key )
     {
         if ( !root )
@@ -201,9 +206,11 @@ public:
         return false;
     }
 
-    // 杩唬鍣ㄥ紑濮?    Iterator begin() { return Iterator( std::make_shared<TreeType>( *this ) ); }
+    // 迭代器开始
+    Iterator begin() { return Iterator( std::make_shared<TreeType>( *this ) ); }
 
-    // 杩唬鍣ㄧ粨鏉?    Iterator end() { return Iterator(); }
+    // 迭代器结束
+    Iterator end() { return Iterator(); }
 
 private:
     Key key_;
@@ -211,4 +218,48 @@ private:
     std::vector<Ptr> children_;
 };
 
-#endif  // YY_TREE_H
+#if 0  // test
+#include <iostream>
+// 示例用法
+int test()
+{
+    auto root        = TreeNode<std::string, int>::GetTreeNode( "root", 0 );
+    auto child1      = root->AddChild( "child1", 1 );
+    auto child2      = root->AddChild( "child2", 2 );
+    auto grandChild1 = child1->AddChild( "grandChild1", 3 );
+
+    for ( auto noot : *root )
+    {
+        std::cout << noot->GetKey() << "  " << noot->GetValue() << "\n";
+    }
+
+    // 查找节点
+    auto foundNode =
+        TreeNode<std::string, int>::FindNode( root, "grandChild1" );
+    if ( foundNode )
+    {
+        std::cout << "Found: " << foundNode->GetKey()
+                  << ", Value: " << foundNode->GetValue() << std::endl;
+    }
+    else
+    {
+        std::cout << "Not Found" << std::endl;
+    }
+
+    // 删除节点
+    bool isRemoved = TreeNode<std::string, int>::RemoveNode( root, "child1" );
+    if ( isRemoved )
+    {
+        std::cout << "Node removed successfully." << std::endl;
+    }
+    else
+    {
+        std::cout << "Node not found or failed to remove." << std::endl;
+    }
+
+    return 0;
+}
+
+#endif
+
+#endif  // TREE_H

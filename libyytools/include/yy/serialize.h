@@ -8,7 +8,7 @@
 #include <vector>
 
 #ifdef SERIALIZE_CPP03
-#    include <algorithm>
+#include <algorithm>
 #endif
 
 //=============================================================================
@@ -25,68 +25,68 @@
 //   2. 检测 __cplusplus 宏判断 C++ 标准版本
 //   3. 检测 __cpp_* 特性宏做更精细的判断
 
-#if !defined(SERIALIZE_CPP03) && !defined(SERIALIZE_CPP14) && \
-    !defined(SERIALIZE_CPP17) && !defined(SERIALIZE_CPP20)
+#if !defined( SERIALIZE_CPP03 ) && !defined( SERIALIZE_CPP14 ) \
+    && !defined( SERIALIZE_CPP17 ) && !defined( SERIALIZE_CPP20 )
 
 // -- 自动检测 MSVC2010 (C++11 不完整) --
-#    if defined(_MSC_VER) && _MSC_VER < 1700
-#        define SERIALIZE_MSVC2010 1
-#        define SERIALIZE_CPP03    1
-#    endif
+#if defined( _MSC_VER ) && _MSC_VER < 1700
+#define SERIALIZE_MSVC2010 1
+#define SERIALIZE_CPP03    1
+#endif
 
 // -- 检测 C++20 特性 --
-#    if !defined(SERIALIZE_CPP03) && !defined(SERIALIZE_CPP14) && \
-        !defined(SERIALIZE_CPP17)
+#if !defined( SERIALIZE_CPP03 ) && !defined( SERIALIZE_CPP14 ) \
+    && !defined( SERIALIZE_CPP17 )
 // __cpp_concepts 是 C++20 concepts 的指示宏
-#        if (defined(__cpp_concepts) && __cpp_concepts >= 201907L) || \
-            (defined(_MSVC_LANG) && _MSVC_LANG >= 202002L) ||        \
-            (defined(__cplusplus) && __cplusplus >= 202002L)
-#            define SERIALIZE_CPP20 1
-#        endif
-#    endif
+#if ( defined( __cpp_concepts ) && __cpp_concepts >= 201907L ) \
+    || ( defined( _MSVC_LANG ) && _MSVC_LANG >= 202002L )      \
+    || ( defined( __cplusplus ) && __cplusplus >= 202002L )
+#define SERIALIZE_CPP20 1
+#endif
+#endif
 
 // -- 检测 C++17 特性 --
-#    if !defined(SERIALIZE_CPP03) && !defined(SERIALIZE_CPP14) &&    \
-        !defined(SERIALIZE_CPP17) && !defined(SERIALIZE_CPP20)
-#        if (defined(__cpp_if_constexpr) && __cpp_if_constexpr >= 201606L) || \
-            (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) ||                 \
-            (defined(__cplusplus) && __cplusplus >= 201703L)
-#            define SERIALIZE_CPP17 1
-#        endif
-#    endif
+#if !defined( SERIALIZE_CPP03 ) && !defined( SERIALIZE_CPP14 ) \
+    && !defined( SERIALIZE_CPP17 ) && !defined( SERIALIZE_CPP20 )
+#if ( defined( __cpp_if_constexpr ) && __cpp_if_constexpr >= 201606L ) \
+    || ( defined( _MSVC_LANG ) && _MSVC_LANG >= 201703L )              \
+    || ( defined( __cplusplus ) && __cplusplus >= 201703L )
+#define SERIALIZE_CPP17 1
+#endif
+#endif
 
 // -- 检测 C++14 特性 --
-#    if !defined(SERIALIZE_CPP03) && !defined(SERIALIZE_CPP14) &&    \
-        !defined(SERIALIZE_CPP17) && !defined(SERIALIZE_CPP20)
-#        if (defined(__cpp_generic_lambdas) && __cpp_generic_lambdas >= 201304L) || \
-            (defined(_MSVC_LANG) && _MSVC_LANG >= 201402L) ||                      \
-            (defined(__cplusplus) && __cplusplus >= 201402L)
-#            define SERIALIZE_CPP14 1
-#        endif
-#    endif
+#if !defined( SERIALIZE_CPP03 ) && !defined( SERIALIZE_CPP14 ) \
+    && !defined( SERIALIZE_CPP17 ) && !defined( SERIALIZE_CPP20 )
+#if ( defined( __cpp_generic_lambdas ) && __cpp_generic_lambdas >= 201304L ) \
+    || ( defined( _MSVC_LANG ) && _MSVC_LANG >= 201402L )                    \
+    || ( defined( __cplusplus ) && __cplusplus >= 201402L )
+#define SERIALIZE_CPP14 1
+#endif
+#endif
 
 // -- 兜底: 如果都不满足，则视为 C++11 (已包含基础支持) --
-#    if !defined(SERIALIZE_CPP03) && !defined(SERIALIZE_CPP14) && \
-        !defined(SERIALIZE_CPP17) && !defined(SERIALIZE_CPP20)
+#if !defined( SERIALIZE_CPP03 ) && !defined( SERIALIZE_CPP14 ) \
+    && !defined( SERIALIZE_CPP17 ) && !defined( SERIALIZE_CPP20 )
 // C++11 是默认基线，不需要额外宏
-#    endif
+#endif
 
 #endif  // !手动指定版本
 
 //=============================================================================
 // C++20 额外头文件
 //=============================================================================
-#if defined(SERIALIZE_CPP20)
-#    include <concepts>
-#    include <span>
-#    include <type_traits>
+#if defined( SERIALIZE_CPP20 )
+#include <concepts>
+#include <span>
+#include <type_traits>
 #endif
 
 //=============================================================================
 // C++17 额外头文件与工具
 //=============================================================================
-#if defined(SERIALIZE_CPP17) && !defined(SERIALIZE_CPP20)
-#    include <type_traits>
+#if defined( SERIALIZE_CPP17 ) && !defined( SERIALIZE_CPP20 )
+#include <type_traits>
 #endif
 
 //=============================================================================
@@ -94,7 +94,7 @@
 //=============================================================================
 
 // -- C++20: 前置声明 (concepts 需要引用 serializer/deserializer) --
-#if defined(SERIALIZE_CPP20)
+#if defined( SERIALIZE_CPP20 )
 namespace serialize {
 class serializer;
 class deserializer;
@@ -117,9 +117,11 @@ concept has_member_deserialize = requires( T& obj, deserializer& deser ) {
 };
 
 template <typename T>
-concept user_serializable = has_member_serialize<T> && has_member_deserialize<T>;
+concept user_serializable =
+    has_member_serialize<T> && has_member_deserialize<T>;
 
-// -- C++20: concept dispatch 函数声明 (实现在 serializer/deserializer 定义之后) --
+// -- C++20: concept dispatch 函数声明 (实现在 serializer/deserializer 定义之后)
+// --
 
 // serialize 分发: 优先匹配 user_serializable, 否则走 trivially_serializable
 template <typename T>
@@ -145,10 +147,10 @@ bool deserialize_dispatch( deserializer& deser, T& obj )
 #endif  // SERIALIZE_CPP20
 
 // -- C++17: if constexpr 辅助 (也可在 C++20 中使用) --
-#if defined(SERIALIZE_CPP17) || defined(SERIALIZE_CPP20)
-#    define SERIALIZE_IF_CONSTEXPR if constexpr
+#if defined( SERIALIZE_CPP17 ) || defined( SERIALIZE_CPP20 )
+#define SERIALIZE_IF_CONSTEXPR if constexpr
 #else
-#    define SERIALIZE_IF_CONSTEXPR if
+#define SERIALIZE_IF_CONSTEXPR if
 #endif
 
 // 压缩算法接口
@@ -380,7 +382,7 @@ public:
     template <typename T>
     void serialize( const T& value )
     {
-#if defined(SERIALIZE_CPP20)
+#if defined( SERIALIZE_CPP20 )
         // C++20: 通过 concept dispatch 选择实现
         detail::serialize_dispatch( *this, value );
 #else
@@ -389,7 +391,7 @@ public:
 #endif
     }
 
-#if defined(SERIALIZE_CPP20)
+#if defined( SERIALIZE_CPP20 )
     // 内部辅助: 直接追加原始数据 (供 concepts dispatch 使用)
     void append_raw( const void* data, size_t len )
     {
@@ -429,7 +431,7 @@ public:
     {
         size_t size = mp.size();
         serialize( size );
-#if defined(SERIALIZE_CPP03) || defined(SERIALIZE_MSVC2010)
+#if defined( SERIALIZE_CPP03 ) || defined( SERIALIZE_MSVC2010 )
         for ( typename std::map<K, V>::const_iterator it = mp.begin();
               it != mp.end();
               ++it )
@@ -472,7 +474,7 @@ public:
     template <typename T>
     bool deserialize( T& value )
     {
-#if defined(SERIALIZE_CPP20)
+#if defined( SERIALIZE_CPP20 )
         // C++20: 通过 concept dispatch 选择实现
         return detail::deserialize_dispatch( *this, value );
 #else
@@ -487,7 +489,7 @@ public:
 #endif
     }
 
-#if defined(SERIALIZE_CPP20)
+#if defined( SERIALIZE_CPP20 )
     // 内部辅助: 直接读取原始数据 (供 concepts dispatch 使用)
     bool read_raw( void* dst, size_t len )
     {
@@ -572,7 +574,7 @@ protected:
 // C++20: concept dispatch 函数实现
 // (必须在 serializer 和 deserializer 完整定义之后)
 //=============================================================================
-#if defined(SERIALIZE_CPP20)
+#if defined( SERIALIZE_CPP20 )
 namespace detail {
 
 // -- serialize dispatch --
@@ -629,14 +631,17 @@ bool unpack( deserializer& deser, T& obj )
 template <typename T>
 bool serialize_to_vector( const T& obj, std::vector<char>& out )
 {
-    try {
+    try
+    {
         serializer ser;
         ser.serialize( obj );
         const buffer& buf = ser.get_buffer();
         out.resize( buf.size() );
         std::memcpy( out.data(), buf.data(), buf.size() );
         return true;
-    } catch (...) {
+    }
+    catch ( ... )
+    {
         return false;
     }
 }
@@ -645,7 +650,8 @@ bool serialize_to_vector( const T& obj, std::vector<char>& out )
 template <typename T>
 bool deserialize_from_vector( T& obj, const std::vector<char>& in )
 {
-    if ( in.empty() ) {
+    if ( in.empty() )
+    {
         return false;
     }
     deserializer deser( in.data(), in.size() );
@@ -655,25 +661,29 @@ bool deserialize_from_vector( T& obj, const std::vector<char>& in )
 //=============================================================================
 // C++20: 基于 std::span 的零拷贝 API
 //=============================================================================
-#if defined(SERIALIZE_CPP20)
+#if defined( SERIALIZE_CPP20 )
 
 // -- 序列化到 std::span<char> (零拷贝视图) --
 template <typename T>
 bool serialize_to_span( const T& obj, std::span<char> out, size_t& out_size )
 {
-    try {
+    try
+    {
         serializer ser;
         ser.serialize( obj );
         const buffer& buf = ser.get_buffer();
-        out_size = buf.size();
+        out_size          = buf.size();
 
-        if ( out.size() < out_size ) {
+        if ( out.size() < out_size )
+        {
             return false;
         }
 
         std::memcpy( out.data(), buf.data(), out_size );
         return true;
-    } catch (...) {
+    }
+    catch ( ... )
+    {
         return false;
     }
 }
@@ -682,7 +692,8 @@ bool serialize_to_span( const T& obj, std::span<char> out, size_t& out_size )
 template <typename T>
 bool deserialize_from_span( T& obj, std::span<const char> in )
 {
-    if ( in.empty() ) {
+    if ( in.empty() )
+    {
         return false;
     }
     deserializer deser( in.data(), in.size() );
@@ -695,29 +706,33 @@ bool serialize_vector_to_span( const std::vector<T>& vec,
                                std::span<char> out,
                                size_t& out_size )
 {
-    try {
+    try
+    {
         serializer ser;
         ser.serialize( vec );
         const buffer& buf = ser.get_buffer();
-        out_size = buf.size();
+        out_size          = buf.size();
 
-        if ( out.size() < out_size ) {
+        if ( out.size() < out_size )
+        {
             return false;
         }
 
         std::memcpy( out.data(), buf.data(), out_size );
         return true;
-    } catch (...) {
+    }
+    catch ( ... )
+    {
         return false;
     }
 }
 
 // -- 从 std::span<const char> 反序列化 std::vector<T> --
 template <typename T>
-bool deserialize_span_to_vector( std::vector<T>& vec,
-                                 std::span<const char> in )
+bool deserialize_span_to_vector( std::vector<T>& vec, std::span<const char> in )
 {
-    if ( in.empty() ) {
+    if ( in.empty() )
+    {
         return false;
     }
     deserializer deser( in.data(), in.size() );
@@ -732,21 +747,28 @@ bool deserialize_span_to_vector( std::vector<T>& vec,
 
 // -- 序列化到外部 buffer --
 template <typename T>
-bool serialize_to_buffer( const T& obj, char* buf, size_t buf_size, size_t& out_size )
+bool serialize_to_buffer( const T& obj,
+                          char* buf,
+                          size_t buf_size,
+                          size_t& out_size )
 {
-    try {
+    try
+    {
         serializer ser;
         ser.serialize( obj );
         const buffer& src_buf = ser.get_buffer();
-        out_size = src_buf.size();
-        
-        if ( buf_size < out_size ) {
+        out_size              = src_buf.size();
+
+        if ( buf_size < out_size )
+        {
             return false;
         }
-        
+
         std::memcpy( buf, src_buf.data(), out_size );
         return true;
-    } catch (...) {
+    }
+    catch ( ... )
+    {
         return false;
     }
 }
@@ -755,7 +777,8 @@ bool serialize_to_buffer( const T& obj, char* buf, size_t buf_size, size_t& out_
 template <typename T>
 bool deserialize_from_buffer( T& obj, const char* buf, size_t buf_size )
 {
-    if ( buf == nullptr || buf_size == 0 ) {
+    if ( buf == nullptr || buf_size == 0 )
+    {
         return false;
     }
     deserializer deser( buf, buf_size );
@@ -764,30 +787,40 @@ bool deserialize_from_buffer( T& obj, const char* buf, size_t buf_size )
 
 // -- 序列化 std::vector 到外部 buffer --
 template <typename T>
-bool serialize_vector_to_buffer( const std::vector<T>& vec, char* buf, size_t buf_size, size_t& out_size )
+bool serialize_vector_to_buffer( const std::vector<T>& vec,
+                                 char* buf,
+                                 size_t buf_size,
+                                 size_t& out_size )
 {
-    try {
+    try
+    {
         serializer ser;
         ser.serialize( vec );
         const buffer& src_buf = ser.get_buffer();
-        out_size = src_buf.size();
-        
-        if ( buf_size < out_size ) {
+        out_size              = src_buf.size();
+
+        if ( buf_size < out_size )
+        {
             return false;
         }
-        
+
         std::memcpy( buf, src_buf.data(), out_size );
         return true;
-    } catch (...) {
+    }
+    catch ( ... )
+    {
         return false;
     }
 }
 
 // -- 从外部 buffer 反序列化 std::vector --
 template <typename T>
-bool deserialize_buffer_to_vector( std::vector<T>& vec, const char* buf, size_t buf_size )
+bool deserialize_buffer_to_vector( std::vector<T>& vec,
+                                   const char* buf,
+                                   size_t buf_size )
 {
-    if ( buf == nullptr || buf_size == 0 ) {
+    if ( buf == nullptr || buf_size == 0 )
+    {
         return false;
     }
     deserializer deser( buf, buf_size );
@@ -800,60 +833,73 @@ bool deserialize_buffer_to_vector( std::vector<T>& vec, const char* buf, size_t 
 
 // -- vector<char> 版本 --
 template <typename T>
-bool write(const T& obj, std::vector<char>& out) {
-    return serialize_to_vector(obj, out);
+bool write( const T& obj, std::vector<char>& out )
+{
+    return serialize_to_vector( obj, out );
 }
 
 template <typename T>
-bool read(T& obj, const std::vector<char>& in) {
-    return deserialize_from_vector(obj, in);
+bool read( T& obj, const std::vector<char>& in )
+{
+    return deserialize_from_vector( obj, in );
 }
 
 // -- 指针+大小版本 --
 template <typename T>
-bool write(const T& obj, char* buf, size_t buf_size, size_t& out_size) {
-    return serialize_to_buffer(obj, buf, buf_size, out_size);
+bool write( const T& obj, char* buf, size_t buf_size, size_t& out_size )
+{
+    return serialize_to_buffer( obj, buf, buf_size, out_size );
 }
 
 template <typename T>
-bool read(T& obj, const char* buf, size_t buf_size) {
-    return deserialize_from_buffer(obj, buf, buf_size);
+bool read( T& obj, const char* buf, size_t buf_size )
+{
+    return deserialize_from_buffer( obj, buf, buf_size );
 }
 
 // -- vector 指针+大小版本 --
 template <typename T>
-bool write(const std::vector<T>& vec, char* buf, size_t buf_size, size_t& out_size) {
-    return serialize_vector_to_buffer(vec, buf, buf_size, out_size);
+bool write( const std::vector<T>& vec,
+            char* buf,
+            size_t buf_size,
+            size_t& out_size )
+{
+    return serialize_vector_to_buffer( vec, buf, buf_size, out_size );
 }
 
 template <typename T>
-bool read(std::vector<T>& vec, const char* buf, size_t buf_size) {
-    return deserialize_buffer_to_vector(vec, buf, buf_size);
+bool read( std::vector<T>& vec, const char* buf, size_t buf_size )
+{
+    return deserialize_buffer_to_vector( vec, buf, buf_size );
 }
 
 //=============================================================================
 // C++20: std::span 版本的 write/read
 //=============================================================================
-#if defined(SERIALIZE_CPP20)
+#if defined( SERIALIZE_CPP20 )
 
 template <typename T>
-bool write(const T& obj, std::span<char> out, size_t& out_size) {
-    return serialize_to_span(obj, out, out_size);
+bool write( const T& obj, std::span<char> out, size_t& out_size )
+{
+    return serialize_to_span( obj, out, out_size );
 }
 
 template <typename T>
-bool read(T& obj, std::span<const char> in) {
-    return deserialize_from_span(obj, in);
+bool read( T& obj, std::span<const char> in )
+{
+    return deserialize_from_span( obj, in );
 }
 
 template <typename T>
-bool write(const std::vector<T>& vec, std::span<char> out, size_t& out_size) {
-    return serialize_vector_to_span(vec, out, out_size);
+bool write( const std::vector<T>& vec, std::span<char> out, size_t& out_size )
+{
+    return serialize_vector_to_span( vec, out, out_size );
 }
 
 template <typename T>
-bool read(std::vector<T>& vec, std::span<const char> in) {
-    return deserialize_span_to_vector(vec, in);
+bool read( std::vector<T>& vec, std::span<const char> in )
+{
+    return deserialize_span_to_vector( vec, in );
 }
 
 #endif  // SERIALIZE_CPP20
@@ -862,23 +908,31 @@ bool read(std::vector<T>& vec, std::span<const char> in) {
 // 获取序列化大小
 //=============================================================================
 template <typename T>
-size_t size_of(const T& obj) {
-    try {
+size_t size_of( const T& obj )
+{
+    try
+    {
         serializer ser;
-        ser.serialize(obj);
+        ser.serialize( obj );
         return ser.get_buffer().size();
-    } catch (...) {
+    }
+    catch ( ... )
+    {
         return 0;
     }
 }
 
 template <typename T>
-size_t size_of(const std::vector<T>& vec) {
-    try {
+size_t size_of( const std::vector<T>& vec )
+{
+    try
+    {
         serializer ser;
-        ser.serialize(vec);
+        ser.serialize( vec );
         return ser.get_buffer().size();
-    } catch (...) {
+    }
+    catch ( ... )
+    {
         return 0;
     }
 }
@@ -1081,123 +1135,2528 @@ protected:
 //       通过 MSVC 兼容的 EXPAND 技巧确保正确展开。
 //---------------------------------------------------------------------
 
+// 参数计数: N 个参数 + 逆序序列 → 第 N 个位置的值恰好是 N
+#define XS_NARG( ... )     \
+    XS_NARG_( __VA_ARGS__, \
+              32,          \
+              31,          \
+              30,          \
+              29,          \
+              28,          \
+              27,          \
+              26,          \
+              25,          \
+              24,          \
+              23,          \
+              22,          \
+              21,          \
+              20,          \
+              19,          \
+              18,          \
+              17,          \
+              16,          \
+              15,          \
+              14,          \
+              13,          \
+              12,          \
+              11,          \
+              10,          \
+              9,           \
+              8,           \
+              7,           \
+              6,           \
+              5,           \
+              4,           \
+              3,           \
+              2,           \
+              1,           \
+              0 )
+#define XS_NARG_( ... ) XS_ARG_N( __VA_ARGS__ )
+#define XS_ARG_N( _1,   \
+                  _2,   \
+                  _3,   \
+                  _4,   \
+                  _5,   \
+                  _6,   \
+                  _7,   \
+                  _8,   \
+                  _9,   \
+                  _10,  \
+                  _11,  \
+                  _12,  \
+                  _13,  \
+                  _14,  \
+                  _15,  \
+                  _16,  \
+                  _17,  \
+                  _18,  \
+                  _19,  \
+                  _20,  \
+                  _21,  \
+                  _22,  \
+                  _23,  \
+                  _24,  \
+                  _25,  \
+                  _26,  \
+                  _27,  \
+                  _28,  \
+                  _29,  \
+                  _30,  \
+                  _31,  \
+                  _32,  \
+                  N,    \
+                  ... ) \
+    N
+
 // XS_CONCAT: 宏拼接
-#define XS_CONCAT(a, b)   XS_CONCAT_(a, b)
-#define XS_CONCAT_(a, b)  a ## b
+#define XS_CONCAT( a, b )  XS_CONCAT_( a, b )
+#define XS_CONCAT_( a, b ) a##b
 
 // 强制 MSVC 展开 __VA_ARGS__
-#define XS_EXPAND(...)  __VA_ARGS__
-
-// 参数计数: 利用 MSVC 兼容的 "placeholder + __VA_ARGS__ + 逆序" 模式
-// 原理: 将 __VA_ARGS__ 包裹在 placeholder 序列中，通过取第 N 个占位符得到参数个数
-// 注意: 不能用 XS_ARG_N 取 __VA_ARGS__ 的最后一个元素，因为 MSVC 传统预处理器
-//       在 __VA_ARGS__ 展开后不会重新扫描参数列表。
-//       改用 "固定位置取值" 策略: XS_ARG_N_32(_,_,_,...,N,...) 取第33个参数
-#define XS_NARG(...) \
-    XS_EXPAND(XS_ARG_N(__VA_ARGS__, 32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1,0))
-#define XS_ARG_N( \
-     _1, _2, _3, _4, _5, _6, _7, _8, _9,_10, \
-    _11,_12,_13,_14,_15,_16,_17,_18,_19,_20, \
-    _21,_22,_23,_24,_25,_26,_27,_28,_29,_30, \
-    _31,_32, N, ...) N
+#define XS_EXPAND( ... ) __VA_ARGS__
 
 // XSER_OUT_SER / XSER_OUT_DESER: 展开 N 个成员的序列化/反序列化代码
-#define XSER_OUT_SER(N, ...)   XS_CONCAT(XS_SER_, N)(__VA_ARGS__)
-#define XSER_OUT_DESER(N, ...) XS_CONCAT(XS_DESER_, N)(__VA_ARGS__)
+// 通过 XS_EXPAND + 中间宏确保 MSVC 正确展开
+#define XSER_OUT_SER( N, Type, ... )   XS_CONCAT( XS_SER_, N )( __VA_ARGS__ )
+#define XSER_OUT_DESER( N, Type, ... ) XS_CONCAT( XS_DESER_, N )( __VA_ARGS__ )
 
 // XSER_OUT: 自动计数 → 调度
-// 使用 XS_EXPAND 包裹整个 XSER_OUT_IMPL 调用，确保 MSVC 先完全展开 XS_NARG
-// 然后再将结果传给 XSER_OUT_IMPL
-#define XSER_OUT(Type, ...) \
-    XS_EXPAND(XSER_OUT_IMPL(XS_NARG(__VA_ARGS__), Type, __VA_ARGS__))
-#define XSER_OUT_IMPL(N, Type, ...)                                   \
-    template <> void serialize::serializer::serialize(const Type& obj) { \
-        XSER_OUT_SER(N, __VA_ARGS__)                                   \
-    }                                                                   \
-    template <> bool serialize::deserializer::deserialize(Type& obj) {  \
-        XSER_OUT_DESER(N, __VA_ARGS__)                                  \
-        return true;                                                    \
+// 两层间接调用，确保 MSVC 先展开 XS_NARG 再传给 XSER_OUT_SER/DESER
+#define XSER_OUT( Type, ... ) \
+    XSER_OUT_IMPL( XS_NARG( __VA_ARGS__ ), Type, __VA_ARGS__ )
+#define XSER_OUT_IMPL( N, Type, ... )                        \
+    template <>                                              \
+    void serialize::serializer::serialize( const Type& obj ) \
+    {                                                        \
+        XS_EXPAND( XSER_OUT_SER( N, Type, __VA_ARGS__ ) )    \
+    }                                                        \
+    template <>                                              \
+    bool serialize::deserializer::deserialize( Type& obj )   \
+    {                                                        \
+        XS_EXPAND( XSER_OUT_DESER( N, Type, __VA_ARGS__ ) )  \
+        return true;                                         \
     }
 
 //---------------------------------------------------------------------
 // 预定义的 1~32 成员展开宏 (XS_SER_N / XS_DESER_N)
 //---------------------------------------------------------------------
-#define XS_SER_1(m1)       this->serialize(obj.m1);
-#define XS_SER_2(m1,m2)    this->serialize(obj.m1); this->serialize(obj.m2);
-#define XS_SER_3(m1,m2,m3) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3);
-#define XS_SER_4(m1,m2,m3,m4) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4);
-#define XS_SER_5(m1,m2,m3,m4,m5) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5);
-#define XS_SER_6(m1,m2,m3,m4,m5,m6) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6);
-#define XS_SER_7(m1,m2,m3,m4,m5,m6,m7) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7);
-#define XS_SER_8(m1,m2,m3,m4,m5,m6,m7,m8) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8);
-#define XS_SER_9(m1,m2,m3,m4,m5,m6,m7,m8,m9) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9);
-#define XS_SER_10(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10);
-#define XS_SER_11(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11);
-#define XS_SER_12(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12);
-#define XS_SER_13(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13);
-#define XS_SER_14(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14);
-#define XS_SER_15(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15);
-#define XS_SER_16(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16);
-#define XS_SER_17(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17);
-#define XS_SER_18(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18);
-#define XS_SER_19(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19);
-#define XS_SER_20(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20);
-#define XS_SER_21(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21);
-#define XS_SER_22(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22);
-#define XS_SER_23(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23);
-#define XS_SER_24(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24);
-#define XS_SER_25(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24); this->serialize(obj.m25);
-#define XS_SER_26(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24); this->serialize(obj.m25); this->serialize(obj.m26);
-#define XS_SER_27(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24); this->serialize(obj.m25); this->serialize(obj.m26); this->serialize(obj.m27);
-#define XS_SER_28(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24); this->serialize(obj.m25); this->serialize(obj.m26); this->serialize(obj.m27); this->serialize(obj.m28);
-#define XS_SER_29(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28,m29) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24); this->serialize(obj.m25); this->serialize(obj.m26); this->serialize(obj.m27); this->serialize(obj.m28); this->serialize(obj.m29);
-#define XS_SER_30(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28,m29,m30) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24); this->serialize(obj.m25); this->serialize(obj.m26); this->serialize(obj.m27); this->serialize(obj.m28); this->serialize(obj.m29); this->serialize(obj.m30);
-#define XS_SER_31(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28,m29,m30,m31) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24); this->serialize(obj.m25); this->serialize(obj.m26); this->serialize(obj.m27); this->serialize(obj.m28); this->serialize(obj.m29); this->serialize(obj.m30); this->serialize(obj.m31);
-#define XS_SER_32(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28,m29,m30,m31,m32) this->serialize(obj.m1); this->serialize(obj.m2); this->serialize(obj.m3); this->serialize(obj.m4); this->serialize(obj.m5); this->serialize(obj.m6); this->serialize(obj.m7); this->serialize(obj.m8); this->serialize(obj.m9); this->serialize(obj.m10); this->serialize(obj.m11); this->serialize(obj.m12); this->serialize(obj.m13); this->serialize(obj.m14); this->serialize(obj.m15); this->serialize(obj.m16); this->serialize(obj.m17); this->serialize(obj.m18); this->serialize(obj.m19); this->serialize(obj.m20); this->serialize(obj.m21); this->serialize(obj.m22); this->serialize(obj.m23); this->serialize(obj.m24); this->serialize(obj.m25); this->serialize(obj.m26); this->serialize(obj.m27); this->serialize(obj.m28); this->serialize(obj.m29); this->serialize(obj.m30); this->serialize(obj.m31); this->serialize(obj.m32);
+#define XS_SER_1( m1 ) this->serialize( obj.m1 );
+#define XS_SER_2( m1, m2 )     \
+    this->serialize( obj.m1 ); \
+    this->serialize( obj.m2 );
+#define XS_SER_3( m1, m2, m3 ) \
+    this->serialize( obj.m1 ); \
+    this->serialize( obj.m2 ); \
+    this->serialize( obj.m3 );
+#define XS_SER_4( m1, m2, m3, m4 ) \
+    this->serialize( obj.m1 );     \
+    this->serialize( obj.m2 );     \
+    this->serialize( obj.m3 );     \
+    this->serialize( obj.m4 );
+#define XS_SER_5( m1, m2, m3, m4, m5 ) \
+    this->serialize( obj.m1 );         \
+    this->serialize( obj.m2 );         \
+    this->serialize( obj.m3 );         \
+    this->serialize( obj.m4 );         \
+    this->serialize( obj.m5 );
+#define XS_SER_6( m1, m2, m3, m4, m5, m6 ) \
+    this->serialize( obj.m1 );             \
+    this->serialize( obj.m2 );             \
+    this->serialize( obj.m3 );             \
+    this->serialize( obj.m4 );             \
+    this->serialize( obj.m5 );             \
+    this->serialize( obj.m6 );
+#define XS_SER_7( m1, m2, m3, m4, m5, m6, m7 ) \
+    this->serialize( obj.m1 );                 \
+    this->serialize( obj.m2 );                 \
+    this->serialize( obj.m3 );                 \
+    this->serialize( obj.m4 );                 \
+    this->serialize( obj.m5 );                 \
+    this->serialize( obj.m6 );                 \
+    this->serialize( obj.m7 );
+#define XS_SER_8( m1, m2, m3, m4, m5, m6, m7, m8 ) \
+    this->serialize( obj.m1 );                     \
+    this->serialize( obj.m2 );                     \
+    this->serialize( obj.m3 );                     \
+    this->serialize( obj.m4 );                     \
+    this->serialize( obj.m5 );                     \
+    this->serialize( obj.m6 );                     \
+    this->serialize( obj.m7 );                     \
+    this->serialize( obj.m8 );
+#define XS_SER_9( m1, m2, m3, m4, m5, m6, m7, m8, m9 ) \
+    this->serialize( obj.m1 );                         \
+    this->serialize( obj.m2 );                         \
+    this->serialize( obj.m3 );                         \
+    this->serialize( obj.m4 );                         \
+    this->serialize( obj.m5 );                         \
+    this->serialize( obj.m6 );                         \
+    this->serialize( obj.m7 );                         \
+    this->serialize( obj.m8 );                         \
+    this->serialize( obj.m9 );
+#define XS_SER_10( m1, m2, m3, m4, m5, m6, m7, m8, m9, m10 ) \
+    this->serialize( obj.m1 );                               \
+    this->serialize( obj.m2 );                               \
+    this->serialize( obj.m3 );                               \
+    this->serialize( obj.m4 );                               \
+    this->serialize( obj.m5 );                               \
+    this->serialize( obj.m6 );                               \
+    this->serialize( obj.m7 );                               \
+    this->serialize( obj.m8 );                               \
+    this->serialize( obj.m9 );                               \
+    this->serialize( obj.m10 );
+#define XS_SER_11( m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11 ) \
+    this->serialize( obj.m1 );                                    \
+    this->serialize( obj.m2 );                                    \
+    this->serialize( obj.m3 );                                    \
+    this->serialize( obj.m4 );                                    \
+    this->serialize( obj.m5 );                                    \
+    this->serialize( obj.m6 );                                    \
+    this->serialize( obj.m7 );                                    \
+    this->serialize( obj.m8 );                                    \
+    this->serialize( obj.m9 );                                    \
+    this->serialize( obj.m10 );                                   \
+    this->serialize( obj.m11 );
+#define XS_SER_12( m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12 ) \
+    this->serialize( obj.m1 );                                         \
+    this->serialize( obj.m2 );                                         \
+    this->serialize( obj.m3 );                                         \
+    this->serialize( obj.m4 );                                         \
+    this->serialize( obj.m5 );                                         \
+    this->serialize( obj.m6 );                                         \
+    this->serialize( obj.m7 );                                         \
+    this->serialize( obj.m8 );                                         \
+    this->serialize( obj.m9 );                                         \
+    this->serialize( obj.m10 );                                        \
+    this->serialize( obj.m11 );                                        \
+    this->serialize( obj.m12 );
+#define XS_SER_13( m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13 ) \
+    this->serialize( obj.m1 );                                              \
+    this->serialize( obj.m2 );                                              \
+    this->serialize( obj.m3 );                                              \
+    this->serialize( obj.m4 );                                              \
+    this->serialize( obj.m5 );                                              \
+    this->serialize( obj.m6 );                                              \
+    this->serialize( obj.m7 );                                              \
+    this->serialize( obj.m8 );                                              \
+    this->serialize( obj.m9 );                                              \
+    this->serialize( obj.m10 );                                             \
+    this->serialize( obj.m11 );                                             \
+    this->serialize( obj.m12 );                                             \
+    this->serialize( obj.m13 );
+#define XS_SER_14(                                                \
+    m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14 ) \
+    this->serialize( obj.m1 );                                    \
+    this->serialize( obj.m2 );                                    \
+    this->serialize( obj.m3 );                                    \
+    this->serialize( obj.m4 );                                    \
+    this->serialize( obj.m5 );                                    \
+    this->serialize( obj.m6 );                                    \
+    this->serialize( obj.m7 );                                    \
+    this->serialize( obj.m8 );                                    \
+    this->serialize( obj.m9 );                                    \
+    this->serialize( obj.m10 );                                   \
+    this->serialize( obj.m11 );                                   \
+    this->serialize( obj.m12 );                                   \
+    this->serialize( obj.m13 );                                   \
+    this->serialize( obj.m14 );
+#define XS_SER_15(                                                     \
+    m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15 ) \
+    this->serialize( obj.m1 );                                         \
+    this->serialize( obj.m2 );                                         \
+    this->serialize( obj.m3 );                                         \
+    this->serialize( obj.m4 );                                         \
+    this->serialize( obj.m5 );                                         \
+    this->serialize( obj.m6 );                                         \
+    this->serialize( obj.m7 );                                         \
+    this->serialize( obj.m8 );                                         \
+    this->serialize( obj.m9 );                                         \
+    this->serialize( obj.m10 );                                        \
+    this->serialize( obj.m11 );                                        \
+    this->serialize( obj.m12 );                                        \
+    this->serialize( obj.m13 );                                        \
+    this->serialize( obj.m14 );                                        \
+    this->serialize( obj.m15 );
+#define XS_SER_16(                                                          \
+    m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16 ) \
+    this->serialize( obj.m1 );                                              \
+    this->serialize( obj.m2 );                                              \
+    this->serialize( obj.m3 );                                              \
+    this->serialize( obj.m4 );                                              \
+    this->serialize( obj.m5 );                                              \
+    this->serialize( obj.m6 );                                              \
+    this->serialize( obj.m7 );                                              \
+    this->serialize( obj.m8 );                                              \
+    this->serialize( obj.m9 );                                              \
+    this->serialize( obj.m10 );                                             \
+    this->serialize( obj.m11 );                                             \
+    this->serialize( obj.m12 );                                             \
+    this->serialize( obj.m13 );                                             \
+    this->serialize( obj.m14 );                                             \
+    this->serialize( obj.m15 );                                             \
+    this->serialize( obj.m16 );
+#define XS_SER_17( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 );
+#define XS_SER_18( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 );
+#define XS_SER_19( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 );
+#define XS_SER_20( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 );
+#define XS_SER_21( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 );
+#define XS_SER_22( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 );
+#define XS_SER_23( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 );
+#define XS_SER_24( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 );
+#define XS_SER_25( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24,         \
+                   m25 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 ); \
+    this->serialize( obj.m25 );
+#define XS_SER_26( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24,         \
+                   m25,         \
+                   m26 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 ); \
+    this->serialize( obj.m25 ); \
+    this->serialize( obj.m26 );
+#define XS_SER_27( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24,         \
+                   m25,         \
+                   m26,         \
+                   m27 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 ); \
+    this->serialize( obj.m25 ); \
+    this->serialize( obj.m26 ); \
+    this->serialize( obj.m27 );
+#define XS_SER_28( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24,         \
+                   m25,         \
+                   m26,         \
+                   m27,         \
+                   m28 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 ); \
+    this->serialize( obj.m25 ); \
+    this->serialize( obj.m26 ); \
+    this->serialize( obj.m27 ); \
+    this->serialize( obj.m28 );
+#define XS_SER_29( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24,         \
+                   m25,         \
+                   m26,         \
+                   m27,         \
+                   m28,         \
+                   m29 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 ); \
+    this->serialize( obj.m25 ); \
+    this->serialize( obj.m26 ); \
+    this->serialize( obj.m27 ); \
+    this->serialize( obj.m28 ); \
+    this->serialize( obj.m29 );
+#define XS_SER_30( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24,         \
+                   m25,         \
+                   m26,         \
+                   m27,         \
+                   m28,         \
+                   m29,         \
+                   m30 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 ); \
+    this->serialize( obj.m25 ); \
+    this->serialize( obj.m26 ); \
+    this->serialize( obj.m27 ); \
+    this->serialize( obj.m28 ); \
+    this->serialize( obj.m29 ); \
+    this->serialize( obj.m30 );
+#define XS_SER_31( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24,         \
+                   m25,         \
+                   m26,         \
+                   m27,         \
+                   m28,         \
+                   m29,         \
+                   m30,         \
+                   m31 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 ); \
+    this->serialize( obj.m25 ); \
+    this->serialize( obj.m26 ); \
+    this->serialize( obj.m27 ); \
+    this->serialize( obj.m28 ); \
+    this->serialize( obj.m29 ); \
+    this->serialize( obj.m30 ); \
+    this->serialize( obj.m31 );
+#define XS_SER_32( m1,          \
+                   m2,          \
+                   m3,          \
+                   m4,          \
+                   m5,          \
+                   m6,          \
+                   m7,          \
+                   m8,          \
+                   m9,          \
+                   m10,         \
+                   m11,         \
+                   m12,         \
+                   m13,         \
+                   m14,         \
+                   m15,         \
+                   m16,         \
+                   m17,         \
+                   m18,         \
+                   m19,         \
+                   m20,         \
+                   m21,         \
+                   m22,         \
+                   m23,         \
+                   m24,         \
+                   m25,         \
+                   m26,         \
+                   m27,         \
+                   m28,         \
+                   m29,         \
+                   m30,         \
+                   m31,         \
+                   m32 )        \
+    this->serialize( obj.m1 );  \
+    this->serialize( obj.m2 );  \
+    this->serialize( obj.m3 );  \
+    this->serialize( obj.m4 );  \
+    this->serialize( obj.m5 );  \
+    this->serialize( obj.m6 );  \
+    this->serialize( obj.m7 );  \
+    this->serialize( obj.m8 );  \
+    this->serialize( obj.m9 );  \
+    this->serialize( obj.m10 ); \
+    this->serialize( obj.m11 ); \
+    this->serialize( obj.m12 ); \
+    this->serialize( obj.m13 ); \
+    this->serialize( obj.m14 ); \
+    this->serialize( obj.m15 ); \
+    this->serialize( obj.m16 ); \
+    this->serialize( obj.m17 ); \
+    this->serialize( obj.m18 ); \
+    this->serialize( obj.m19 ); \
+    this->serialize( obj.m20 ); \
+    this->serialize( obj.m21 ); \
+    this->serialize( obj.m22 ); \
+    this->serialize( obj.m23 ); \
+    this->serialize( obj.m24 ); \
+    this->serialize( obj.m25 ); \
+    this->serialize( obj.m26 ); \
+    this->serialize( obj.m27 ); \
+    this->serialize( obj.m28 ); \
+    this->serialize( obj.m29 ); \
+    this->serialize( obj.m30 ); \
+    this->serialize( obj.m31 ); \
+    this->serialize( obj.m32 );
 
-#define XS_DESER_1(m1)       if(!this->deserialize(obj.m1))return false;
-#define XS_DESER_2(m1,m2)    if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false;
-#define XS_DESER_3(m1,m2,m3) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false;
-#define XS_DESER_4(m1,m2,m3,m4) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false;
-#define XS_DESER_5(m1,m2,m3,m4,m5) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false;
-#define XS_DESER_6(m1,m2,m3,m4,m5,m6) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false;
-#define XS_DESER_7(m1,m2,m3,m4,m5,m6,m7) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false;
-#define XS_DESER_8(m1,m2,m3,m4,m5,m6,m7,m8) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false;
-#define XS_DESER_9(m1,m2,m3,m4,m5,m6,m7,m8,m9) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false;
-#define XS_DESER_10(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false;
-#define XS_DESER_11(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false;
-#define XS_DESER_12(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false;
-#define XS_DESER_13(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false;
-#define XS_DESER_14(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false;
-#define XS_DESER_15(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false;
-#define XS_DESER_16(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false;
-#define XS_DESER_17(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false;
-#define XS_DESER_18(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false;
-#define XS_DESER_19(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false;
-#define XS_DESER_20(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false;
-#define XS_DESER_21(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false;
-#define XS_DESER_22(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false;
-#define XS_DESER_23(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false;
-#define XS_DESER_24(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false;
-#define XS_DESER_25(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false; if(!this->deserialize(obj.m25))return false;
-#define XS_DESER_26(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false; if(!this->deserialize(obj.m25))return false; if(!this->deserialize(obj.m26))return false;
-#define XS_DESER_27(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false; if(!this->deserialize(obj.m25))return false; if(!this->deserialize(obj.m26))return false; if(!this->deserialize(obj.m27))return false;
-#define XS_DESER_28(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false; if(!this->deserialize(obj.m25))return false; if(!this->deserialize(obj.m26))return false; if(!this->deserialize(obj.m27))return false; if(!this->deserialize(obj.m28))return false;
-#define XS_DESER_29(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28,m29) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false; if(!this->deserialize(obj.m25))return false; if(!this->deserialize(obj.m26))return false; if(!this->deserialize(obj.m27))return false; if(!this->deserialize(obj.m28))return false; if(!this->deserialize(obj.m29))return false;
-#define XS_DESER_30(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28,m29,m30) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false; if(!this->deserialize(obj.m25))return false; if(!this->deserialize(obj.m26))return false; if(!this->deserialize(obj.m27))return false; if(!this->deserialize(obj.m28))return false; if(!this->deserialize(obj.m29))return false; if(!this->deserialize(obj.m30))return false;
-#define XS_DESER_31(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28,m29,m30,m31) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false; if(!this->deserialize(obj.m25))return false; if(!this->deserialize(obj.m26))return false; if(!this->deserialize(obj.m27))return false; if(!this->deserialize(obj.m28))return false; if(!this->deserialize(obj.m29))return false; if(!this->deserialize(obj.m30))return false; if(!this->deserialize(obj.m31))return false;
-#define XS_DESER_32(m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12,m13,m14,m15,m16,m17,m18,m19,m20,m21,m22,m23,m24,m25,m26,m27,m28,m29,m30,m31,m32) if(!this->deserialize(obj.m1))return false; if(!this->deserialize(obj.m2))return false; if(!this->deserialize(obj.m3))return false; if(!this->deserialize(obj.m4))return false; if(!this->deserialize(obj.m5))return false; if(!this->deserialize(obj.m6))return false; if(!this->deserialize(obj.m7))return false; if(!this->deserialize(obj.m8))return false; if(!this->deserialize(obj.m9))return false; if(!this->deserialize(obj.m10))return false; if(!this->deserialize(obj.m11))return false; if(!this->deserialize(obj.m12))return false; if(!this->deserialize(obj.m13))return false; if(!this->deserialize(obj.m14))return false; if(!this->deserialize(obj.m15))return false; if(!this->deserialize(obj.m16))return false; if(!this->deserialize(obj.m17))return false; if(!this->deserialize(obj.m18))return false; if(!this->deserialize(obj.m19))return false; if(!this->deserialize(obj.m20))return false; if(!this->deserialize(obj.m21))return false; if(!this->deserialize(obj.m22))return false; if(!this->deserialize(obj.m23))return false; if(!this->deserialize(obj.m24))return false; if(!this->deserialize(obj.m25))return false; if(!this->deserialize(obj.m26))return false; if(!this->deserialize(obj.m27))return false; if(!this->deserialize(obj.m28))return false; if(!this->deserialize(obj.m29))return false; if(!this->deserialize(obj.m30))return false; if(!this->deserialize(obj.m31))return false; if(!this->deserialize(obj.m32))return false;
+#define XS_DESER_1( m1 )                \
+    if ( !this->deserialize( obj.m1 ) ) \
+        return false;
+#define XS_DESER_2( m1, m2 )            \
+    if ( !this->deserialize( obj.m1 ) ) \
+        return false;                   \
+    if ( !this->deserialize( obj.m2 ) ) \
+        return false;
+#define XS_DESER_3( m1, m2, m3 )        \
+    if ( !this->deserialize( obj.m1 ) ) \
+        return false;                   \
+    if ( !this->deserialize( obj.m2 ) ) \
+        return false;                   \
+    if ( !this->deserialize( obj.m3 ) ) \
+        return false;
+#define XS_DESER_4( m1, m2, m3, m4 )    \
+    if ( !this->deserialize( obj.m1 ) ) \
+        return false;                   \
+    if ( !this->deserialize( obj.m2 ) ) \
+        return false;                   \
+    if ( !this->deserialize( obj.m3 ) ) \
+        return false;                   \
+    if ( !this->deserialize( obj.m4 ) ) \
+        return false;
+#define XS_DESER_5( m1, m2, m3, m4, m5 ) \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;
+#define XS_DESER_6( m1, m2, m3, m4, m5, m6 ) \
+    if ( !this->deserialize( obj.m1 ) )      \
+        return false;                        \
+    if ( !this->deserialize( obj.m2 ) )      \
+        return false;                        \
+    if ( !this->deserialize( obj.m3 ) )      \
+        return false;                        \
+    if ( !this->deserialize( obj.m4 ) )      \
+        return false;                        \
+    if ( !this->deserialize( obj.m5 ) )      \
+        return false;                        \
+    if ( !this->deserialize( obj.m6 ) )      \
+        return false;
+#define XS_DESER_7( m1, m2, m3, m4, m5, m6, m7 ) \
+    if ( !this->deserialize( obj.m1 ) )          \
+        return false;                            \
+    if ( !this->deserialize( obj.m2 ) )          \
+        return false;                            \
+    if ( !this->deserialize( obj.m3 ) )          \
+        return false;                            \
+    if ( !this->deserialize( obj.m4 ) )          \
+        return false;                            \
+    if ( !this->deserialize( obj.m5 ) )          \
+        return false;                            \
+    if ( !this->deserialize( obj.m6 ) )          \
+        return false;                            \
+    if ( !this->deserialize( obj.m7 ) )          \
+        return false;
+#define XS_DESER_8( m1, m2, m3, m4, m5, m6, m7, m8 ) \
+    if ( !this->deserialize( obj.m1 ) )              \
+        return false;                                \
+    if ( !this->deserialize( obj.m2 ) )              \
+        return false;                                \
+    if ( !this->deserialize( obj.m3 ) )              \
+        return false;                                \
+    if ( !this->deserialize( obj.m4 ) )              \
+        return false;                                \
+    if ( !this->deserialize( obj.m5 ) )              \
+        return false;                                \
+    if ( !this->deserialize( obj.m6 ) )              \
+        return false;                                \
+    if ( !this->deserialize( obj.m7 ) )              \
+        return false;                                \
+    if ( !this->deserialize( obj.m8 ) )              \
+        return false;
+#define XS_DESER_9( m1, m2, m3, m4, m5, m6, m7, m8, m9 ) \
+    if ( !this->deserialize( obj.m1 ) )                  \
+        return false;                                    \
+    if ( !this->deserialize( obj.m2 ) )                  \
+        return false;                                    \
+    if ( !this->deserialize( obj.m3 ) )                  \
+        return false;                                    \
+    if ( !this->deserialize( obj.m4 ) )                  \
+        return false;                                    \
+    if ( !this->deserialize( obj.m5 ) )                  \
+        return false;                                    \
+    if ( !this->deserialize( obj.m6 ) )                  \
+        return false;                                    \
+    if ( !this->deserialize( obj.m7 ) )                  \
+        return false;                                    \
+    if ( !this->deserialize( obj.m8 ) )                  \
+        return false;                                    \
+    if ( !this->deserialize( obj.m9 ) )                  \
+        return false;
+#define XS_DESER_10( m1, m2, m3, m4, m5, m6, m7, m8, m9, m10 ) \
+    if ( !this->deserialize( obj.m1 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m2 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m3 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m4 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m5 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m6 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m7 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m8 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m9 ) )                        \
+        return false;                                          \
+    if ( !this->deserialize( obj.m10 ) )                       \
+        return false;
+#define XS_DESER_11( m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11 ) \
+    if ( !this->deserialize( obj.m1 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m2 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m3 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m4 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m5 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m6 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m7 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m8 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m9 ) )                             \
+        return false;                                               \
+    if ( !this->deserialize( obj.m10 ) )                            \
+        return false;                                               \
+    if ( !this->deserialize( obj.m11 ) )                            \
+        return false;
+#define XS_DESER_12( m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12 ) \
+    if ( !this->deserialize( obj.m1 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m2 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m3 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m4 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m5 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m6 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m7 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m8 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m9 ) )                                  \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m10 ) )                                 \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m11 ) )                                 \
+        return false;                                                    \
+    if ( !this->deserialize( obj.m12 ) )                                 \
+        return false;
+#define XS_DESER_13( m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13 ) \
+    if ( !this->deserialize( obj.m1 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m2 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m3 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m4 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m5 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m6 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m7 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m8 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m9 ) )                                       \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m10 ) )                                      \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m11 ) )                                      \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m12 ) )                                      \
+        return false;                                                         \
+    if ( !this->deserialize( obj.m13 ) )                                      \
+        return false;
+#define XS_DESER_14(                                              \
+    m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14 ) \
+    if ( !this->deserialize( obj.m1 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m2 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m3 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m4 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m5 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m6 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m7 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m8 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m9 ) )                           \
+        return false;                                             \
+    if ( !this->deserialize( obj.m10 ) )                          \
+        return false;                                             \
+    if ( !this->deserialize( obj.m11 ) )                          \
+        return false;                                             \
+    if ( !this->deserialize( obj.m12 ) )                          \
+        return false;                                             \
+    if ( !this->deserialize( obj.m13 ) )                          \
+        return false;                                             \
+    if ( !this->deserialize( obj.m14 ) )                          \
+        return false;
+#define XS_DESER_15(                                                   \
+    m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15 ) \
+    if ( !this->deserialize( obj.m1 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m2 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m3 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m4 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m5 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m6 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m7 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m8 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m9 ) )                                \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m10 ) )                               \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m11 ) )                               \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m12 ) )                               \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m13 ) )                               \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m14 ) )                               \
+        return false;                                                  \
+    if ( !this->deserialize( obj.m15 ) )                               \
+        return false;
+#define XS_DESER_16(                                                        \
+    m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16 ) \
+    if ( !this->deserialize( obj.m1 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m2 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m3 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m4 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m5 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m6 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m7 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m8 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m9 ) )                                     \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m10 ) )                                    \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m11 ) )                                    \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m12 ) )                                    \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m13 ) )                                    \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m14 ) )                                    \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m15 ) )                                    \
+        return false;                                                       \
+    if ( !this->deserialize( obj.m16 ) )                                    \
+        return false;
+#define XS_DESER_17( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;
+#define XS_DESER_18( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;
+#define XS_DESER_19( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;
+#define XS_DESER_20( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;
+#define XS_DESER_21( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;
+#define XS_DESER_22( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;
+#define XS_DESER_23( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;
+#define XS_DESER_24( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;
+#define XS_DESER_25( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24,                \
+                     m25 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m25 ) ) \
+        return false;
+#define XS_DESER_26( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24,                \
+                     m25,                \
+                     m26 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m25 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m26 ) ) \
+        return false;
+#define XS_DESER_27( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24,                \
+                     m25,                \
+                     m26,                \
+                     m27 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m25 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m26 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m27 ) ) \
+        return false;
+#define XS_DESER_28( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24,                \
+                     m25,                \
+                     m26,                \
+                     m27,                \
+                     m28 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m25 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m26 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m27 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m28 ) ) \
+        return false;
+#define XS_DESER_29( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24,                \
+                     m25,                \
+                     m26,                \
+                     m27,                \
+                     m28,                \
+                     m29 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m25 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m26 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m27 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m28 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m29 ) ) \
+        return false;
+#define XS_DESER_30( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24,                \
+                     m25,                \
+                     m26,                \
+                     m27,                \
+                     m28,                \
+                     m29,                \
+                     m30 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m25 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m26 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m27 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m28 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m29 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m30 ) ) \
+        return false;
+#define XS_DESER_31( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24,                \
+                     m25,                \
+                     m26,                \
+                     m27,                \
+                     m28,                \
+                     m29,                \
+                     m30,                \
+                     m31 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m25 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m26 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m27 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m28 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m29 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m30 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m31 ) ) \
+        return false;
+#define XS_DESER_32( m1,                 \
+                     m2,                 \
+                     m3,                 \
+                     m4,                 \
+                     m5,                 \
+                     m6,                 \
+                     m7,                 \
+                     m8,                 \
+                     m9,                 \
+                     m10,                \
+                     m11,                \
+                     m12,                \
+                     m13,                \
+                     m14,                \
+                     m15,                \
+                     m16,                \
+                     m17,                \
+                     m18,                \
+                     m19,                \
+                     m20,                \
+                     m21,                \
+                     m22,                \
+                     m23,                \
+                     m24,                \
+                     m25,                \
+                     m26,                \
+                     m27,                \
+                     m28,                \
+                     m29,                \
+                     m30,                \
+                     m31,                \
+                     m32 )               \
+    if ( !this->deserialize( obj.m1 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m2 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m3 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m4 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m5 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m6 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m7 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m8 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m9 ) )  \
+        return false;                    \
+    if ( !this->deserialize( obj.m10 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m11 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m12 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m13 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m14 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m15 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m16 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m17 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m18 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m19 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m20 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m21 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m22 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m23 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m24 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m25 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m26 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m27 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m28 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m29 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m30 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m31 ) ) \
+        return false;                    \
+    if ( !this->deserialize( obj.m32 ) ) \
+        return false;
 
 //---------------------------------------------------------------------
 // 兼容旧版 _SERIALIZE / _SERIALIZE2 / ... 宏 (委托给 XSER_OUT)
 //---------------------------------------------------------------------
-#define _SERIALIZE(Type, ...)       XSER_OUT(Type, __VA_ARGS__)
-#define _SERIALIZE2(Type, ...)      XSER_OUT(Type, __VA_ARGS__)
-#define _SERIALIZE3(Type, ...)      XSER_OUT(Type, __VA_ARGS__)
-#define _SERIALIZE4(Type, ...)      XSER_OUT(Type, __VA_ARGS__)
-#define _SERIALIZE5(Type, ...)      XSER_OUT(Type, __VA_ARGS__)
-#define _SERIALIZE6(Type, ...)      XSER_OUT(Type, __VA_ARGS__)
-#define _SERIALIZE7(Type, ...)      XSER_OUT(Type, __VA_ARGS__)
-#define _SERIALIZE8(Type, ...)      XSER_OUT(Type, __VA_ARGS__)
+#define _SERIALIZE( Type, ... )  XSER_OUT( Type, __VA_ARGS__ )
+#define _SERIALIZE2( Type, ... ) XSER_OUT( Type, __VA_ARGS__ )
+#define _SERIALIZE3( Type, ... ) XSER_OUT( Type, __VA_ARGS__ )
+#define _SERIALIZE4( Type, ... ) XSER_OUT( Type, __VA_ARGS__ )
+#define _SERIALIZE5( Type, ... ) XSER_OUT( Type, __VA_ARGS__ )
+#define _SERIALIZE6( Type, ... ) XSER_OUT( Type, __VA_ARGS__ )
+#define _SERIALIZE7( Type, ... ) XSER_OUT( Type, __VA_ARGS__ )
+#define _SERIALIZE8( Type, ... ) XSER_OUT( Type, __VA_ARGS__ )
 
 #endif  // SERIALIZE_H

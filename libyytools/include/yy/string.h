@@ -1,9 +1,9 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023 Chengdu BTS
  *            All rights reserved.
  * **********************************************************************
  * @brief
- * @file    string.h
+ * @file string.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-28 17:18
@@ -20,37 +20,47 @@ namespace yy {
 using StringList = std::vector<std::string>;
 
 /************************************************************************
- * @brief   瀛楃涓插垎鍓插嚱鏁? * @param   tokens 鍒嗗壊鍚庣殑瀛楃涓插垪琛? * @param   self   闇€瑕佸垎鍓茬殑瀛楃涓? * @param   delimiters 鍒嗛殧绗﹀瓧绗︿覆
- * @return  size_t 鍒嗗壊鍚庣殑瀛楃涓插垪琛ㄧ殑澶у皬
+ * @brief   字符串分割函数
+ * @param   tokens 分割后的字符串列表
+ * @param   self   需要分割的字符串
+ * @param   delimiters 分隔符字符串
+ * @return  size_t 分割后的字符串列表的大小
  * @date    2023-05-04 15:49
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API size_t StringSplit(StringList& tokens, const std::string& self,
-                           const std::string& delimiters);
+YY_API size_t StringSplit( StringList& tokens,
+                           const std::string& self,
+                           const std::string& delimiters );
 
 /************************************************************************
- * @brief   瀛楃涓插垎鍓插嚱鏁? * @param   tokens 鍒嗗壊鍚庣殑瀛楃涓插垪琛? * @param   self    闇€瑕佸垎鍓茬殑瀛楃涓? * @param   delim  鍒嗛殧绗? * @return  size_t 鍒嗗壊鍚庣殑瀛楃涓插垪琛ㄧ殑澶у皬
+ * @brief   字符串分割函数
+ * @param   tokens 分割后的字符串列表
+ * @param   self    需要分割的字符串
+ * @param   delim  分隔符
+ * @return  size_t 分割后的字符串列表的大小
  * @date    2023-05-04 15:49
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API size_t StringSplitChar(StringList& tokens, const std::string& self,
-                               char delim);
+YY_API size_t StringSplitChar( StringList& tokens,
+                               const std::string& self,
+                               char delim );
 
 /************************************************************************
- * @brief   鑾峰彇涓嶅惈璺緞鐨勬枃浠跺悕
+ * @brief   获取不含路径的文件名
  * @param   filename
  * @return  std::string_view
  * @date    2023-05-11 10:39
  * **********************************************************************
  * @remarks
- *鍥犱负鏂囦欢鍚嶄竴鑸湪瀛楃涓叉渶鍚庯紝鍥犳string_view绫诲瀷杩斿洖鐨刢鎸囬拡鍙互鐩存帴鐢紝
- *鑻ュ瓧绗︿覆涓嶅湪鏈锛屽垯瑕佸皬蹇? ************************************************************************/
-YY_API std::string_view GetFileBaseName(const char* filename);
+ *因为文件名一般在字符串最后，因此string_view类型返回的c指针可以直接用，
+ *若字符串不在末端，则要小心
+ ************************************************************************/
+YY_API std::string_view GetFileBaseName( const char* filename );
 
 /************************************************************************
- * @brief   鑾峰彇褰撳墠杩涚▼鍚嶇О
+ * @brief   获取当前进程名称
  * @return  std::string
  * @date    2023-05-11 10:39
  * **********************************************************************

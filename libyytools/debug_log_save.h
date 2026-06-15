@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -24,26 +24,27 @@ namespace yy {
 
 struct FileIdInfo
 {
-    int32_t id = -1;
+    int32_t id  = -1;
     size_t size = 0;
 };
 
 class LogSaveCtrl
 {
-    DELETE_COPY_MOVE(LogSaveCtrl)
+    DELETE_COPY_MOVE( LogSaveCtrl )
+
 public:
     LogSaveCtrl() noexcept;
     ~LogSaveCtrl();
 
     bool init();
 
-    void saveMessage(const char* buff, uint64_t len);
+    void saveMessage( const char* buff, uint64_t len );
 
     void flush();
 
-    void setLogCfg(const MsgLogCfg& cfg) { _cfg = cfg; };
+    void setLogCfg( const MsgLogCfg& cfg ) { _cfg = cfg; };
 
-    void setLogCfg(MsgLogCfg&& cfg) { _cfg = std::move(cfg); };
+    void setLogCfg( MsgLogCfg&& cfg ) { _cfg = std::move( cfg ); };
 
 protected:
     std::string getCurrentFileName();
@@ -63,8 +64,8 @@ protected:
 private:
     struct LogFile* _file;
 
-    bool _bInit = false;
-    bool _check_size = false;
+    bool _bInit          = false;
+    bool _check_size     = false;
     bool _check_file_num = false;
 
     int32_t _file_max_id = -1;

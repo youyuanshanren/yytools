@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -145,11 +145,11 @@ YY_UNUSED static const char* GetTimestamp()
         printf( format "\n", ##__VA_ARGS__ ); \
     }
 
-#define YC_COUT( s )             \
-    do                           \
-    {                            \
-        std::cout << s << "\n";  \
-    }                            \
+#define YC_COUT( s )            \
+    do                          \
+    {                           \
+        std::cout << s << "\n"; \
+    }                           \
     while ( 0 )
 
 //===================================================================================
@@ -174,177 +174,177 @@ YY_UNUSED static const char* GetTimestamp()
 #define ycDebug( s )
 #define ycTrace( s )
 #else
-#define yyFatal( format, ... )                                            \
-    do                                                                    \
-    {                                                                     \
-        if ( Debug_Level_Fatal <= g_debugLevel )                          \
-        {                                                                 \
+#define yyFatal( format, ... )                                             \
+    do                                                                     \
+    {                                                                      \
+        if ( Debug_Level_Fatal <= g_debugLevel )                           \
+        {                                                                  \
             PRINT_HEAD( BOLDRED, "F" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
-        }                                                                 \
-    }                                                                     \
+        }                                                                  \
+    }                                                                      \
     while ( 0 )
 
-#define yyCritica( format, ... )                                              \
+#define yyCritica( format, ... )                                               \
+    do                                                                         \
+    {                                                                          \
+        if ( Debug_Level_Critica <= g_debugLevel )                             \
+        {                                                                      \
+            PRINT_HEAD( BOLDMAGENTA, "C" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
+        }                                                                      \
+    }                                                                          \
+    while ( 0 )
+
+#define yyError( format, ... )                                             \
+    do                                                                     \
+    {                                                                      \
+        if ( Debug_Level_Error <= g_debugLevel )                           \
+        {                                                                  \
+            PRINT_HEAD( BOLDRED, "E" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
+        }                                                                  \
+    }                                                                      \
+    while ( 0 )
+
+#define yyWarning( format, ... )                                              \
     do                                                                        \
     {                                                                         \
-        if ( Debug_Level_Critica <= g_debugLevel )                            \
+        if ( Debug_Level_Warning <= g_debugLevel )                            \
         {                                                                     \
-            PRINT_HEAD( BOLDMAGENTA, "C" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
+            PRINT_HEAD( BOLDYELLOW, "W" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
         }                                                                     \
     }                                                                         \
     while ( 0 )
 
-#define yyError( format, ... )                                            \
-    do                                                                    \
-    {                                                                     \
-        if ( Debug_Level_Error <= g_debugLevel )                          \
-        {                                                                 \
-            PRINT_HEAD( BOLDRED, "E" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
-        }                                                                 \
-    }                                                                     \
-    while ( 0 )
-
-#define yyWarning( format, ... )                                             \
-    do                                                                       \
-    {                                                                        \
-        if ( Debug_Level_Warning <= g_debugLevel )                           \
-        {                                                                    \
-            PRINT_HEAD( BOLDYELLOW, "W" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
-        }                                                                    \
-    }                                                                        \
-    while ( 0 )
-
-#define yyNotice( format, ... )                                           \
-    do                                                                    \
-    {                                                                     \
-        if ( Debug_Level_Notice <= g_debugLevel )                         \
-        {                                                                 \
-            PRINT_HEAD( BOLDBLUE, "N" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
-        }                                                                 \
-    }                                                                     \
-    while ( 0 )
-
-#define yyInfo( format, ... )                                             \
-    do                                                                    \
-    {                                                                     \
-        if ( Debug_Level_Info <= g_debugLevel )                           \
-        {                                                                 \
-            PRINT_HEAD( BOLDBLUE, "I" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
-        }                                                                 \
-    }                                                                     \
-    while ( 0 )
-
-#define yyDebug( format, ... )                                              \
+#define yyNotice( format, ... )                                             \
     do                                                                      \
     {                                                                       \
-        if ( Debug_Level_Debug <= g_debugLevel )                            \
+        if ( Debug_Level_Notice <= g_debugLevel )                           \
         {                                                                   \
-            PRINT_HEAD( BOLDGREEN, "D" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
+            PRINT_HEAD( BOLDBLUE, "N" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
         }                                                                   \
     }                                                                       \
     while ( 0 )
 
-#define yyTrace( format, ... )                                           \
-    do                                                                    \
-    {                                                                     \
-        if ( Debug_Level_Trace <= g_debugLevel )                          \
-        {                                                                 \
-            PRINT_HEAD( BLUE, "T" ) PRINT_BODY( format, ##__VA_ARGS__ )    \
-        }                                                                 \
-    }                                                                     \
+#define yyInfo( format, ... )                                               \
+    do                                                                      \
+    {                                                                       \
+        if ( Debug_Level_Info <= g_debugLevel )                             \
+        {                                                                   \
+            PRINT_HEAD( BOLDBLUE, "I" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
+        }                                                                   \
+    }                                                                       \
+    while ( 0 )
+
+#define yyDebug( format, ... )                                               \
+    do                                                                       \
+    {                                                                        \
+        if ( Debug_Level_Debug <= g_debugLevel )                             \
+        {                                                                    \
+            PRINT_HEAD( BOLDGREEN, "D" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
+        }                                                                    \
+    }                                                                        \
+    while ( 0 )
+
+#define yyTrace( format, ... )                                          \
+    do                                                                  \
+    {                                                                   \
+        if ( Debug_Level_Trace <= g_debugLevel )                        \
+        {                                                               \
+            PRINT_HEAD( BLUE, "T" ) PRINT_BODY( format, ##__VA_ARGS__ ) \
+        }                                                               \
+    }                                                                   \
     while ( 0 )
 
 //==============
-#define yyTest( format, ... )                  \
-    do                                          \
-    {                                           \
+#define yyTest( format, ... )                    \
+    do                                           \
+    {                                            \
         if ( Debug_Level_Trace <= g_debugLevel ) \
-        {                                       \
-            PRINT_HEAD( BLUE, "T" )             \
-        }                                       \
-    }                                           \
+        {                                        \
+            PRINT_HEAD( BLUE, "T" )              \
+        }                                        \
+    }                                            \
     while ( 0 )
 
 //==============
 // yc series: C++ stream-style logging (uses std::cout << ...)
-#define ycFatal( s )                                        \
-    do                                                      \
-    {                                                       \
-        if ( Debug_Level_Fatal <= g_debugLevel )            \
-        {                                                   \
-            PRINT_HEAD( BOLDRED, "F" ) YC_COUT( s )          \
-        }                                                   \
-    }                                                       \
+#define ycFatal( s )                                \
+    do                                              \
+    {                                               \
+        if ( Debug_Level_Fatal <= g_debugLevel )    \
+        {                                           \
+            PRINT_HEAD( BOLDRED, "F" ) YC_COUT( s ) \
+        }                                           \
+    }                                               \
     while ( 0 )
 
-#define ycCritica( s )                                      \
-    do                                                      \
-    {                                                       \
-        if ( Debug_Level_Critica <= g_debugLevel )          \
-        {                                                   \
-            PRINT_HEAD( BOLDMAGENTA, "C" ) YC_COUT( s )      \
-        }                                                   \
-    }                                                       \
+#define ycCritica( s )                                  \
+    do                                                  \
+    {                                                   \
+        if ( Debug_Level_Critica <= g_debugLevel )      \
+        {                                               \
+            PRINT_HEAD( BOLDMAGENTA, "C" ) YC_COUT( s ) \
+        }                                               \
+    }                                                   \
     while ( 0 )
 
-#define ycError( s )                                        \
-    do                                                      \
-    {                                                       \
-        if ( Debug_Level_Error <= g_debugLevel )            \
-        {                                                   \
-            PRINT_HEAD( BOLDRED, "E" ) YC_COUT( s )          \
-        }                                                   \
-    }                                                       \
+#define ycError( s )                                \
+    do                                              \
+    {                                               \
+        if ( Debug_Level_Error <= g_debugLevel )    \
+        {                                           \
+            PRINT_HEAD( BOLDRED, "E" ) YC_COUT( s ) \
+        }                                           \
+    }                                               \
     while ( 0 )
 
-#define ycWarning( s )                                      \
-    do                                                      \
-    {                                                       \
-        if ( Debug_Level_Warning <= g_debugLevel )          \
-        {                                                   \
-            PRINT_HEAD( BOLDYELLOW, "W" ) YC_COUT( s )       \
-        }                                                   \
-    }                                                       \
+#define ycWarning( s )                                 \
+    do                                                 \
+    {                                                  \
+        if ( Debug_Level_Warning <= g_debugLevel )     \
+        {                                              \
+            PRINT_HEAD( BOLDYELLOW, "W" ) YC_COUT( s ) \
+        }                                              \
+    }                                                  \
     while ( 0 )
 
-#define ycNotice( s )                                       \
-    do                                                      \
-    {                                                       \
-        if ( Debug_Level_Notice <= g_debugLevel )           \
-        {                                                   \
-            PRINT_HEAD( BOLDBLUE, "N" ) YC_COUT( s )         \
-        }                                                   \
-    }                                                       \
+#define ycNotice( s )                                \
+    do                                               \
+    {                                                \
+        if ( Debug_Level_Notice <= g_debugLevel )    \
+        {                                            \
+            PRINT_HEAD( BOLDBLUE, "N" ) YC_COUT( s ) \
+        }                                            \
+    }                                                \
     while ( 0 )
 
-#define ycInfo( s )                                         \
-    do                                                      \
-    {                                                       \
-        if ( Debug_Level_Info <= g_debugLevel )             \
-        {                                                   \
-            PRINT_HEAD( BOLDBLUE, "I" ) YC_COUT( s )         \
-        }                                                   \
-    }                                                       \
+#define ycInfo( s )                                  \
+    do                                               \
+    {                                                \
+        if ( Debug_Level_Info <= g_debugLevel )      \
+        {                                            \
+            PRINT_HEAD( BOLDBLUE, "I" ) YC_COUT( s ) \
+        }                                            \
+    }                                                \
     while ( 0 )
 
-#define ycDebug( s )                                        \
-    do                                                      \
-    {                                                       \
-        if ( Debug_Level_Debug <= g_debugLevel )            \
-        {                                                   \
-            PRINT_HEAD( BOLDGREEN, "D" ) YC_COUT( s )        \
-        }                                                   \
-    }                                                       \
+#define ycDebug( s )                                  \
+    do                                                \
+    {                                                 \
+        if ( Debug_Level_Debug <= g_debugLevel )      \
+        {                                             \
+            PRINT_HEAD( BOLDGREEN, "D" ) YC_COUT( s ) \
+        }                                             \
+    }                                                 \
     while ( 0 )
 
-#define ycTrace( s )                                       \
-    do                                                     \
-    {                                                      \
-        if ( Debug_Level_Trace <= g_debugLevel )           \
-        {                                                  \
-            PRINT_HEAD( BLUE, "T" ) YC_COUT( s )            \
-        }                                                  \
-    }                                                      \
+#define ycTrace( s )                             \
+    do                                           \
+    {                                            \
+        if ( Debug_Level_Trace <= g_debugLevel ) \
+        {                                        \
+            PRINT_HEAD( BLUE, "T" ) YC_COUT( s ) \
+        }                                        \
+    }                                            \
     while ( 0 )
 
 #endif

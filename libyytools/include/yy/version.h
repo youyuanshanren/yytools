@@ -1,9 +1,9 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023 Chengdu BTS
  *            All rights reserved.
  * **********************************************************************
  * @brief
- * @file    version.h
+ * @file version.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-04 16:12
