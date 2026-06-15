@@ -1,12 +1,13 @@
-#include <thread>
+﻿#include <thread>
 
-#include "bst_debug_log.h"
+#define DEFINE_MOD_NAME "test_savelog"
+#include "yy/debug_log.h"
 
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std;
-using namespace db;
+using namespace yy;
 using namespace Catch;
 using namespace Matchers;
 
@@ -19,7 +20,6 @@ void init()
     cfg.max_file_size = 10000;
     cfg.max_files_num = 5;
 
-    // MessageLoggerCtrl::setGlobalCategory("test");
     MessageLoggerCtrl::setOutType(Out_All);
     MessageLoggerCtrl::setMsgLogCfg(cfg);
 }
@@ -28,14 +28,14 @@ void wirtelog()
 {
     for (auto i = 0; i < 1000; ++i)
     {
-        bstFatal("bFatal:%s %d", "ssss", 12334);
-        bstCritica("bCritica");
-        bstError("bError");
-        bstWarning("bWarning");
-        bstNotice("bNotice");
-        bstInfo("bInfo");
-        bstDebug("bDebug");
-        bstTrace("bTrace");
+        yyFatal("yyFatal:%s %d", "ssss", 12334);
+        yyCritica("yyCritica");
+        yyError("yyError");
+        yyWarning("yyWarning");
+        yyNotice("yyNotice");
+        yyInfo("yyInfo");
+        yyDebug("yyDebug");
+        yyTrace("yyTrace");
         this_thread::sleep_for(500ms);
     }
 }

@@ -10,7 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(BUILD_SHARED_LIBS "Build shared library" ON)
 option(BUILD_DEMO "Build demo programs" ON)
-option(BUILD_TESTS "Build unit tests" OFF)
+option(BUILD_TESTS "Build unit tests" ON)
 
 add_subdirectory(libyytools)
 
@@ -20,7 +20,5 @@ endif()
 
 if(BUILD_TESTS)
   enable_testing()
-  find_package(Catch2 QUIET)
-  if(Catch2_FOUND)
-  endif()
+  add_subdirectory(catch_test)
 endif()

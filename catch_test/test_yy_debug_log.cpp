@@ -1,32 +1,31 @@
-
-#define DEFINE_MOD_NAME "test"
-#include "bst_debug_log.h"
+﻿#define DEFINE_MOD_NAME "test"
+#include "yy/debug_log.h"
 
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std;
-using namespace db;
+using namespace yy;
 using namespace Catch;
 using namespace Matchers;
 
-inline void testBstDebug()
+inline void testYyDebug()
 {
-    bstFatal("bstFatal:%s %d", "ssss", 12334);
-    bstCritica("bstCritica");
-    bstError("bstError");
-    bstWarning("bstWarning");
-    bstNotice("bstNotice");
-    bstInfo("bstInfo");
-    bstDebug("bstDebug");
-    bstTrace("bstTrace");
+    yyFatal("yyFatal:%s %d", "ssss", 12334);
+    yyCritica("yyCritica");
+    yyError("yyError");
+    yyWarning("yyWarning");
+    yyNotice("yyNotice");
+    yyInfo("yyInfo");
+    yyDebug("yyDebug");
+    yyTrace("yyTrace");
 }
 
 TEST_CASE("setGlobalCategory")
 {
     MessageLoggerCtrl::setGlobalCategory("debug");
     MessageLoggerCtrl::setLevel(Level_All);
-    testBstDebug();
+    testYyDebug();
     CHECK(1 == 1);
 }
 
@@ -35,20 +34,19 @@ TEST_CASE("case")
     SECTION("print none")
     {
         MessageLoggerCtrl::setLevel(Level_None);
-        testBstDebug();
+        testYyDebug();
         CHECK(1 == 1);
     }
 
-    SECTION("print warninng")
+    SECTION("print warning")
     {
-        testBstDebug();
+        testYyDebug();
         CHECK(1 == 1);
     }
 }
 
 TEST_CASE("setUserMessageHandler")
 {
-    // MessageLoggerCtrl::setGlobalCategory("userhandler");
     MessageLoggerCtrl::setLevel(Level_All);
     SECTION("user print only")
     {
@@ -59,7 +57,7 @@ TEST_CASE("setUserMessageHandler")
 
         MessageLoggerCtrl::setUserMessageHandler(userfun);
 
-        testBstDebug();
+        testYyDebug();
         CHECK(1 == 1);
     }
 
@@ -71,7 +69,7 @@ TEST_CASE("setUserMessageHandler")
         };
 
         MessageLoggerCtrl::setUserMessageHandler(userfun);
-        testBstDebug();
+        testYyDebug();
         CHECK(1 == 1);
     }
 

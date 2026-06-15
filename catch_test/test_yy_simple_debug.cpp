@@ -1,4 +1,4 @@
-#include "yy/debug_simple.h"
+﻿#include "yy/debug_simple.h"
 
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"
@@ -13,17 +13,6 @@ void testSimple()
     yyInfo("yyInfo");
     yyDebug("yyDebug");
     yyTrace("yyTrace");
-
-    ycFatal("ycFatal:"
-            << "ssss " << 12334);
-    ycCritica("ycCritica"
-              << " test");
-    ycError("ycError");
-    ycWarning("ycWarning");
-    ycNotice("ycNotice" << 11111);
-    ycInfo("ycInfo2" << 1111);
-    ycDebug("ycDebug");
-    ycTrace("ycTrace");
 }
 
 TEST_CASE("simple debug")

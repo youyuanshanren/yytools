@@ -1,12 +1,10 @@
-// #include <gtest/gtest.h>
-
-#include "bst_cmd_line.h"
+﻿#include "yy/cmd_line.h"
 
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std;
-using namespace db;
+using namespace yy;
 using namespace Catch;
 using namespace Matchers;
 
