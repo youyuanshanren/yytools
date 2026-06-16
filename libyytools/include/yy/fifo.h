@@ -23,9 +23,10 @@ namespace yy {
 class CFifoWrite
 {
     DELETE_COPY_MOVE( CFifoWrite )
+    DATA_STRUCT_UNIQUE( CFifoWrite )
 
 public:
-    CFifoWrite() = default;
+    CFifoWrite();
 
     ~CFifoWrite();
 
@@ -53,9 +54,6 @@ public:
     [[nodiscard]] bool send( const void* buff, uint32_t len ) const;
 
     [[nodiscard]] bool send( const std::string& buff ) const;
-
-private:
-    int _fd = 0;
 };
 
 using pfReadCallback   = std::function<void( const void*, uint32_t )>;

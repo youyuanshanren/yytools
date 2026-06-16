@@ -281,14 +281,10 @@ void SysvShareMemory::release()
 
 #else  // _WIN32
 
-// POSIX shared memory and System V shared memory are not available on Windows.
-// Windows has its own shared memory mechanism (CreateFileMapping,
-// OpenFileMapping, etc.). This implementation is disabled on Windows.
-
-#include <cerrno>
 #include <cstdio>
 #include <cstring>
-#include <mutex>
+#include <string>
+#include <windows.h>
 
 #include "crash_exit.h"
 
@@ -296,58 +292,110 @@ void SysvShareMemory::release()
 
 namespace yy {
 
-struct PosixShareMemoryData
-{
-    DELETE_COPY_MOVE( PosixShareMemoryData )
-    PosixShareMemoryData()  = default;
-    ~PosixShareMemoryData() = default;
+// Windows only has one shared memory mechanism (File Mapping).
+// PosixShareMemory is not available; use SysvShareMemory instead.
 
-    std::string _name {};
-    size_t _buffSize = 0;
-    void* _shmptr    = nullptr;
-    int _fd          = 0;
-    bool _bCreate    = true;
-
-    static std::mutex mMutex;
-};
-
-std::mutex PosixShareMemoryData::mMutex;
-
-PosixShareMemory::PosixShareMemory()
-    : DATA_NEW_UNIQUE( PosixShareMemory )
-{
-}
-
-PosixShareMemory::~PosixShareMemory() = default;
-
-void* PosixShareMemory::init( const char* name, size_t size )
-{
-    yyError( "POSIX shared memory is not supported on Windows!" );
-    return nullptr;
-}
-
-bool PosixShareMemory::isCreate() const
-{
-    return _pdata->_bCreate;
-}
-
-void PosixShareMemory::release()
-{
-}
+// =========================================================================
+// SysvShareMemory  — Windows implementation via File Mapping (key → name)
+// =========================================================================
 
 struct SysvShareMemoryData
 {
     DELETE_COPY_MOVE( SysvShareMemoryData )
-    SysvShareMemoryData()  = default;
-    ~SysvShareMemoryData() = default;
 
+    SysvShareMemoryData() = default;
+
+    ~SysvShareMemoryData()
+    {
+        CrashExit::getCrashExit().removeSigaWork( this );
+        release();
+    }
+
+    void* init( int key, size_t size )
+    {
+        _buffSize = size;
+        _key      = key;
+
+        // Generate a unique mapping name from the key
+        char nameBuf[ 64 ] = {};
+        std::snprintf( nameBuf, sizeof( nameBuf ), "Local\\SysvShm_%d", key );
+
+        // Try to open an existing mapping first
+        _hMap = ::OpenFileMappingA( FILE_MAP_ALL_ACCESS, FALSE, nameBuf );
+
+        if ( _hMap == nullptr )
+        {
+            _bCreate = true;
+
+            _hMap = ::CreateFileMappingA( INVALID_HANDLE_VALUE,
+                                          nullptr,
+                                          PAGE_READWRITE,
+                                          0,
+                                          static_cast<DWORD>( size ),
+                                          nameBuf );
+
+            if ( _hMap == nullptr )
+            {
+                yyError( "CreateFileMapping(key=%d) failed, err=%lu",
+                         key,
+                         ::GetLastError() );
+                return nullptr;
+            }
+        }
+        else
+        {
+            _bCreate = false;
+        }
+
+        _shmptr = ::MapViewOfFile( _hMap, FILE_MAP_ALL_ACCESS, 0, 0, size );
+
+        if ( _shmptr == nullptr )
+        {
+            yyError( "MapViewOfFile(key=%d) failed, err=%lu",
+                     key,
+                     ::GetLastError() );
+            ::CloseHandle( _hMap );
+            _hMap = nullptr;
+            return nullptr;
+        }
+
+        if ( _shmptr != nullptr )
+        {
+            auto shm_exit = [ this ]( int ) { release(); };
+            CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
+        }
+
+        return _shmptr;
+    }
+
+    void release()
+    {
+        if ( _shmptr != nullptr )
+        {
+            ::UnmapViewOfFile( _shmptr );
+            _shmptr = nullptr;
+        }
+
+        if ( _hMap != nullptr )
+        {
+            ::CloseHandle( _hMap );
+            _hMap = nullptr;
+        }
+
+        _key      = 0;
+        _buffSize = 0;
+        _bCreate  = true;
+    }
+
+    // ---- data ----
     size_t _buffSize = 0;
     void* _shmptr    = nullptr;
-    int _shmid       = 0;
+    HANDLE _hMap     = nullptr;  // file-mapping handle
     int _key         = 0;
-    int _fd          = 0;
     bool _bCreate    = true;
 };
+
+// ---------------------------------------------------------------------
 
 SysvShareMemory::SysvShareMemory()
     : DATA_NEW_UNIQUE( SysvShareMemory )
@@ -358,13 +406,14 @@ SysvShareMemory::~SysvShareMemory() = default;
 
 void* SysvShareMemory::init( int key, size_t size )
 {
-    yyError( "System V shared memory is not supported on Windows!" );
-    return nullptr;
+    return _pdata->init( key, size );
 }
 
 int SysvShareMemory::getShmid() const
 {
-    return _pdata->_shmid;
+    // On Windows there is no shmid; return a hash derived from the handle.
+    return static_cast<int>( reinterpret_cast<uintptr_t>( _pdata->_hMap )
+                             & 0x7FFFFFFF );
 }
 
 int SysvShareMemory::getKey() const
@@ -379,6 +428,7 @@ bool SysvShareMemory::isCreate() const
 
 void SysvShareMemory::release()
 {
+    _pdata->release();
 }
 
 }  // namespace yy

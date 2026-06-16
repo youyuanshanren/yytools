@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -17,6 +17,8 @@
 
 namespace yy {
 
+#ifndef _WIN32
+// POSIX shared memory — only available on Linux/Unix
 class YY_API PosixShareMemory
 {
     DELETE_COPY_MOVE( PosixShareMemory )
@@ -54,6 +56,7 @@ public:
      ************************************************************************/
     void release();
 };
+#endif  // !_WIN32
 
 //=================================================
 
