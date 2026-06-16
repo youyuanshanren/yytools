@@ -1,5 +1,5 @@
 ﻿/**
- * Copyright (c) Chengdu BTS
+ * Copyright (c) 
  * All rights reserved.
  *------------------------------------------------------------------------------
  * \file global.h

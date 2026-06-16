@@ -1,4 +1,6 @@
-﻿﻿cmake_minimum_required(VERSION 3.14)
+﻿# yytools
+#
+cmake_minimum_required(VERSION 3.14)
 project(
   yytools
   VERSION 1.0.0
