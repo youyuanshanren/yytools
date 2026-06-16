@@ -6,7 +6,7 @@
  * @file triple_buffer.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
- * @date    2023-05-04 15:40
+ * @date    2026-06-16 13:55:53
  * **********************************************************************
  * @remarks 三个预分配缓冲，分别为「写缓冲」「空闲缓冲」「读缓冲」，
  *          通过空闲缓冲做中转，读写永远不碰同一个缓冲。
@@ -22,68 +22,90 @@
 #include <memory>
 #include <type_traits>
 
-#include "yy/global_macro.h"
+//#include "yy/global_macro.h"
 
 namespace yy {
 
 namespace detail {
 
 template <typename T>
-struct is_smart_ptr : std::false_type
+struct is_shared_ptr : std::false_type
 {
 };
 
 template <typename T>
-struct is_smart_ptr<std::shared_ptr<T>> : std::true_type
+struct is_shared_ptr<std::shared_ptr<T>> : std::true_type
 {
 };
 
 template <typename T>
-struct is_smart_ptr<std::unique_ptr<T>> : std::true_type
+struct is_unique_ptr : std::false_type
 {
 };
 
 template <typename T>
-constexpr bool is_smart_ptr_v = is_smart_ptr<T>::value;
+struct is_unique_ptr<std::unique_ptr<T>> : std::true_type
+{
+};
+
+template <typename T>
+constexpr bool is_shared_ptr_v = is_shared_ptr<T>::value;
+
+template <typename T>
+constexpr bool is_unique_ptr_v = is_unique_ptr<T>::value;
+
+template <typename T>
+constexpr bool is_smart_ptr_v = is_shared_ptr_v<T> || is_unique_ptr_v<T>;
 
 }  // namespace detail
 
 /************************************************************************
- * @brief   无锁三缓冲类（普通类型版本）
+ * @brief   无锁三缓冲类
  * @tparam  T 缓冲区数据类型
  * **********************************************************************
- * @remarks 适用于普通结构体，内部存储指针，write时拷贝数据，read时返回const指针
+ * @remarks 使用 C++17 if constexpr 实现编译期分派：
+ *          - 普通类型：内部存储指针，write时拷贝数据，read时返回const指针
+ *          - 智能指针类型（shared_ptr/unique_ptr）：仅存储指针，不拷贝数据
  ************************************************************************/
-template <typename T, bool = detail::is_smart_ptr_v<T>>
-class YY_API TripleBuffer
+template <typename T>
+class TripleBuffer
 {
-    DELETE_COPY_MOVE(TripleBuffer)
+    TripleBuffer( const TripleBuffer& )            = delete;
+    TripleBuffer& operator=( const TripleBuffer& ) = delete;
+    TripleBuffer( TripleBuffer&& )                 = delete;
+    TripleBuffer& operator=( TripleBuffer&& )      = delete;
 
 public:
     /************************************************************************
      * @brief   构造函数
      * @date    2023-05-04 15:40
      * **********************************************************************
-     * @remarks
+     * @remarks 普通类型：new 三个对象；智能指针类型：默认构造
      ************************************************************************/
     TripleBuffer()
     {
-        _buffers[0] = new T();
-        _buffers[1] = new T();
-        _buffers[2] = new T();
+        if constexpr ( !detail::is_smart_ptr_v<T> )
+        {
+            _buffers[0] = new T();
+            _buffers[1] = new T();
+            _buffers[2] = new T();
+        }
     }
 
     /************************************************************************
      * @brief   析构函数
      * @date    2023-05-04 15:40
      * **********************************************************************
-     * @remarks
+     * @remarks 普通类型：delete 三个对象；智能指针类型：默认析构
      ************************************************************************/
     ~TripleBuffer()
     {
-        delete _buffers[0];
-        delete _buffers[1];
-        delete _buffers[2];
+        if constexpr ( !detail::is_smart_ptr_v<T> )
+        {
+            delete _buffers[0];
+            delete _buffers[1];
+            delete _buffers[2];
+        }
     }
 
     /************************************************************************
@@ -91,97 +113,56 @@ public:
      * @param   data 要写入的数据
      * @date    2023-05-04 15:40
      * **********************************************************************
-     * @remarks 工作线程调用此函数写入数据，内部进行一次拷贝
+     * @remarks 工作线程调用此函数写入数据
+     *          普通类型：进行一次拷贝；智能指针类型：仅存储指针
      ************************************************************************/
-    void write(const T& data)
+    void write( const T& data )
     {
-        *_buffers[_writeIndex] = data;
-        std::atomic_thread_fence(std::memory_order_acq_rel);
-        std::swap(_writeIndex, _freeIndex);
+        if constexpr ( detail::is_smart_ptr_v<T> )
+        {
+            _buffers[_writeIndex] = data;
+        }
+        else
+        {
+            *_buffers[_writeIndex] = data;
+        }
+        std::atomic_thread_fence( std::memory_order_acq_rel );
+        std::swap( _writeIndex, _freeIndex );
     }
 
     /************************************************************************
      * @brief   从缓冲区读取数据
-     * @return  读缓冲区指针，无数据时返回nullptr
+     * @return  普通类型返回 const T*，智能指针类型返回 T
      * @date    2023-05-04 15:40
      * **********************************************************************
-     * @remarks 渲染线程调用此函数读取数据，返回const指针，不允许修改
+     * @remarks 渲染线程调用此函数读取数据
      ************************************************************************/
-    [[nodiscard]] const T* read()
+    auto read()
     {
-        std::atomic_thread_fence(std::memory_order_acq_rel);
-        std::swap(_readIndex, _freeIndex);
-        return _buffers[_readIndex];
+        std::atomic_thread_fence( std::memory_order_acq_rel );
+        std::swap( _readIndex, _freeIndex );
+
+        if constexpr ( detail::is_smart_ptr_v<T> )
+        {
+            return _buffers[_readIndex];
+        }
+        else
+        {
+            return static_cast<const T*>( _buffers[_readIndex] );
+        }
     }
 
 private:
-    T* _buffers[3];           ///< 三个缓冲区指针
-    uint8_t _writeIndex = 0;  ///< 写缓冲区索引
-    uint8_t _readIndex = 1;   ///< 读缓冲区索引
-    uint8_t _freeIndex = 2;   ///< 空闲缓冲区索引
-};
-
-/************************************************************************
- * @brief   无锁三缓冲类（智能指针版本）
- * @tparam  T 智能指针类型
- * **********************************************************************
- * @remarks 适用于std::shared_ptr或std::unique_ptr，仅存储指针，不拷贝数据
- ************************************************************************/
-template <typename T>
-class YY_API TripleBuffer<T, true>
-{
-    DELETE_COPY_MOVE(TripleBuffer)
-
-public:
     /************************************************************************
-     * @brief   构造函数
-     * @date    2023-05-04 15:40
-     * **********************************************************************
-     * @remarks
+     * @brief   缓冲区存储类型
+     * @remarks 普通类型存储 T*，智能指针类型直接存储 T
      ************************************************************************/
-    TripleBuffer() = default;
+    using BufferType = std::conditional_t<detail::is_smart_ptr_v<T>, T, T*>;
 
-    /************************************************************************
-     * @brief   析构函数
-     * @date    2023-05-04 15:40
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    ~TripleBuffer() = default;
-
-    /************************************************************************
-     * @brief   写入数据到缓冲区
-     * @param   data 要写入的智能指针
-     * @date    2023-05-04 15:40
-     * **********************************************************************
-     * @remarks 工作线程调用此函数写入数据，仅存储指针，不拷贝数据
-     ************************************************************************/
-    void write(const T& data)
-    {
-        _buffers[_writeIndex] = data;
-        std::atomic_thread_fence(std::memory_order_acq_rel);
-        std::swap(_writeIndex, _freeIndex);
-    }
-
-    /************************************************************************
-     * @brief   从缓冲区读取数据
-     * @return  读缓冲区的智能指针，无数据时返回空指针
-     * @date    2023-05-04 15:40
-     * **********************************************************************
-     * @remarks 渲染线程调用此函数读取数据，返回智能指针
-     ************************************************************************/
-    [[nodiscard]] T read()
-    {
-        std::atomic_thread_fence(std::memory_order_acq_rel);
-        std::swap(_readIndex, _freeIndex);
-        return _buffers[_readIndex];
-    }
-
-private:
-    T _buffers[3]{};          ///< 三个智能指针缓冲区
-    uint8_t _writeIndex = 0;  ///< 写缓冲区索引
-    uint8_t _readIndex = 1;   ///< 读缓冲区索引
-    uint8_t _freeIndex = 2;   ///< 空闲缓冲区索引
+    BufferType _buffers[3] {};  ///< 三个缓冲区
+    uint8_t _writeIndex = 0;    ///< 写缓冲区索引
+    uint8_t _readIndex  = 1;    ///< 读缓冲区索引
+    uint8_t _freeIndex  = 2;    ///< 空闲缓冲区索引
 };
 
 }  // namespace yy

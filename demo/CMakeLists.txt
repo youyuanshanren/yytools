@@ -1,29 +1,33 @@
-﻿cmake_minimum_required(VERSION 3.14)
+cmake_minimum_required(VERSION 3.14)
 
 # ============================================
 # Demo executables
 # ============================================
 
 # Include directories
-set(DEMO_INCLUDES
-    ${CMAKE_CURRENT_SOURCE_DIR}/../libyytools/include
-)
+set(DEMO_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/../libyytools/include)
 
-# Common compile options
 set(COMMON_COMPILE_FEATURES cxx_std_20)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(MSVC)
-    set(COMMON_COMPILE_OPTIONS /Zc:preprocessor /wd4819 /wd4251)
+    set(COMMON_COMPILE_OPTIONS /wd4819 /wd4251 /Zc:preprocessor) #
+    add_compile_options(/utf-8)
 endif()
 
 # ##############################################################################
-# 使用 foreach 自动遍历当前目录下的所有 cpp 文件，生成独立的 demo 程序
-# 参考: d:\03-Work\06-yytools\yytools\backup\db_mid_common\test\CMakeLists.txt
+# 使用 foreach 自动遍历当前目录下的所有 cpp 文件，生成独立的 demo 程序 参考:
+# d:\03-Work\06-yytools\yytools\backup\db_mid_common\test\CMakeLists.txt
 # ##############################################################################
 file(GLOB _src "./*.cpp")
 
+# 收集项目中使用的模板头文件，加入到工程中供 IDE 识别 file(GLOB _headers
+# "../libyytools/include/yy/*.h")
+
 foreach(_var ${_src})
     get_filename_component(_file_name ${_var} NAME_WE)
+    # add_executable(${_file_name} ${_file_name}.cpp ${_headers})
     add_executable(${_file_name} ${_file_name}.cpp)
     target_include_directories(${_file_name} PRIVATE ${DEMO_INCLUDES})
     target_compile_features(${_file_name} PRIVATE ${COMMON_COMPILE_FEATURES})
