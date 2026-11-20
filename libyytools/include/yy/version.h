@@ -21,7 +21,7 @@
 namespace yy {
 
 /************************************************************************
- * @brief   Version str
+ * @brief   版本字符串
  * @date    2023-04-21 15:46
  * **********************************************************************
  * @remarks
@@ -32,18 +32,18 @@ public:
     enum class FormatType : unsigned char
     {
         MAJ_MIN,
-        // e.g 1.1
+        // 例如 1.1
         MAJ_MIN_PAT,
-        // e.g 1.1.1
+        // 例如 1.1.1
         MAJ_MIN_PAT_BUI,
-        // e.g 1.1.1.1
+        // 例如 1.1.1.1
         MAX,
     };
 
     explicit Version() = default;
 
     /************************************************************************
-     * @brief   Construct a new Version object
+     * @brief   构造新的 Version 对象
      * @param   major
      * @param   minor
      * @date    2023-04-04 16:09
@@ -53,7 +53,7 @@ public:
     explicit Version(int32_t major, int32_t minor);
 
     /************************************************************************
-     * @brief   Construct a new Version object
+     * @brief   构造新的 Version 对象
      * @param   major
      * @param   minor
      * @param   patch
@@ -64,7 +64,7 @@ public:
     explicit Version(int32_t major, int32_t minor, int32_t patch);
 
     /************************************************************************
-     * @brief   Construct a new Version object
+     * @brief   构造新的 Version 对象
      * @param   major
      * @param   minor
      * @param   patch
@@ -77,7 +77,7 @@ public:
                      int32_t build);
 
     /************************************************************************
-     * @brief   Set the Version object
+     * @brief   设置版本号
      * @param   major
      * @param   minor
      * @date    2023-04-04 16:09
@@ -87,7 +87,7 @@ public:
     void setVersion(int32_t major, int32_t minor);
 
     /************************************************************************
-     * @brief   Set the Version object
+     * @brief   设置版本号
      * @param   major
      * @param   minor
      * @param   patch
@@ -98,7 +98,7 @@ public:
     void setVersion(int32_t major, int32_t minor, int32_t patch);
 
     /************************************************************************
-     * @brief   Set the Version object
+     * @brief   设置版本号
      * @param   major
      * @param   minor
      * @param   patch
@@ -110,7 +110,7 @@ public:
     void setVersion(int32_t major, int32_t minor, int32_t patch, int32_t build);
 
     /************************************************************************
-     * @brief   Set the Version object
+     * @brief   设置版本号
      * @param   major
      * @param   minor
      * @param   patch
@@ -124,7 +124,7 @@ public:
                     const std::string& patch);
 
     /************************************************************************
-     * @brief   Set the Version object
+     * @brief   设置版本号
      * @param   str_ver
      * @return  true
      * @return  false
@@ -135,7 +135,7 @@ public:
     bool setVersion(const std::string& str_ver);
 
     /************************************************************************
-     * @brief   Get the Version object
+     * @brief   获取版本号字符串
      * @return  std::string
      * @date    2023-04-04 16:11
      * **********************************************************************

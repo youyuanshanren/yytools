@@ -1,37 +1,371 @@
-# ytools
+# yytools
 
-#### 介绍
-用于集成一些基础库
+一个跨平台（Windows / Linux）的 C++20 基础工具库，把常用的小功能（日志、命令行解析、字符串、日期时间、线程池、循环任务队列、定时器、共享内存、FIFO、序列化、树、无锁三缓冲、进程内消息总线、结构化打印、版本比较、异常处理等）封装成可直接复用的模块。
 
-#### 软件架构
-软件架构说明
+#### 特性
 
+- **跨平台**：同一套 API，Windows 与 Linux 自动切换底层实现（共享内存、FIFO、线程 ID、进程路径等）。
+- **C++20**：使用 `std::filesystem`、`std::shared_mutex`、`std::atomic`、`std::chrono`、`std::format` 友好的 API。
+- **Pimpl 风格**：头文件稳定、二进制兼容；对外接口与实现解耦。
+- **异步日志 + 文件轮转**：独立的日志线程，支持按大小/日期/序号轮转，支持控制台彩色输出。
+- **线程安全**：线程池、定时器、共享内存、FIFO 均考虑了并发场景。
+- **无锁三缓冲**：适用于"写线程高频更新、读线程按需取最新"的场景（渲染/采集）。
+- **进程内消息总线**：单主对象 topic 路由，零拷贝扇出、每订阅串行 FIFO、回调可重入，工作线程池复用 `TaskThreadPool`。
+- **序列化**：头文件实现，支持 C++03 / C++14 / C++17 / C++20 自动检测。
 
-#### 安装教程
+---
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## 文件结构
 
-#### 使用说明
+```
+yytools/
+├── CMakeLists.txt              # 顶层 CMake：控制构建选项、子目录
+├── README.md                   # 本文件
+├── README.en.md                # 英文版 README
+├── .clang-format               # 代码风格配置
+├── .gitignore
+│
+├── libyytools/                 # 核心库
+│   ├── CMakeLists.txt          # 库构建配置
+│   ├── include/yy/             # 公共头文件（对外 API）
+│   │   ├── cmd_line.h          # 命令行参数解析
+│   │   ├── datatime.h          # 日期时间 / 时间戳
+│   │   ├── debug_log.h         # 分级日志（控制台 + 文件）
+│   │   ├── debug_simple.h      # 轻量级调试打印（无文件落盘）
+│   │   ├── exception.h         # 异常分类与统一处理
+│   │   ├── export.h            # 导出宏（YY_API）
+│   │   ├── fifo.h              # 命名管道（FIFO）读写
+│   │   ├── global_macro.h      # 通用宏（类型转换、Pimpl 宏、禁用拷贝等）
+│   │   ├── loop_task_queue.h   # 循环任务队列（常驻周期任务）
+│   │   ├── message_bus.h       # 进程内消息总线（topic 路由 + 异步回调）
+│   │   ├── serialize.h         # 序列化（类 xpack 风格，支持 C++03~C++20）
+│   │   ├── share_memory.h      # 共享内存（POSIX / SysV / Windows FileMapping）
+│   │   ├── string.h            # 字符串工具（分割、路径、转义等）
+│   │   ├── struct_out_str.h    # 结构体 → 字符串（XPACK_EXT_STR）
+│   │   ├── task_thread_pool.h  # 任务线程池
+│   │   ├── timer.h             # 队列定时器（单次 / 周期）
+│   │   ├── tree.h              # 多叉树（迭代器遍历）
+│   │   ├── triple_buffer.h     # 无锁三缓冲（读写分离）
+│   │   └── version.h           # 版本号比较
+│   │
+│   ├── *.cpp                   # 库实现（cmd_line, datatime, debug_log, ...）
+│   ├── crash_exit.cpp/h        # 崩溃 / 正常退出时的清理回调（信号 + atexit）
+│   └── debug_log_save.cpp/h    # 日志文件落盘 + 轮转实现
+│
+├── catch_test/                 # 单元测试（Catch2）
+│   ├── catch/catch.hpp         # Catch2 单头文件
+│   ├── CMakeLists.txt          # 自动为每个 test_*.cpp 生成独立可执行文件
+│   ├── test_yy_cmd_line.cpp
+│   ├── test_yy_debug_log.cpp
+│   ├── test_yy_loop_task_queue.cpp
+│   ├── test_yy_message_bus.cpp
+│   ├── test_yy_savelog.cpp
+│   ├── test_yy_share_memory.cpp
+│   ├── test_yy_simple_debug.cpp
+│   ├── test_yy_task_thread_pool.cpp
+│   ├── test_yy_timer.cpp
+│   └── test_yy_version.cpp
+│
+├── demo/                       # 示例程序（每个 demo_*.cpp 对应一个可执行）
+│   ├── CMakeLists.txt
+│   ├── demo_cmd_line.cpp
+│   ├── demo_datatime.cpp
+│   ├── demo_debug_log.cpp
+│   ├── demo_exception.cpp
+│   ├── demo_loop_task_queue.cpp
+│   ├── demo_message_bus.cpp
+│   ├── demo_string.cpp
+│   ├── demo_struct_out_str.cpp
+│   ├── demo_task_thread_pool.cpp
+│   ├── demo_timer.cpp
+│   ├── demo_tree.cpp
+│   ├── demo_triple_buffer.cpp
+│   └── serialize_demo.cpp
+│
+├── tools/                      # 辅助脚本
+│   ├── format_all.py           # 批量 clang-format
+│   ├── search_chinese_literal.py
+│   ├── clang-format.exe
+│   ├── cmake-format.exe / .json
+│   └── .clang-format
+│
+└── backup/                     # 旧版 db_mid_common 库与 minidump 备份（不参与构建）
+    ├── db_mid_common/
+    └── minidump/
+```
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+---
 
-#### 参与贡献
+## 功能设计
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+### 1. 命令行解析 `yy::CmdLineParser`（`cmd_line.h`）
 
+将命令行参数解析成 `key=value` 形式，支持：
 
-#### 特技
+- 从 `argc/argv`、字符串列表、或单字符串构造
+- `has(opt)`、`size()`、`str()`、`cmdLine()` 等查询接口
+- `getSysCmdline()`：从 `/proc/<pid>/cmdline`（Linux）或 `CommandLineToArgvW`（Windows）获取系统命令行
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+### 2. 日期时间 `yy::datatime`（`datatime.h`）
+
+- `GetTimestamp(time_point, type)`：格式化到秒 / 毫秒 / 微秒
+- `GetCurrentTimestamp(format)`：自定义 `strftime` 格式
+- `GetMilliSecondsCount()`、`GetCurrentTimeMinuteCount()`：单调 / 日历时间计数
+- `SetSystemTime(...)`：设置系统时间（Linux 需要 root）
+- `GetWriteReadTimeSecondCount(path)`：获取文件修改时间
+
+### 3. 分级日志 `yy::MessageLogger` / `MessageLoggerCtrl`（`debug_log.h`）
+
+- 9 个等级：`Fatal / Critica / Error / Warning / Notice / Info / Debug / Trace`
+- 输出目标：控制台（带 ANSI 颜色）、文件、用户回调（可组合）
+- 异步写入：默认由独立工作线程处理；`setSyncType()` 切换为同步
+- 文件轮转：按固定名 / 序号 / 日期 / 日期时间四种命名策略；支持最大文件大小与最大文件数
+- 崩溃保护：注册 `SIGTERM / SIGSEGV / SIGABRT` 等信号，退出前刷盘
+- 宏：`yyFatal / yyCritica / yyError / yyWarning / yyNotice / yyInfo / yyDebug / yyTrace`，自动注入文件名、行号、函数名
+
+### 4. 轻量调试打印 `debug_simple.h`
+
+不写文件、只输出到控制台，适合临时调试。
+
+### 5. 异常处理 `yy::exception`（`exception.h`）
+
+- 统一捕获：`ProcessCatchExeption()` 分类打印 `std::logic_error / runtime_error / system_error / bad_alloc` 等
+- 跨编译器：MSVC / GCC / Clang 的异常信息均能正确输出
+
+### 6. 任务线程池 `yy::TaskThreadPool`（`task_thread_pool.h`）
+
+- `pushBack / pushFront`：入队任务
+- `startRun(n)`：启动 n 个工作线程
+- `tryStop()`：请求停止（不等待）
+- `waitStop()`：请求停止并 join
+- `clearTask()`：清空任务队列
+- `GetDefaultQueue()`：全局默认单线程池（供日志、定时器等内部使用）
+
+### 7. 队列定时器 `yy::QueueTimer`（`timer.h`）
+
+- 单次 / 周期两种模式
+- 可绑定回调 `TimerTask`
+- 内部由 `TimerSystem` 单例管理，按时间排序的多重映射触发
+- `LaterWorkOnce(task, ms)`：静态便捷方法，执行一次后自动释放
+
+### 8. 共享内存
+
+- `PosixShareMemory`：基于 `shm_open + mmap`（仅 Linux）
+- `SysvShareMemory`：基于 `shmget + shmat`（Linux）或 `CreateFileMapping`（Windows，以 key 派生命名）
+- 自动注册 `CrashExit` 回调，进程异常退出时释放映射
+
+### 9. 命名管道 `CFifoWrite / CFifoRead`（`fifo.h`）
+
+- Linux：POSIX FIFO（`mkfifo + open`）
+- Windows：命名管道（`CreateNamedPipe / CreateFile`）
+- 读端独立线程轮询，写端非阻塞
+- 析构时发送 `@exit` 标记
+
+### 10. 字符串工具 `yy::string`（`string.h`）
+
+- `StringSplit` / `StringSplitChar`：按分隔符拆分
+- `GetFileBaseName`：取路径中的文件名
+- `GetSelfProcessName`：获取当前进程可执行文件名（Windows `GetModuleFileName` / Linux `/proc/self/exe`）
+
+### 11. 序列化 `serialize.h`
+
+- 类 `xpack` 风格，支持结构体 ↔ 字符串 / JSON / XML 等
+- 自动检测编译器版本，兼容 C++03 / C++14 / C++17 / C++20
+
+### 12. 结构体打印 `XPACK_EXT_STR`（`struct_out_str.h`）
+
+一行宏把任意结构体转成可读字符串，支持嵌套结构、数组、第三方结构体。
+
+### 13. 多叉树 `TreeNode<Key, Value>`（`tree.h`）
+
+- `shared_ptr` 节点管理
+- 提供前序遍历迭代器，可直接 `for (auto node : *root)`
+
+### 14. 无锁三缓冲 `TripleBuffer<T>`（`triple_buffer.h`）
+
+- 三个预分配缓冲：写缓冲 / 空闲缓冲 / 读缓冲
+- 通过 `atomic` 交换指针完成读写切换，零锁竞争
+- 适合"写线程高频更新、读线程按需取最新"的场景
+
+### 15. 版本比较 `yy::Version`（`version.h`）
+
+- 支持 `major.minor.patch.build` 四段版本
+- 重载 `< > ==`，便于比较
+
+### 16. 崩溃清理 `CrashExit`（`crash_exit.h`）
+
+- 注册 `atexit` 与 POSIX 信号回调
+- 进程退出（正常或异常）时按注册顺序执行清理任务
+- 用于日志刷盘、共享内存释放等
+
+### 17. 进程内消息总线 `yy::MessageBus`（`message_bus.h`）
+
+设计参照 nng / nanomsg / zenoh：调用者只面对一个 `MessageBus` 主对象，订阅写回调即可，句柄析构自动退订。
+
+```cpp
+#include "yy/message_bus.h"
+
+yy::MessageBus::Options opts;
+opts.workers = 2;                       // 工作线程数（复用 TaskThreadPool）
+yy::MessageBus bus( opts );             // 主对象，可创建多个，互相隔离
+
+// 订阅：回调在工作线程异步执行，句柄析构 / reset() 即退订
+auto sub = bus.subscribe<int>( "sensor", []( std::shared_ptr<const int> v ) {
+    // 处理 *v ...
+} );
+
+bus.emplace<int>( "sensor", 42 );       // 就地构造并发布
+bus.publish( "sensor", std::make_shared<const int>( 43 ) );  // 零拷贝发布
+
+bus.unsubscribe( sub );                 // 退订单个订阅（等价于 sub.reset()）
+bus.unsubscribe( "sensor" );            // 按 topic 批量退订，返回注销的订阅数
+
+bus.close();                            // 排空在途任务后停止（析构自动调用）
+```
+
+核心保证：
+
+- **线程安全、可重入**：所有公开 API 可在任意线程调用，回调内可以再发布、再订阅、退订
+- **每订阅串行 FIFO**：同一订阅的回调按发布顺序串行执行（strand）；不同订阅可并行
+- **零拷贝扇出**：消息本体为 `shared_ptr<const void>` + `type_index`，同一 topic 的所有订阅者共享同一份数据
+- **类型安全**：类型不匹配的订阅不触发回调，只累加 `mismatch` 计数
+- **异常隔离**：回调异常在边界截获，只累加 `callback_errors`，不影响其他订阅
+- **背压丢弃**：每订阅待处理队列有界（`Options::queue_capacity`），满时按 `Overflow::DropOldest / DropNewest` 丢弃（不提供 Block，避免回调内重入死锁）
+
+配置与统计：
+
+- `Options`：`workers`（工作线程数，默认 1）、`queue_capacity`（每订阅队列上限，默认 1024）、`overflow`（丢弃策略，默认 DropOldest）
+- `Stats`：`published / delivered / no_subscriber / type_mismatch / callback_errors / dropped`，经 `bus.stats()` 获取快照
+- `Subscription`：RAII 句柄，可移动不可复制；`mismatch_count()` 查询本订阅类型不匹配次数
+
+退订方式（均幂等、线程安全，可在回调内调用）：
+
+- 句柄 `reset()` / 析构：RAII 自动退订
+- `bus.unsubscribe( sub )`：按句柄退订，与 `subscribe` 对称的便捷入口
+- `bus.unsubscribe( topic )`：按 topic 批量退订全部订阅，无需逐个跟踪句柄；退订后对应句柄仍非空但不再接收消息，其 `reset()`/析构依然安全
+
+生命周期约定：
+
+- `Subscription` 句柄可安全地比 `MessageBus` 活得久（内部 `weak_ptr` 兜底）
+- `close()` / 析构会排空在途任务并停止工作线程，幂等；**不可在工作线程的回调内调用**
+- `close()` 与 `publish()` 并发调用时，边界消息可能被丢弃
+
+### 18. 循环任务队列 `yy::LoopTaskQueue`（`loop_task_queue.h`）
+
+`TaskThreadPool` 的任务执行一次即移除；`LoopTaskQueue` 的任务注册后**常驻**，由一个专用循环线程按注册顺序反复轮询执行，适合心跳、周期采集、轮询检查等需要一直执行的场景。
+
+```cpp
+#include "yy/loop_task_queue.h"
+
+yy::LoopTaskQueue queue;                        // 每圈最小休眠 1ms（可构造时指定）
+auto hb   = queue.addTask( [] { /* 心跳 */ }, 200 );  // 最小间隔 200ms
+auto tick = queue.addTask( [] { /* 快速任务 */ } );   // 间隔 0 = 每圈都执行
+queue.start();
+
+queue.removeTask( tick );                       // 运行中动态移除，返回是否找到
+queue.stop();                                   // 跑完当前任务后退出（析构自动调用）
+```
+
+核心语义：
+
+- **单线程轮询**：任务间天然串行，单个慢任务会拖慢整圈；需要并行隔离时用 `QueueTimer` + 线程池
+- **每任务独立间隔**：`intervalms` 为两次执行的最小间隔；执行耗时超过间隔时下一圈立即执行，不补发积压
+- **动态增删**：`addTask` / `removeTask` 线程安全，可在任务回调内调用（含自删除）；正在执行的任务当次跑完，之后不再执行
+- **异常隔离**：任务异常在边界截获，只累加 `errors`，不影响其他任务
+- **统计**：`stats()` 返回 `executed`（成功执行次数）/ `errors`（异常次数）快照
+
+与相近模块的分工：
+
+| 模块 | 定位 |
+| --- | --- |
+| `TaskThreadPool` | 一次性任务，执行完即移除，多线程并行 |
+| `QueueTimer` | 每任务一个对象、独立计时，到期投递到线程池（可并行） |
+| `LoopTaskQueue` | 集中注册常驻任务，单线程串行轮询，按 id 动态增删 |
+
+生命周期约定：
+
+- 构造后不自动启动，需 `start()`；`start()` / `stop()` 均幂等，`stop()` 后可再次 `start()`
+- `stop()` / 析构会等待当前任务执行完成后退出；**不可在任务回调内调用**（会 join 自身）
+
+---
+
+## 构建与安装
+
+### 依赖
+
+- CMake ≥ 3.14
+- 支持 C++20 的编译器：MSVC 2019+ / GCC 10+ / Clang 12+
+- Linux：`pthread`、`rt`（自动链接）
+- Windows：`ws2_32`、`Shell32`（自动链接）
+
+### 构建
+
+```bash
+cmake -S yytools -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+```
+
+### 构建选项
+
+| 选项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `BUILD_SHARED_LIBS` | ON | 构建动态库（OFF 则构建静态库） |
+| `BUILD_DEMO` | ON | 构建 demo 示例程序 |
+| `BUILD_TESTS` | ON | 构建单元测试 |
+
+### 安装
+
+```bash
+cmake --install build --prefix /usr/local
+```
+
+安装后：
+
+- 头文件：`<prefix>/include/yy/*.h`
+- 库文件：`<prefix>/lib/libyytools.so`（或 `.a` / `.dll`）
+
+---
+
+## 测试
+
+```bash
+cd build
+ctest --output-on-failure
+```
+
+当前测试覆盖：
+
+- `test_yy_cmd_line`：命令行解析
+- `test_yy_debug_log`：控制台日志
+- `test_yy_loop_task_queue`：循环任务队列（周期执行 / 间隔 / 动态增删 / 异常隔离 / stop 语义等 8 个用例）
+- `test_yy_message_bus`：消息总线（收发 / 扇出 / 串行 FIFO / 重入 / 溢出 / close 排空 / 便捷退订等 14 个用例）
+- `test_yy_savelog`：日志文件落盘 + 轮转
+- `test_yy_share_memory`：共享内存读写
+- `test_yy_simple_debug`：轻量调试打印
+- `test_yy_task_thread_pool`：线程池
+- `test_yy_timer`：定时器
+- `test_yy_version`：版本比较
+
+### 运行 demo
+
+```bash
+# 例如
+./build/demo/demo_timer
+./build/demo/demo_tree
+./build/demo/serialize_demo
+```
+
+---
+
+## 参与贡献
+
+1. Fork 本仓库
+2. 新建 `Feat_xxx` 分支
+3. 提交代码（建议先跑 `tools/format_all.py` 统一格式）
+4. 新建 Pull Request
+
+---
+
+## 许可证
+
+Copyright (c) 2023, Wang Yongliang (youyuanshanren@163.com)

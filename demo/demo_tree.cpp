@@ -1,7 +1,7 @@
 ﻿#include <iostream>
 #include <string>
 
-#include "yy/Tree.h"
+#include "yy/tree.h"
 
 int main()
 {

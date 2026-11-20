@@ -17,8 +17,8 @@
 
 namespace yy {
 
-#ifndef _WIN32
-// POSIX shared memory — only available on Linux/Unix
+#if !defined( _WIN32 ) && !defined( __ANDROID__ )
+// POSIX 共享内存 — 仅在 Linux/Unix 可用（Android bionic 未实现 shm_open）
 class YY_API PosixShareMemory
 {
     DELETE_COPY_MOVE( PosixShareMemory )
@@ -56,7 +56,7 @@ public:
      ************************************************************************/
     void release();
 };
-#endif  // !_WIN32
+#endif  // !_WIN32 && !__ANDROID__
 
 //=================================================
 
@@ -82,7 +82,7 @@ public:
     void* init( int key, size_t size );
 
     /************************************************************************
-     * @brief   Get the Shmid object
+     * @brief   获取共享内存 ID
      * @return  int
      * @date    2023-05-04 15:44
      * **********************************************************************
@@ -91,7 +91,7 @@ public:
     [[nodiscard]] int getShmid() const;
 
     /************************************************************************
-     * @brief   Get the Key object
+     * @brief   获取共享内存键值
      * @return  int
      * @date    2023-05-04 15:44
      * **********************************************************************

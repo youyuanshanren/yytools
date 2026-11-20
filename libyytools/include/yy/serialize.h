@@ -577,7 +577,7 @@ protected:
 #if defined( SERIALIZE_CPP20 )
 namespace detail {
 
-// -- serialize dispatch --
+// -- serialize 分发 --
 template <typename T>
 void serialize_dispatch( serializer& ser, const T& obj )
     requires user_serializable<T>
@@ -592,7 +592,7 @@ void serialize_dispatch( serializer& ser, const T& obj )
     ser.append_raw( obj );
 }
 
-// -- deserialize dispatch --
+// -- deserialize 分发 --
 template <typename T>
 bool deserialize_dispatch( deserializer& deser, T& obj )
     requires user_serializable<T>

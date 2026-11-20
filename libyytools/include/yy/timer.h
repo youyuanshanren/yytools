@@ -31,7 +31,7 @@ class YY_API QueueTimer
 
 public:
     /************************************************************************
-     * @brief   Set the Defalut Thread Pool object
+     * @brief   设置默认线程池
      * @param   pool
      * @date    2023-05-04 16:00
      * **********************************************************************
@@ -50,7 +50,7 @@ public:
     static void LaterWorkOnce( TimerTask&& task, int64_t intervalms );
 
     /************************************************************************
-     * @brief   Construct a new QueueTimer object
+     * @brief   构造新的 QueueTimer 对象
      * @param   intervalms 间隔时间ms
      * @param   bRepeat 是否周期性执行
      * @date    2023-05-04 16:00
@@ -60,7 +60,7 @@ public:
     explicit QueueTimer( uint64_t intervalms, bool bRepeat = false );
 
     /************************************************************************
-     * @brief   Construct a new QueueTimer object
+     * @brief   构造新的 QueueTimer 对象
      * @param   intervalms 间隔时间ms
      * @param   call 超时之后要执行的函数
      * @param   bRepeat 是否周期性执行
@@ -73,7 +73,7 @@ public:
                          bool bRepeat = false );
 
     /************************************************************************
-     * @brief   Construct a new QueueTimer object
+     * @brief   构造新的 QueueTimer 对象
      * @param   call 超时之后要执行的函数
      * @param   bRepeat 是否周期性执行
      * @date    2023-05-04 16:01
@@ -83,7 +83,7 @@ public:
     explicit QueueTimer( TimerTask&& call, bool bRepeat = false );
 
     /************************************************************************
-     * @brief   Destroy the QueueTimer object
+     * @brief   销毁 QueueTimer 对象
      * @date    2023-05-04 16:01
      * **********************************************************************
      * @remarks
@@ -91,7 +91,7 @@ public:
     ~QueueTimer();
 
     /************************************************************************
-     * @brief   Set the Call Back object
+     * @brief   设置回调函数
      * @param   call
      * @date    2023-05-04 16:01
      * **********************************************************************
@@ -155,7 +155,7 @@ public:
     [[nodiscard]] bool isTimeOut() const;
 
     /************************************************************************
-     * @brief   Get the Interval object
+     * @brief   获取时间间隔
      * @return  uint64_t
      * @date    2023-05-04 16:02
      * **********************************************************************

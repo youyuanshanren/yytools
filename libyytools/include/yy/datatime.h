@@ -28,12 +28,12 @@ enum ETimestampType
 using TimePoint = std::chrono::time_point<std::chrono::system_clock>;
 
 /************************************************************************
- * @brief   Get the Time Stamp object
- * @param   time system clock time point
- * @param   type =E_DayTime    output:2023-05-04 12:12:21
- * @param   type =E_DayTimeMs  output:2023-05-04 12:12:21:234
- * @param   type =E_DayTimeUs  output:2023-05-04 12:12:21:234345
- * @return  const char* out put string
+ * @brief   获取时间戳
+ * @param   time 系统时钟时间点
+ * @param   type =E_DayTime    输出:2023-05-04 12:12:21
+ * @param   type =E_DayTimeMs  输出:2023-05-04 12:12:21:234
+ * @param   type =E_DayTimeUs  输出:2023-05-04 12:12:21:234345
+ * @return  const char* 输出字符串
  * @date    2023-05-10 16:51
  * **********************************************************************
  * @remarks
@@ -42,11 +42,11 @@ YY_API const char* GetTimestamp(TimePoint& time,
                                  ETimestampType type = E_DayTime);
 
 /************************************************************************
- * @brief   Get the Current Time Stamp object
- * @param   type =E_DayTime    output:2023-05-04 12:12:21
- * @param   type =E_DayTimeMs  output:2023-05-04 12:12:21:234
- * @param   type =E_DayTimeUs  output:2023-05-04 12:12:21:234345
- * @return  const char* : out put string
+ * @brief   获取当前时间戳
+ * @param   type =E_DayTime    输出:2023-05-04 12:12:21
+ * @param   type =E_DayTimeMs  输出:2023-05-04 12:12:21:234
+ * @param   type =E_DayTimeUs  输出:2023-05-04 12:12:21:234345
+ * @return  const char* : 输出字符串
  * @date    2023-05-04 15:14
  * **********************************************************************
  * @remarks
@@ -54,7 +54,7 @@ YY_API const char* GetTimestamp(TimePoint& time,
 YY_API const char* GetCurrentTimestamp(ETimestampType type = E_DayTime);
 
 /************************************************************************
- * @brief   Get the Current Time string
+ * @brief   获取当前时间字符串
  * @param   format 格式化字符串
  * @return  const char* : 格式化后的时间字符串
  * @date    2023-05-04 15:17

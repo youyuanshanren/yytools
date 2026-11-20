@@ -17,7 +17,6 @@
 #else
 #include <ctime>
 #include <sys/stat.h>
-#include <sys/timeb.h>
 #include <unistd.h>
 #endif
 
@@ -186,7 +185,7 @@ bool SetSystemTime( int year,
     yyInfo( "set system time ok !" );
     return true;
 
-    // another way
+    // 另一种方式
     //  struct timeval tv;
     //  tv.tv_sec = sec;
     //  tv.tv_usec = (suseconds_t)0;

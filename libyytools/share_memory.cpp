@@ -14,16 +14,24 @@
 
 #ifndef _WIN32
 
+// POSIX shm_open 仅在非 Android 平台可用
+#if !defined( __ANDROID__ )
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <fcntl.h>
+#endif
+
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fcntl.h>
 #include <map>
 #include <mutex>
 #include <string>
 #include <sys/mman.h>
 #include <sys/shm.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -34,6 +42,7 @@
 
 namespace yy {
 
+#if !defined( __ANDROID__ )
 using MemoryPtr = std::shared_ptr<PosixShareMemoryData>;
 
 const auto gReadWriteFlag = S_IRUSR | S_IWUSR;  // 0666
@@ -43,7 +52,7 @@ struct PosixShareMemoryData
     DELETE_COPY_MOVE( PosixShareMemoryData )
 
     //==============================================================
-    // member fun
+    // 成员函数
     //==============================================================
     PosixShareMemoryData() = default;
 
@@ -60,7 +69,7 @@ struct PosixShareMemoryData
         _buffSize = size;
         _name     = name;
 
-        // check file exist
+        // 检查文件是否存在
         _fd = shm_open( name, O_CREAT | O_RDWR | O_EXCL, gReadWriteFlag );
         if ( _fd < 0 )
         {
@@ -107,19 +116,24 @@ struct PosixShareMemoryData
             return;
         }
 
-        // delete sharememory
+        // 删除共享内存
         shm_unlink( _name.c_str() );
 
-        // clear data
+        if ( _fd >= 0 )
+        {
+            close( _fd );
+        }
+
+        // 清空数据
         _name     = {};
-        _fd       = 0;
+        _fd       = -1;
         _buffSize = 0;
         _shmptr   = nullptr;
         _bCreate  = true;
     }
 
     //==============================================================
-    // member data
+    // 成员数据
     //==============================================================
     size_t _buffSize = 0;
     void* _shmptr    = nullptr;
@@ -158,6 +172,13 @@ void PosixShareMemory::release()
     _pdata->release();
 }
 
+#endif  // !__ANDROID__
+
+// Android 也需要这个常量（SysvShareMemory 用）
+#if defined( __ANDROID__ )
+const auto gReadWriteFlag = S_IRUSR | S_IWUSR;  // 0666
+#endif
+
 //===================================================================
 
 //===================================================================
@@ -184,7 +205,7 @@ struct SysvShareMemoryData
         _shmid =
             shmget( key, _buffSize, gReadWriteFlag | IPC_CREAT | IPC_EXCL );
 
-        // parent
+        // 父进程
         if ( _shmid < 0 )
         {
             yyError( "shmget error:%s", strerror( errno ) );
@@ -219,6 +240,12 @@ struct SysvShareMemoryData
         if ( _shmptr == nullptr )
         {
             return;
+        }
+
+        // 先分离，否则映射会一直保持附着状态
+        if ( ( shmdt( _shmptr ) < 0 ) )
+        {
+            yyError( "shmdt error:%s", strerror( errno ) );
         }
 
         if ( ( shmctl( _shmid, IPC_RMID, nullptr ) < 0 ) )
@@ -292,11 +319,11 @@ void SysvShareMemory::release()
 
 namespace yy {
 
-// Windows only has one shared memory mechanism (File Mapping).
-// PosixShareMemory is not available; use SysvShareMemory instead.
+// Windows 只有一种共享内存机制（File Mapping 文件映射）。
+// PosixShareMemory 不可用；请使用 SysvShareMemory 代替。
 
 // =========================================================================
-// SysvShareMemory  — Windows implementation via File Mapping (key → name)
+// SysvShareMemory — Windows 下基于 File Mapping 的实现（key → name）
 // =========================================================================
 
 struct SysvShareMemoryData
@@ -316,11 +343,11 @@ struct SysvShareMemoryData
         _buffSize = size;
         _key      = key;
 
-        // Generate a unique mapping name from the key
+        // 由 key 生成唯一的映射名称
         char nameBuf[ 64 ] = {};
         std::snprintf( nameBuf, sizeof( nameBuf ), "Local\\SysvShm_%d", key );
 
-        // Try to open an existing mapping first
+        // 先尝试打开已存在的映射
         _hMap = ::OpenFileMappingA( FILE_MAP_ALL_ACCESS, FALSE, nameBuf );
 
         if ( _hMap == nullptr )
@@ -387,10 +414,10 @@ struct SysvShareMemoryData
         _bCreate  = true;
     }
 
-    // ---- data ----
+    // ---- 数据 ----
     size_t _buffSize = 0;
     void* _shmptr    = nullptr;
-    HANDLE _hMap     = nullptr;  // file-mapping handle
+    HANDLE _hMap     = nullptr;  // 文件映射句柄
     int _key         = 0;
     bool _bCreate    = true;
 };
@@ -411,7 +438,7 @@ void* SysvShareMemory::init( int key, size_t size )
 
 int SysvShareMemory::getShmid() const
 {
-    // On Windows there is no shmid; return a hash derived from the handle.
+    // Windows 上没有 shmid；返回由句柄派生的哈希值。
     return static_cast<int>( reinterpret_cast<uintptr_t>( _pdata->_hMap )
                              & 0x7FFFFFFF );
 }

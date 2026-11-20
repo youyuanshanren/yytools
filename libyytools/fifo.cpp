@@ -32,7 +32,7 @@ namespace yy {
 const std::string eixtstr { "@exit" };
 
 // =========================================================================
-// CFifoWriteData  (hidden in .cpp)
+// CFifoWriteData（实现隐藏于本 .cpp 文件）
 // =========================================================================
 struct CFifoWriteData
 {
@@ -254,7 +254,7 @@ struct CFifoReadData
     }
 
     //==============================================================
-    // member data
+    // 成员数据
     //==============================================================
     pfReadCallback callback = nullptr;
     int fd                  = 0;
@@ -316,7 +316,7 @@ namespace yy {
 const std::string eixtstr { "@exit" };
 
 // =========================================================================
-// CFifoWriteData  — Windows: Named Pipe client handle hidden here
+// CFifoWriteData — Windows：命名管道客户端句柄隐藏于此
 // =========================================================================
 struct CFifoWriteData
 {
@@ -359,11 +359,11 @@ bool CFifoWrite::init( const char* name )
         return false;
     }
 
-    // Build the full pipe path: \\.\pipe\<name>
+    // 构造完整管道路径：\\.\pipe\<name>
     std::string pipePath = R"(\\.\pipe\)";
     pipePath += name;
 
-    // Wait for the server side to create the pipe
+    // 等待服务端创建管道
     if ( !::WaitNamedPipeA( pipePath.c_str(), NMPWAIT_USE_DEFAULT_WAIT ) )
     {
         yyError( "WaitNamedPipe(%s) failed, err=%lu",
@@ -374,7 +374,7 @@ bool CFifoWrite::init( const char* name )
     _pdata->hPipe = ::CreateFileA(
         pipePath.c_str(),          // lpFileName
         GENERIC_WRITE,             // dwDesiredAccess
-        0,                         // dwShareMode (exclusive)
+        0,                         // dwShareMode（独占）
         nullptr,                   // lpSecurityAttributes
         OPEN_EXISTING,             // dwCreationDisposition
         0,                         // dwFlagsAndAttributes
@@ -387,7 +387,7 @@ bool CFifoWrite::init( const char* name )
         return false;
     }
 
-    // Switch to message-read mode so that each write is a discrete message
+    // 切换为消息读取模式，使每次写入都是一条独立的消息
     DWORD mode = PIPE_READMODE_MESSAGE | PIPE_WAIT;
     ::SetNamedPipeHandleState( _pdata->hPipe, &mode, nullptr, nullptr );
 
@@ -426,7 +426,7 @@ bool CFifoWrite::send( const std::string& buff ) const
 }
 
 // =========================================================================
-// CFifoRead  — Windows Named Pipe server
+// CFifoRead — Windows 命名管道服务端
 // =========================================================================
 
 struct CFifoReadData
@@ -440,7 +440,7 @@ struct CFifoReadData
         if ( hPipe != INVALID_HANDLE_VALUE )
         {
             flag_run = false;
-            ::CancelIoEx( hPipe, nullptr );  // unblock pending I/O
+            ::CancelIoEx( hPipe, nullptr );  // 解除挂起 I/O 的阻塞
             closePipe();
             if ( td.joinable() )
             {
@@ -499,7 +499,7 @@ struct CFifoReadData
                             if ( err == ERROR_BROKEN_PIPE ||
                                  err == ERROR_NO_DATA )
                             {
-                                // Client disconnected
+                                // 客户端已断开
                                 bConnect = false;
                                 yyInfo( "pipe client disconnected" );
                             }
@@ -546,14 +546,14 @@ struct CFifoReadData
         {
             yyInfo( "Connecting, waiting...." );
 
-            // Build the full pipe path: \\.\pipe\<name>
+            // 构造完整管道路径：\\.\pipe\<name>
             std::string pipePath = R"(\\.\pipe\)";
             pipePath += fifo_name;
 
             hPipe = ::CreateNamedPipeA(
                 pipePath.c_str(),            // lpName
                 PIPE_ACCESS_INBOUND,          // dwOpenMode
-                PIPE_TYPE_MESSAGE |           // message-type pipe
+                PIPE_TYPE_MESSAGE |           // 消息型管道
                     PIPE_READMODE_MESSAGE |
                     PIPE_WAIT,
                 PIPE_UNLIMITED_INSTANCES,     // nMaxInstances
@@ -570,7 +570,7 @@ struct CFifoReadData
                 return false;
             }
 
-            // Block until a client connects
+            // 阻塞直到客户端连接
             BOOL connected = ::ConnectNamedPipe( hPipe, nullptr );
             if ( !connected && ::GetLastError() != ERROR_PIPE_CONNECTED )
             {
@@ -588,7 +588,7 @@ struct CFifoReadData
         return true;
     }
 
-    // ---- data ----
+    // ---- 数据 ----
     pfReadCallback callback = nullptr;
     HANDLE hPipe            = INVALID_HANDLE_VALUE;
 

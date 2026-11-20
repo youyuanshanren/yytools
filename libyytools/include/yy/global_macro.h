@@ -52,7 +52,7 @@
 
 #define SIZEOF( a )    static_cast<uint32_t>( sizeof( a ) )
 
-// invokeMethod
+// 调用方法
 #define InvokeSlot( a ) ( #a )
 
 #define RegType( a )    ( #a )
@@ -61,7 +61,7 @@
 
 #define STR_VALUE( a )  ( #a )
 
-// class
+// 类
 #define DATA_STRUCT( name )       struct name##Data* _pdata = nullptr;
 
 #define DATA_NEW( name )          _pdata( new name##Data )

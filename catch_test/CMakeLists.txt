@@ -18,6 +18,10 @@ foreach(_var ${_src})
   get_filename_component(_file_name ${_var} NAME_WE)
   add_executable(${_file_name} ${_file_name}.cpp)
   target_link_libraries(${_file_name} ${PROJECT_NAME})
+  # Catch2 在 Android 上会调用 __android_log_write，需要链接 -llog
+  if(ANDROID)
+    target_link_libraries(${_file_name} log)
+  endif()
   add_test(NAME ${_file_name} COMMAND $<TARGET_FILE:${_file_name}> -s -r
                                       compact)
 endforeach()

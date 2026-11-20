@@ -89,11 +89,13 @@ struct TaskThreadPoolData
             yyNotice( "restart workrun!" );
 
 #ifndef _WIN32
-            // NOTE! if use glibc, call malloc_trim ,free memory
+    // 注意！若使用 glibc，调用 malloc_trim 释放内存；Android bionic 无此函数
+#if defined( __GLIBC__ )
             malloc_trim( 0 );
 #endif
+#endif
 
-            // WARING!
+            // 警告！
             goto BEGIN;
         }
     }
@@ -110,31 +112,34 @@ struct TaskThreadPoolData
 
     void tryStop()
     {
-        flag_stop = true;
+        {
+            // 在持锁状态下修改等待谓词，否则刚刚完成
+            // 判断的工作线程可能错过通知（丢失唤醒），
+            // 从而永久休眠
+            std::lock_guard<std::mutex> ul( mutex_lock );
+            flag_stop = true;
+        }
         condition.notify_all();
     }
 
     void waitStop()
     {
-        if ( flag_running )
+        tryStop();
+
+        for ( auto& thread : thread_pool )
         {
-            flag_stop = true;
-            condition.notify_all();
-            for ( auto& thread : thread_pool )
+            if ( thread.joinable() )
             {
-                if ( thread.joinable() )
-                {
-                    thread.join();
-                }
+                thread.join();
             }
-            thread_pool.clear();
-            yyNotice( "All thread exit!" );
-            flag_running = false;
         }
+        thread_pool.clear();
+        yyNotice( "All thread exit!" );
+        flag_running = false;
     }
 
     //==============================================================
-    // member data
+    // 成员数据
     //==============================================================
     std::atomic_bool flag_stop    = false;
     std::atomic_bool flag_running = false;
@@ -235,8 +240,10 @@ uint32_t TaskThreadPool::getTaskNum() const
 
 TaskThreadPool& TaskThreadPool::GetDefaultQueue()
 {
-    static TaskThreadPool pool( 1 );
-    return pool;
+    // 注意：有意泄漏。定时器和 atexit 处理函数可能在静态析构之后
+    // 仍推送任务；若线程池已销毁，退出时会崩溃。
+    static TaskThreadPool* pool = new TaskThreadPool( 1 );
+    return *pool;
 }
 
 }  // namespace yy

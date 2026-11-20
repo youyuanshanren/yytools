@@ -74,7 +74,7 @@ bool Version::setVersion( const string& major,
     _type = FormatType::MAJ_MIN_PAT;
     try
     {
-        // if no conversion could be performed throw invalid_argument
+        // 若无法完成转换，则抛出 invalid_argument
         _major = stoi( major );
         _minor = stoi( minor );
         _patch = stoi( patch );
@@ -98,7 +98,7 @@ bool Version::setVersion( const string& str_ver )
         vector<string> out_vec;
         StringSplitChar( out_vec, ver, '.' );
 
-        // if no conversion could be performed throw invalid_argument
+        // 若无法完成转换，则抛出 invalid_argument
         try
         {
             const auto outsize = out_vec.size();
@@ -175,7 +175,7 @@ bool Version::operator==( const Version& other ) const
 bool Version::formatVersion()
 {
     constexpr uint32_t k_max_len = 128U;
-    // c++20 before
+    // C++20 之前
     char buffer[ k_max_len ] = { 0 };
     int len                  = 0;
     switch ( _type )

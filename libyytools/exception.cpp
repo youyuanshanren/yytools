@@ -9,37 +9,37 @@
  * @date    2023-04-28 17:15
  * **********************************************************************
  * @remarks
- *  * 閺嶅洤鍣鍌氱埗
+ *  异常类继承体系：
     logic_error
         invalid_argument
         domain_error
         length_error
         out_of_range
-        future_error (C++11 鐠?
+        future_error (C++11 起)
     runtime_error
-        system_error (C++11 鐠?
-            ios_base::failure (C++11 鐠?
-            filesystem::filesystem_error (C++17 鐠?
+        system_error (C++11 起)
+            ios_base::failure (C++11 起)
+            filesystem::filesystem_error (C++17 起)
         range_error
         overflow_error
         underflow_error
-        regex_error (C++11 鐠?
+        regex_error (C++11 起)
         tx_exception (TM TS)
-        nonexistent_local_time (C++20 鐠?
-        ambiguous_local_time (C++20 鐠?
-        format_error (C++20 鐠?
+        nonexistent_local_time (C++20 起)
+        ambiguous_local_time (C++20 起)
+        format_error (C++20 起)
     bad_typeid
     bad_cast
-        bad_any_cast (C++17 鐠?
-    bad_optional_access (C++17 鐠?
-    bad_expected_access (C++23 鐠?
-    bad_weak_ptr (C++11 鐠?
-    bad_function_call (C++11 鐠?
+        bad_any_cast (C++17 起)
+    bad_optional_access (C++17 起)
+    bad_expected_access (C++23 起)
+    bad_weak_ptr (C++11 起)
+    bad_function_call (C++11 起)
     bad_alloc
-        bad_array_new_length (C++11 鐠?
+        bad_array_new_length (C++11 起)
     bad_exception
-    ios_base::failure (C++11 閸?
-    bad_variant_access (C++17 鐠?
+    ios_base::failure (C++11 起)
+    bad_variant_access (C++17 起)
  ************************************************************************/
 #include "yy/exception.h"
 
@@ -80,7 +80,7 @@ void ProcessCatchExeption()
     //     domain_error
     //     length_error
     //     out_of_range
-    //     future_error (C++11 鐠?
+    //     future_error (C++11 起)
     //==========================================================================
     catch ( const std::invalid_argument& e )
     {
@@ -115,17 +115,17 @@ void ProcessCatchExeption()
 
     //==========================================================================
     // runtime_error
-    //     system_error (C++11 鐠?
-    //         ios_base::failure (C++11 鐠?
-    //         filesystem::filesystem_error (C++17 鐠?
+    //     system_error (C++11 起)
+    //         ios_base::failure (C++11 起)
+    //         filesystem::filesystem_error (C++17 起)
     //     range_error
     //     overflow_error
     //     underflow_error
-    //     regex_error (C++11 鐠?
+    //     regex_error (C++11 起)
     //     tx_exception (TM TS)
-    //     nonexistent_local_time (C++20 鐠?
-    //     ambiguous_local_time (C++20 鐠?
-    //     format_error (C++20 鐠?
+    //     nonexistent_local_time (C++20 起)
+    //     ambiguous_local_time (C++20 起)
+    //     format_error (C++20 起)
     //==========================================================================
     catch ( const std::ios_base::failure& e )
     {
@@ -175,7 +175,7 @@ void ProcessCatchExeption()
     }
 
     //==========================================================================
-    // other
+    // 其他
     //==========================================================================
     catch ( const std::bad_typeid& e )
     {

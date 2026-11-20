@@ -12,10 +12,9 @@
 #include <cstring>
 #include <ctime>
 
-// "yy/debug_simple.h" is intentionally not included here
-// because its macros (yyFatal, etc.) conflict with yy/debug_log.h macros.
-// debug_log.cpp uses the MessageLogger-based macros from debug_log.h.
-// Only the color escape codes are needed from debug_simple.h:
+// 此处有意不包含 "yy/debug_simple.h"，因为其宏（如 yyFatal）与
+// yy/debug_log.h 的宏冲突。debug_log.cpp 使用 debug_log.h 中基于
+// MessageLogger 的宏。从 debug_simple.h 仅需要颜色转义码：
 #define RESET       "\033[0m"
 #define BLACK       "\033[30m"
 #define RED         "\033[31m"
@@ -47,8 +46,12 @@ bool g_bSyncType    = false;
 
 OutType g_outtype      = Out_Console;
 MsgLevel g_level       = Level_All;
-std::string g_category = GetSelfProcessName();
-LogSaveCtrl g_ctrl;
+
+// 注意：g_category / g_ctrl 有意泄漏（永不销毁）。异步日志工作线程和
+// CrashExit 的 atexit 处理函数在静态析构期间仍可能使用它们；销毁它们
+// 会导致退出时的释放后使用 / 双重释放崩溃。
+std::string& g_category = *( new std::string( GetSelfProcessName() ) );
+LogSaveCtrl& g_ctrl     = *( new LogSaveCtrl() );
 
 UserMessageHandler g_handle = nullptr;
 
@@ -56,26 +59,29 @@ struct WorkThread
 {
     static TaskThreadPool& getTaskThread()
     {
-        static TaskThreadPool pool( 1 );
-        return pool;
+        // 注意：有意泄漏（永不销毁）。CrashExit 的 atexit 处理函数可能在
+        // 静态析构期间打日志；若线程池已销毁，退出时打日志会崩溃
+        // （析构顺序未定义行为）。
+        static TaskThreadPool* pool = new TaskThreadPool( 1 );
+        return *pool;
     }
 };
 
-// TODO (wyl): maybe add working time
+// TODO (wyl): 或许可以加入工作时间统计
 // const auto gSysStart = std::chrono::steady_clock::now();
 
 constexpr char levelStr( uint32_t level )
 {
     constexpr char strmap[] = {
-        'e',  // emergency
-        'F',  // Fatal,
-        'C',  // Critica,
-        'E',  // Error,
-        'W',  // Warning,
-        'N',  // Notice,
-        'I',  // Info,
-        'D',  // Debug,
-        'T',  // Trace,
+        'e',  // 紧急
+        'F',  // 致命
+        'C',  // 严重
+        'E',  // 错误
+        'W',  // 警告
+        'N',  // 通知
+        'I',  // 信息
+        'D',  // 调试
+        'T',  // 跟踪
     };
 
     if ( level < Level_All )
@@ -106,7 +112,7 @@ inline int64_t getTid()
 }
 
 /************************************************************************
- * @brief   Get the File Name object
+ * @brief   获取文件名对象
  * @param   file
  * @return  std::string_view
  * @date    2023-05-11 10:42
@@ -175,16 +181,26 @@ void MessageLogger::output( const char* format, ... ) const
     thread_local char buff[ buffsize ] = { 0 };
     va_list args;
     va_start( args, format );
-    auto size      = vsnprintf( buff, buffsize, format, args );
-    data->user_str = std::string( buff, size ) + '\n';
+    auto size = vsnprintf( buff, buffsize, format, args );
     va_end( args );
 
-    // work in another thread
+    if ( size < 0 )
+    {
+        size = 0;
+    }
+    else if ( static_cast< size_t >( size ) >= buffsize )
+    {
+        size = buffsize - 1;  // 输出被截断
+    }
+    data->user_str = std::string( buff, size ) + '\n';
+
+    // 在另一个线程中工作
     auto pf = [ data ]()
     {
         if ( g_outtype != Out_User )
         {
-            const size_t buff_size       = 1024;
+            // 头部（约 100 字节）+ user_str（最多 1024 字节）
+            const size_t buff_size       = 2048;
             char buff_local[ buff_size ] = { 0 };
             auto len = sprintf( buff_local,
                                 " [%s][%s][%s][%c][%lld][%s:%u][%s]:",

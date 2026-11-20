@@ -23,7 +23,7 @@ using TaskWork = std::function<void()>;
 namespace yy {
 
 /************************************************************************
- * @brief   task thread pool
+ * @brief   任务线程池
  * @date    2023-04-21 17:52
  * **********************************************************************
  * @remarks
@@ -35,7 +35,7 @@ class YY_API TaskThreadPool
 
 public:
     /************************************************************************
-     * @brief   Get the Default Queue object
+     * @brief   获取默认线程池队列
      * @return  TaskThreadPool&
      * @date    2023-05-04 15:56
      * **********************************************************************
@@ -44,7 +44,7 @@ public:
     static TaskThreadPool& GetDefaultQueue();
 
     /************************************************************************
-     * @brief   Construct a new Task Thread Pool object
+     * @brief   构造新的 TaskThreadPool 对象
      * @date    2023-05-04 15:56
      * **********************************************************************
      * @remarks
@@ -52,7 +52,7 @@ public:
     TaskThreadPool() noexcept;
 
     /************************************************************************
-     * @brief   Construct a new Task Thread Pool object
+     * @brief   构造新的 TaskThreadPool 对象
      * @param   threadNum
      * @date    2023-05-10 17:12
      * **********************************************************************
@@ -61,7 +61,7 @@ public:
     explicit TaskThreadPool( uint32_t threadNum ) noexcept;
 
     /************************************************************************
-     * @brief   Destroy the Task Thread Pool object
+     * @brief   销毁 TaskThreadPool 对象
      * @date    2023-05-04 15:56
      * **********************************************************************
      * @remarks
@@ -78,7 +78,7 @@ public:
     void startRun( uint32_t threadNum = 1 );
 
     /************************************************************************
-     * @brief   stop all threads
+     * @brief   停止所有线程
      * @date    2023-04-24 17:28
      * **********************************************************************
      * @remarks
@@ -124,7 +124,7 @@ public:
     [[nodiscard]] bool isRunning() const;
 
     /************************************************************************
-     * @brief   Get the Task Num
+     * @brief   获取任务数量
      * @return  uint32_t
      * @date    2023-05-04 15:57
      * **********************************************************************

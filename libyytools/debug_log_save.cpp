@@ -260,14 +260,14 @@ void LogSaveCtrl::checkLogFileNum()
 
 void LogSaveCtrl::timeChangeFile()
 {
-    // TODO (wyl): auto rename file name by data
-    // restart next day timer
+    // TODO (wyl): 按日期自动重命名文件
+    // 重启次日定时器
     _file->setFileName( _cfg.file_path + "/" + getCurrentFileName() );
 }
 
 void LogSaveCtrl::initDataType()
 {
-    // TODO (wyl):add timer, connet timeout sig and slot
+    // TODO (wyl):添加定时器，连接超时信号与槽
 }
 
 FileIdInfo LogSaveCtrl::getMaxFileID()

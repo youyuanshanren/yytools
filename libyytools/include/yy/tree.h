@@ -218,7 +218,7 @@ private:
     std::vector<Ptr> children_;
 };
 
-#if 0  // test
+#if 0  // 测试
 #include <iostream>
 // 示例用法
 int test()

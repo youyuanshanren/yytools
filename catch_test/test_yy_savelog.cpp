@@ -26,7 +26,7 @@ void init()
 
 void wirtelog()
 {
-    for (auto i = 0; i < 1000; ++i)
+    for (auto i = 0; i < 100; ++i)
     {
         yyFatal("yyFatal:%s %d", "ssss", 12334);
         yyCritica("yyCritica");
@@ -36,7 +36,7 @@ void wirtelog()
         yyInfo("yyInfo");
         yyDebug("yyDebug");
         yyTrace("yyTrace");
-        this_thread::sleep_for(500ms);
+        this_thread::sleep_for(10ms);
     }
 }
 

@@ -60,7 +60,7 @@ struct QueueTimerData
     void timeout();
 
     //==============================================================
-    // member data
+    // 成员数据
     //==============================================================
     uint64_t mIntervalms    = 0;
     uint64_t nextTimeoutNum = LONG_MAX;
@@ -157,7 +157,7 @@ protected:
 
             for ( auto* ptimer : list )
             {
-                // calc next timeout point
+                // 计算下一次超时时间点
                 if ( ptimer->mbRepeat )
                 {
                     ptimer->nextTimeoutNum = GetNowMs() + ptimer->mIntervalms;
@@ -173,7 +173,7 @@ protected:
             i->timeout();
             if ( i->mbAutoDelete )
             {
-                // BUG: maybe crush
+                // BUG：可能崩溃
                 mOnceCallGroup.erase( i );
             }
         }
@@ -192,7 +192,7 @@ protected:
                 }
             }
 
-            // if mTimepointQueue empty, maybe sleep long time
+            // 若 mTimepointQueue 为空，可能长时间睡眠
             if ( !mbRun )
             {
                 return;
@@ -204,7 +204,7 @@ protected:
                 std::shared_lock<std::shared_mutex> lock( mMutex );
                 if ( !mTimepointQueue.empty() )
                 {
-                    // get next time point
+                    // 获取下一个时间点
                     auto it     = mTimepointQueue.begin();
                     nextTimeOut = it->first;
                 }
@@ -214,11 +214,11 @@ protected:
                 }
             }
 
-            // time out, call all timers callback
+            // 超时，调用所有定时器的回调
             if ( GetNowMs() >= nextTimeOut )
             {
                 timeOutCtrl( nextTimeOut );
-                // line 179 mTimepointQueue erase value, maybe empty
+                // 第 179 行 mTimepointQueue 擦除值后可能为空
                 {
                     // std::lock_guard<std::recursive_mutex> guard(mMutex);
                     std::shared_lock<std::shared_mutex> lock( mMutex );
@@ -229,7 +229,7 @@ protected:
                 }
             }
 
-            // calc sleep time
+            // 计算睡眠时间
             int64_t sleep_time = 0;
             {
                 // std::lock_guard<std::recursive_mutex> guard(mMutex);
@@ -329,11 +329,17 @@ void QueueTimerData::timeout()
 {
     mbTimeOut = true;
 
+    if ( !mbRepeat )
+    {
+        // 单次定时器触发后不再处于激活状态
+        mbActive = false;
+    }
+
     if ( gpPool == nullptr )
     {
         gpPool = &TaskThreadPool::GetDefaultQueue();
     }
-    // callback function is called first in another thread
+    // 回调函数先在另一个线程中被调用
     gpPool->pushFront( mcallback );
 }
 
@@ -343,7 +349,7 @@ void QueueTimer::setDefalutThreadPool( TaskThreadPool* pool )
     {
         try
         {
-            // If the pointer is invalid, an exception is thrown
+            // 若指针无效，将抛出异常
             auto err = pool->isTaskEmpty();
             NO_USED( err );
             gpPool = pool;

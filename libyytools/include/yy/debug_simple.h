@@ -27,7 +27,7 @@
 #include <iostream>
 #include <thread>
 
-// Cross-platform thread ID helper
+// 跨平台线程 ID 辅助函数
 #ifdef _WIN32
 inline long gettid_compat()
 {
@@ -40,7 +40,7 @@ inline long gettid_compat()
 }
 #endif
 
-// Cross-platform unused attribute
+// 跨平台未使用属性
 #ifdef _MSC_VER
 #define YY_UNUSED
 #else
@@ -48,22 +48,22 @@ inline long gettid_compat()
 #endif
 
 #define RESET       "\033[0m"
-#define BLACK       "\033[30m"        /* Black */
-#define RED         "\033[31m"        /* Red */
-#define GREEN       "\033[32m"        /* Green */
-#define YELLOW      "\033[33m"        /* Yellow */
-#define BLUE        "\033[34m"        /* Blue */
-#define MAGENTA     "\033[35m"        /* Magenta */
-#define CYAN        "\033[36m"        /* Cyan */
-#define WHITE       "\033[37m"        /* White */
-#define BOLDBLACK   "\033[1m\033[30m" /* Bold Black */
-#define BOLDRED     "\033[1m\033[31m" /* Bold Red */
-#define BOLDGREEN   "\033[1m\033[32m" /* Bold Green */
-#define BOLDYELLOW  "\033[1m\033[33m" /* Bold Yellow */
-#define BOLDBLUE    "\033[1m\033[34m" /* Bold Blue */
-#define BOLDMAGENTA "\033[1m\033[35m" /* Bold Magenta */
-#define BOLDCYAN    "\033[1m\033[36m" /* Bold Cyan */
-#define BOLDWHITE   "\033[1m\033[37m" /* Bold White */
+#define BLACK       "\033[30m"        /* 黑色 */
+#define RED         "\033[31m"        /* 红色 */
+#define GREEN       "\033[32m"        /* 绿色 */
+#define YELLOW      "\033[33m"        /* 黄色 */
+#define BLUE        "\033[34m"        /* 蓝色 */
+#define MAGENTA     "\033[35m"        /* 品红色 */
+#define CYAN        "\033[36m"        /* 青色 */
+#define WHITE       "\033[37m"        /* 白色 */
+#define BOLDBLACK   "\033[1m\033[30m" /* 粗体黑色 */
+#define BOLDRED     "\033[1m\033[31m" /* 粗体红色 */
+#define BOLDGREEN   "\033[1m\033[32m" /* 粗体绿色 */
+#define BOLDYELLOW  "\033[1m\033[33m" /* 粗体黄色 */
+#define BOLDBLUE    "\033[1m\033[34m" /* 粗体蓝色 */
+#define BOLDMAGENTA "\033[1m\033[35m" /* 粗体品红色 */
+#define BOLDCYAN    "\033[1m\033[36m" /* 粗体青色 */
+#define BOLDWHITE   "\033[1m\033[37m" /* 粗体白色 */
 
 #ifndef FILE_BASE_NAME_
 #ifdef _WIN32
@@ -80,7 +80,7 @@ inline long gettid_compat()
 
 enum DebugLevel
 {
-    Debug_Level_None = 0,  // Level_Emergency no used
+    Debug_Level_None = 0,  // Level_Emergency 未使用
 
     Debug_Level_Fatal,
     Debug_Level_Critica,
@@ -266,7 +266,7 @@ YY_UNUSED static const char* GetTimestamp()
     while ( 0 )
 
 //==============
-// yc series: C++ stream-style logging (uses std::cout << ...)
+// yc 系列：C++ 流式日志输出（使用 std::cout << ...）
 #define ycFatal( s )                                \
     do                                              \
     {                                               \

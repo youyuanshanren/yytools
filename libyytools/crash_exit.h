@@ -47,8 +47,12 @@ class CrashExit
 public:
     static CrashExit& getCrashExit()
     {
-        static CrashExit crash;
-        return crash;
+        // 注意：有意泄漏（永不销毁）。atexit(normalExit) 回调在构造
+        // 函数内注册，即先于本函数局部静态对象的析构函数注册。退出时
+        // 析构函数会先运行并销毁 _listTask，随后 normalExit 将使用已
+        // 销毁的对象（双重释放）。保持泄漏可使其一直存活。
+        static CrashExit* crash = new CrashExit();
+        return *crash;
     }
 
     void regeditSigalWork(void* handle, ExitTask&& task);

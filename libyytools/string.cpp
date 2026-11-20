@@ -18,6 +18,7 @@
 #include <unistd.h>
 #endif
 
+#include <cstdint>
 #include <iostream>
 #include <sstream>
 #include <stdio.h>
@@ -82,14 +83,14 @@ std::string GetSelfProcessName()
     char strProcessPath[ size ] = { 0 };
 
 #ifdef _WIN32
-    // Windows: use GetModuleFileName to get the executable path
+    // Windows：使用 GetModuleFileName 获取可执行文件路径
     DWORD len = GetModuleFileNameA( nullptr, strProcessPath, size );
     if ( len == 0 || len == size )
     {
         return {};
     }
 #else
-    // Linux: use /proc/self/exe to get the executable path
+    // Linux：使用 /proc/self/exe 获取可执行文件路径
     if ( readlink( "/proc/self/exe", strProcessPath, size ) <= 0 )
     {
         return {};

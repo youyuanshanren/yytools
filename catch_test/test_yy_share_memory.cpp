@@ -135,8 +135,14 @@ int main(int argc, const char* argv[])
 
     yyInfo(gbWriter ? "current writer!" : "current reader!");
 
+#if defined( __ANDROID__ )
+    // Android bionic 不支持 POSIX shm_open，这里用 SysV 共享内存
+    SysvShareMemory shareM;
+    shmptr = (char*)shareM.init( std::atoi( MEM_KEY ), SIZE );
+#else
     PosixShareMemory shareM;
-    shmptr = (char*)shareM.init(MEM_KEY, SIZE);
+    shmptr = (char*)shareM.init( MEM_KEY, SIZE );
+#endif
     if (shmptr == nullptr)
     {
         yyError("share memory not found");

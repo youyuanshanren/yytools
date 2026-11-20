@@ -38,11 +38,18 @@ CrashExit::~CrashExit() = default;
 
 void CrashExit::doWork( int32_t id )
 {
-    for ( auto& it : _listTask )
+    // 在持锁状态下把任务移出，随后在不持锁时执行
+    // （任务内部可能调用 removeSigaWork，否则会导致死锁）
+    std::map<void*, ExitTask> tasks;
+    {
+        std::lock_guard<std::mutex> ul( _mutex );
+        tasks.swap( _listTask );
+    }
+
+    for ( auto& it : tasks )
     {
         it.second( id );
     }
-    _listTask.clear();
 }
 
 CrashExit::CrashExit()
@@ -63,7 +70,7 @@ CrashExit::CrashExit()
     };
 
 #ifdef _WIN32
-    // Windows: register handlers for signals available on this platform
+    // Windows：注册本平台支持的信号处理函数
     uint8_t exit_group[] = {
         SIGINT, SIGILL, SIGFPE, SIGSEGV, SIGTERM, SIGABRT,
     };
@@ -73,9 +80,8 @@ CrashExit::CrashExit()
         ::signal( i, abnormalExit );
     }
 
-    // Register Windows Structured Exception Handler via
-    // SetUnhandledExceptionFilter This catches access violations, etc. that
-    // don't map to C signals
+    // 通过 SetUnhandledExceptionFilter 注册 Windows 结构化异常处理
+    // 函数，用于捕获访问违例等无法映射到 C 信号的异常
     ::SetUnhandledExceptionFilter(
         []( EXCEPTION_POINTERS* ep ) -> LONG
         {
@@ -85,7 +91,7 @@ CrashExit::CrashExit()
             return EXCEPTION_EXECUTE_HANDLER;
         } );
 #else
-    // Linux: register handlers for all POSIX signals
+    // Linux：注册所有 POSIX 信号的处理函数
     uint8_t exit_group[] = {
         SIGHUP,
         SIGINT,

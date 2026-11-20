@@ -5,6 +5,8 @@ set(YYTOOLS_SOURCES
     exception.cpp
     fifo.cpp
     init.cpp
+    loop_task_queue.cpp
+    message_bus.cpp
     share_memory.cpp
     string.cpp
     task_thread_pool.cpp
@@ -16,6 +18,8 @@ set(YYTOOLS_SOURCES
 set(YYTOOLS_HEADERS
     include/yy/export.h
     include/yy/global_macro.h
+    include/yy/loop_task_queue.h
+    include/yy/message_bus.h
     include/yy/version.h
     include/yy/cmd_line.h
     include/yy/datatime.h
@@ -55,7 +59,10 @@ if(WIN32)
 endif()
 
 if(UNIX)
-    target_link_libraries(yytools PRIVATE pthread rt)
+    # Android bionic 把 pthread / rt 整合进了 libc，不能显式链接
+    if(NOT ANDROID)
+        target_link_libraries(yytools PRIVATE pthread rt)
+    endif()
     target_compile_options(yytools PRIVATE -fvisibility=hidden)
 endif()
 

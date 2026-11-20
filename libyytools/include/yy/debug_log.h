@@ -42,7 +42,7 @@ namespace yy {
  ************************************************************************/
 enum MsgLevel : uint8_t
 {
-    Level_None = 0,  // Level_Emergency no used
+    Level_None = 0,  // Level_Emergency 未使用
 
     Level_Fatal,
     Level_Critica,
@@ -73,22 +73,22 @@ enum OutType : uint8_t
  ************************************************************************/
 enum NameType : uint8_t
 {
-    Name_Fixed,      /*!< e.g install.log, Unlimited file size */
-    Name_FixedOrder, /*!< e.g install_0.log install_1.log */
-    Name_Date,       /*!< e.g pes_20221124.log, Unlimited file size*/
-    Name_DateTime,   /*!< e.g pes_20221124_101010.log */
+    Name_Fixed,      /*!< 例如 install.log，文件大小无限制 */
+    Name_FixedOrder, /*!< 例如 install_0.log install_1.log */
+    Name_Date,       /*!< 例如 pes_20221124.log，文件大小无限制*/
+    Name_DateTime,   /*!< 例如 pes_20221124_101010.log */
 };
 
 struct MsgLogCfg
 {
-    std::string file_path;        /*!< log file path */
-    std::string file_name_prefix; /*!< file name prefix string */
+    std::string file_path;        /*!< 日志文件路径 */
+    std::string file_name_prefix; /*!< 文件名前缀字符串 */
     NameType name_type =
-        Name_DateTime;          /*!< if type == Name_Fixed,
+        Name_DateTime;          /*!< 若类型 == Name_Fixed，
                                  * setChangeFileType,setMaxFileSize,setMaxFilesNum
-                                 * don't work */
-    uint64_t max_file_size = 0; /*!< log file max size, bytes*/
-    uint32_t max_files_num = 1; /*!< log files max num */
+                                 * 不生效 */
+    uint64_t max_file_size = 0; /*!< 日志文件最大大小，字节*/
+    uint32_t max_files_num = 1; /*!< 日志文件最大数量 */
 };
 
 struct MessageLogContext
@@ -112,7 +112,7 @@ struct OutputData
 using OutputDataPtr = std::shared_ptr<OutputData>;
 
 /************************************************************************
- * @brief   User-defined print redirection
+ * @brief   用户自定义打印重定向
  ************************************************************************/
 using UserMessageHandler = void ( * )( OutputDataPtr ptr );
 
@@ -126,7 +126,7 @@ class YY_API MessageLoggerCtrl
 {
 public:
     /************************************************************************
-     * @brief   Set the Out Type object
+     * @brief   设置输出类型
      * @param   type
      * @date    2023-06-30 13:51
      * **********************************************************************
@@ -135,7 +135,7 @@ public:
     static void setOutType( OutType type );
 
     /************************************************************************
-     * @brief   Set the Global Category object
+     * @brief   设置全局类别
      * @param   category
      * @date    2023-04-21 17:16
      * **********************************************************************
@@ -144,8 +144,8 @@ public:
     static void setGlobalCategory( const char* category );
 
     /************************************************************************
-     * @brief   Set the Level object,
-     * @param   level : > level msg do not print
+     * @brief   设置日志级别
+     * @param   level : 高于该级别的消息不打印
      * @date    2023-04-21 17:16
      * **********************************************************************
      * @remarks
@@ -153,7 +153,7 @@ public:
     static void setLevel( MsgLevel level );
 
     /************************************************************************
-     * @brief   Set the Msg Log Cfg object
+     * @brief   设置日志配置
      * @param   cfg
      * @date    2023-06-30 14:17
      * **********************************************************************
@@ -170,7 +170,7 @@ public:
     static void flush();
 
     /************************************************************************
-     * @brief   Set the Sync Type object
+     * @brief   设置同步类型
      * @date    2023-06-30 13:58
      * **********************************************************************
      * @remarks
@@ -178,7 +178,7 @@ public:
     static void setSyncType();
 
     /************************************************************************
-     * @brief   Set the User Message Handler object
+     * @brief   设置用户消息处理函数
      * @param   handle
      * @date    2023-04-21 17:16
      * **********************************************************************
@@ -188,7 +188,7 @@ public:
 };
 
 /************************************************************************
- * @brief The MessageLogger class
+ * @brief MessageLogger 类
  ************************************************************************/
 class YY_API MessageLogger
 {
@@ -212,7 +212,7 @@ public:
     ~MessageLogger() = default;
 
     /************************************************************************
-     * @brief   out put string
+     * @brief   输出字符串
      * @date    2023-05-08 18:24
      * **********************************************************************
      * @remarks

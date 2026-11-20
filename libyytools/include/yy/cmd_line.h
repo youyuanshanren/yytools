@@ -3,7 +3,7 @@
  *            All rights reserved.
  * **********************************************************************
  * @brief 解析命令行参数
- * etc:
+ * 例如:
  * int main( int argc, const char **argv ) {
  *     CmdLineParser args( argc, argv );
  *
@@ -100,7 +100,7 @@ public:
     ~CmdLineParser() = default;
 
     /************************************************************************
-     * @brief   Construct a new Cmd Line Parser object
+     * @brief   构造新的 CmdLineParser 对象
      * @param   argc 输入参数数量
      * @param   argv 输入参数列表
      * @date    2023-05-04 15:08
@@ -110,7 +110,7 @@ public:
     CmdLineParser( int argc, const char** argv );
 
     /************************************************************************
-     * @brief   Construct a new Cmd Line Parser object
+     * @brief   构造新的 CmdLineParser 对象
      * @param   cmd_list 输入参数列表
      * @date    2023-05-04 15:10
      * **********************************************************************
@@ -119,7 +119,7 @@ public:
     explicit CmdLineParser( const StringList& cmd_list );
 
     /************************************************************************
-     * @brief   Construct a new Cmd Line Parser object
+     * @brief   构造新的 CmdLineParser 对象
      * @param   cmdline 输入参数列表
      * @date    2023-05-04 15:11
      * **********************************************************************
@@ -138,7 +138,7 @@ public:
     [[nodiscard]] bool has( const std::string& opt ) const;
 
     /************************************************************************
-     * @brief   get size
+     * @brief   获取参数数量
      * @return  size_t
      * @date    2023-05-04 15:11
      * **********************************************************************
@@ -175,7 +175,7 @@ public:
     std::string& operator[]( const std::string& key ) { return _cmdMap[ key ]; }
 
     /************************************************************************
-     * @brief   Get the Arg object
+     * @brief   获取参数值
      * @param   defaults
      * @param   argv
      * @return  const char*

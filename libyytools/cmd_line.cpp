@@ -25,7 +25,7 @@
 #endif
 
 // #include <algorithm>
-// #include <fstream>
+#include <fstream>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -81,7 +81,7 @@ std::string CmdLineParser::cmdLine() const
 {
     std::stringstream cmd;
     std::string sep;
-    // concatenate args
+    // 拼接命令行参数
     // auto end = size();
     for ( size_t arg = 0, end = size(); arg < end; ++arg )
     {
@@ -174,14 +174,14 @@ void CmdLineParser::_splitKeyValue( const StringList& cmd_list )
 
 void CmdLineParser::_splitKeyValue( int argc, const char** argv )
 {
-    // reconstruct vector
+    // 重建参数向量
     std::vector<std::string> args( argc, std::string() );
     for ( int i = 0; i < argc; ++i )
     {
         args[ i ] = argv[ i ];
     }
 
-    // create key=value and key= args
+    // 生成 key=value 与 key= 形式的参数
     for ( auto& it : args )
     {
         std::vector<std::string> tokens;
@@ -201,7 +201,7 @@ void CmdLineParser::_splitKeyValue( int argc, const char** argv )
         }
     }
 
-    // recreate args
+    // 重新生成位置参数
     while ( ( argc-- ) != 0 )
     {
         _cmdMap[ std::to_string( argc ) ] = std::string( argv[ argc ] );
