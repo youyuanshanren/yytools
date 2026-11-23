@@ -28,6 +28,7 @@ set(YYTOOLS_HEADERS
     include/yy/exception.h
     include/yy/fifo.h
     include/yy/share_memory.h
+    include/yy/signal_slot.h
     include/yy/string.h
     include/yy/task_thread_pool.h
     include/yy/timer.h

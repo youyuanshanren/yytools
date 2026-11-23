@@ -11,6 +11,7 @@
 - **线程安全**：线程池、定时器、共享内存、FIFO 均考虑了并发场景。
 - **无锁三缓冲**：适用于"写线程高频更新、读线程按需取最新"的场景（渲染/采集）。
 - **进程内消息总线**：单主对象 topic 路由，零拷贝扇出、每订阅串行 FIFO、回调可重入，工作线程池复用 `TaskThreadPool`。
+- **信号槽**：纯头文件实现（C++17+），支持 Direct / Queued / BlockingQueued / Auto，复用 `TaskThreadPool` 投递，`Receiver` 析构自动断连。
 - **序列化**：头文件实现，支持 C++03 / C++14 / C++17 / C++20 自动检测。
 
 ---
@@ -40,6 +41,7 @@ yytools/
 │   │   ├── message_bus.h       # 进程内消息总线（topic 路由 + 异步回调）
 │   │   ├── serialize.h         # 序列化（类 xpack 风格，支持 C++03~C++20）
 │   │   ├── share_memory.h      # 共享内存（POSIX / SysV / Windows FileMapping）
+│   │   ├── signal_slot.h       # 信号槽（Direct / Queued / BlockingQueued / Auto）
 │   │   ├── string.h            # 字符串工具（分割、路径、转义等）
 │   │   ├── struct_out_str.h    # 结构体 → 字符串（XPACK_EXT_STR）
 │   │   ├── task_thread_pool.h  # 任务线程池
@@ -61,6 +63,7 @@ yytools/
 │   ├── test_yy_message_bus.cpp
 │   ├── test_yy_savelog.cpp
 │   ├── test_yy_share_memory.cpp
+│   ├── test_yy_signal_slot.cpp
 │   ├── test_yy_simple_debug.cpp
 │   ├── test_yy_task_thread_pool.cpp
 │   ├── test_yy_timer.cpp
@@ -74,6 +77,7 @@ yytools/
 │   ├── demo_exception.cpp
 │   ├── demo_loop_task_queue.cpp
 │   ├── demo_message_bus.cpp
+│   ├── demo_signal_slot.cpp
 │   ├── demo_string.cpp
 │   ├── demo_struct_out_str.cpp
 │   ├── demo_task_thread_pool.cpp
@@ -287,6 +291,28 @@ queue.stop();                                   // 跑完当前任务后退出�
 - 构造后不自动启动，需 `start()`；`start()` / `stop()` 均幂等，`stop()` 后可再次 `start()`
 - `stop()` / 析构会等待当前任务执行完成后退出；**不可在任务回调内调用**（会 join 自身）
 
+### 19. 信号槽 `yy::Signal` / `yy::Receiver`（`signal_slot.h`）
+
+纯头文件的轻量信号槽（C++17 及以上），不依赖 Qt / Boost，线程投递复用 `TaskThreadPool`。
+
+```cpp
+#include "yy/signal_slot.h"
+
+yy::Signal<int, std::string> sig;
+auto conn = sig.connect( []( int ) { /* 直连 */ } );                 // Auto：未绑定队列时同步
+sig.connect( &obj, &Obj::onValue, yy::ConnectionType::Queued );      // 默认线程池异步
+sig.emit( 1, "hi" );
+conn.disconnect();
+```
+
+- 连接类型：`Direct`（同步）、`Queued`（异步）、`BlockingQueued`（异步并等待槽完成）、`Auto`（绑定队列时异步，否则同步）。
+- 队列选择优先级：`connect` 显式线程池 > `Receiver` 绑定队列 > `TaskThreadPool::GetDefaultQueue()`；队列已停止时退化为 Direct。
+- `Receiver` 析构时释放存活令牌，emit 与排队任务执行前均跳过其槽并自动清理连接；`Connection` 可显式 `disconnect()`（析构不自动断连）。
+- 槽参数可少于信号参数（取前 N 个），不兼容类型编译期报错。
+- emit 先拷贝连接快照再调用，槽内 connect / disconnect 不死锁；公开方法线程安全。
+- 槽函数对象按值复制，内部可变状态不跨 emit 累积（需共享状态请捕获 `shared_ptr`）；`BlockingQueued` 槽异常传播到 emit 调用线程，`Queued` 槽异常由线程池兜底。
+- `BlockingQueued` 在槽所属线程池的工作线程内 emit 会死锁，需使用方规避。
+
 ---
 
 ## 构建与安装
@@ -341,6 +367,7 @@ ctest --output-on-failure
 - `test_yy_message_bus`：消息总线（收发 / 扇出 / 串行 FIFO / 重入 / 溢出 / close 排空 / 便捷退订等 14 个用例）
 - `test_yy_savelog`：日志文件落盘 + 轮转
 - `test_yy_share_memory`：共享内存读写
+- `test_yy_signal_slot`：信号槽（直连 / 排队 / 阻塞排队 / 线程亲和性 / 析构自动断连 / 异常不死锁等 12 个用例）
 - `test_yy_simple_debug`：轻量调试打印
 - `test_yy_task_thread_pool`：线程池
 - `test_yy_timer`：定时器
