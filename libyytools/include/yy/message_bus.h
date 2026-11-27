@@ -24,6 +24,19 @@
  *   * 类型不匹配的订阅不会触发回调，只累加 mismatch 计数；
  *   * 回调异常在边界截获，只累加 callback_errors，不影响其他订阅。
  *
+ * 帧内存池（算法流的定长帧复用，详见 frame_pool.h）：
+ *   算法链路里每帧对象大小固定，若每帧 make_shared 就是高频「申请 + 释放」。
+ *   Bus 按类型持有一个 FramePool<T>，提供两条复用路径：
+ *     A. auto f = bus.acquire<T>();  f->x = 1;  bus.publish("t", std::move(f));
+ *        bus.emplace<T>("t", ...);  // 自动走池
+ *        —— 回调签名仍是 std::shared_ptr<const T>，对象与内部容器终身复用，
+ *           每条消息只剩 1 次 shared_ptr 控制块 alloc/free；
+ *     B. bus.publish("t", bus.acquire_frame<T>());
+ *        bus.subscribe_frame<T>("t", [](yy::Frame<T> f) { use(*f); });
+ *        —— 侵入式计数句柄，稳态 0 次 alloc/free，供最热的单跳链路使用。
+ *   池满时 A 回退普通堆分配、B 扩槽位并保留（均计入 pool_fallback），既不阻塞
+ *   也不丢帧；「发布即移交」：publish 之后不得再改写已发布的对象。
+ *
  * 多实例而非单例：MessageBus 可创建任意多个，互相隔离（便于测试与多总线域）。
  * 需要单例时由调用者自行封装一层 static 访问器即可。
  *
@@ -48,6 +61,7 @@
 #include <utility>
 
 #include "yy/export.h"
+#include "yy/frame_pool.h"
 #include "yy/global_macro.h"
 
 namespace yy {
@@ -58,11 +72,20 @@ namespace detail {
 
 struct State;
 
+// 消息形态：shared_ptr 支撑 / 帧池句柄支撑。同一 topic 上两种形态互不投递，
+// 形态不符按类型不匹配计入 mismatch。
+enum class SampleKind : std::uint8_t {
+    Shared,  // data 有效（外部 make_shared 或池化 acquire 的结果）
+    Pooled   // box 有效（acquire_frame / publish_frame 的帧句柄）
+};
+
 // 类型擦除的消息载体：数据本体 + 类型标识 + 序号/时间戳。
 struct Sample
 {
     std::type_index type{typeid(void)};
-    std::shared_ptr<const void> data;
+    SampleKind kind{SampleKind::Shared};
+    std::shared_ptr<const void> data;  // Shared 形态
+    FrameBox box;                      // Pooled 形态：拷贝即槽位计数 +1
     std::uint64_t seq = 0;
     std::chrono::steady_clock::time_point stamp{};
 };
@@ -77,6 +100,7 @@ struct SubBase : std::enable_shared_from_this<SubBase>
 
     std::atomic<bool> active{true};
     std::atomic<std::uint64_t> mismatch{0};
+    SampleKind kind{SampleKind::Shared};  // 注册时确定，之后只读
 
     std::mutex strand_mutex;
     std::deque<Sample> pending;  // 有界，上限为 MessageBus::Options::queue_capacity
@@ -108,6 +132,28 @@ YY_API std::uint64_t register_sub(State& st, const std::string& topic,
 // 从路由表注销一个订阅
 YY_API void remove_entry(State& st, std::uint64_t id);
 
+// 帧池注册表（按 type_index 每类型一个池，随 Bus 存活）：
+// get_pool 取或建；peek_pool 只查不建（供 pool_stats）。
+// 注册表读多写极少（每个类型只在首次取帧时建一次池），故实现为「写时复制快照」，
+// 读者无锁；factory 用普通函数指针而非 std::function，避免每帧构造闭包与堆分配。
+// 返回的裸指针由注册表持有强引用保活（生命期 = Bus），取帧后句柄自身另有保活。
+using PoolFactory = std::shared_ptr<PoolCore> (*)(std::size_t, std::atomic<std::uint64_t>*);
+YY_API PoolCore* get_pool(State& st, std::type_index ti, PoolFactory factory);
+YY_API PoolCore* peek_pool(const State& st, std::type_index ti);
+
+// 是否启用帧池（Options::enable_frame_pool）
+YY_API bool pool_enabled_of(const State& st);
+
+// 池化取帧计数
+YY_API void on_pool_acquire(State& st);
+
+// 按类型建池（供 get_pool 的 factory 使用）
+template <class T>
+std::shared_ptr<PoolCore> make_pool(std::size_t capacity, std::atomic<std::uint64_t>* sink)
+{
+    return std::make_shared<FramePool<T>>(capacity, sink);
+}
+
 // 类型化订阅实现（薄模板）：类型检查 + 类型化回调执行，其余逻辑在 cpp。
 template <class T>
 struct SubImpl : SubBase
@@ -117,7 +163,7 @@ struct SubImpl : SubBase
 
     void deliver(const Sample& s) override
     {
-        if (s.type != std::type_index(typeid(T))) {
+        if (s.type != std::type_index(typeid(T)) || s.kind != kind) {
             on_mismatch(*this, state);
             return;
         }
@@ -136,6 +182,42 @@ struct SubImpl : SubBase
             auto p = std::static_pointer_cast<const T>(s.data);
             try {
                 cb(p);
+            } catch (...) {
+                on_callback_error(st);
+            }
+        }
+    }
+};
+
+// 帧句柄订阅实现（形态 B）：回调收到零分配 Frame<T>，其余逻辑同上。
+template <class T>
+struct SubFrameImpl : SubBase
+{
+    std::function<void(Frame<T>)> cb;
+    std::weak_ptr<State> state;
+
+    SubFrameImpl() { kind = SampleKind::Pooled; }
+
+    void deliver(const Sample& s) override
+    {
+        if (s.type != std::type_index(typeid(T)) || s.kind != kind) {
+            on_mismatch(*this, state);
+            return;
+        }
+        strand_deliver(*this, state, s);
+    }
+
+    void drain(State& st) override
+    {
+        for (;;) {
+            Sample s;
+            if (!strand_next(*this, s)) {
+                return;
+            }
+            // 由盒子重建句柄（计数 +1）；回调返回后最后一个引用归零即还池
+            auto f = Frame<T>::from_box(s.box);
+            try {
+                cb(std::move(f));
             } catch (...) {
                 on_callback_error(st);
             }
@@ -209,6 +291,17 @@ public:
         std::size_t workers = 1;            // 工作线程数（0 按 1 处理）
         std::size_t queue_capacity = 1024;  // 每订阅待处理消息上限（0 按 1 处理）
         Overflow overflow = Overflow::DropOldest;
+        std::size_t pool_capacity = 0;  // 每类型帧池槽位上限（0 自动取 queue_capacity/4）
+        bool enable_frame_pool = true;  // false 则 acquire/emplace 退回 make_shared
+    };
+
+    struct PoolStats
+    {
+        std::size_t capacity = 0;  // 槽位上限
+        std::size_t slots = 0;     // 已创建槽位数（高水位）
+        std::size_t in_use = 0;    // 仍在外部存活的帧数
+        std::uint64_t recycled = 0;
+        std::uint64_t fallback = 0;  // 池满回退次数
     };
 
     struct Stats
@@ -216,9 +309,11 @@ public:
         std::uint64_t published = 0;        // 发布次数（close 后不计）
         std::uint64_t delivered = 0;        // 投递次数（含类型不匹配与入队后被丢弃的）
         std::uint64_t no_subscriber = 0;    // 无订阅者而丢弃的消息数
-        std::uint64_t type_mismatch = 0;    // 类型不匹配次数
+        std::uint64_t type_mismatch = 0;    // 类型/形态不匹配次数
         std::uint64_t callback_errors = 0;  // 回调抛异常次数
         std::uint64_t dropped = 0;          // 队列满丢弃的消息数
+        std::uint64_t pool_acquire = 0;     // 池化取帧次数
+        std::uint64_t pool_fallback = 0;    // 各类型池满回退次数合计
     };
 
     // 构造函数在类外定义：嵌套类 Options 的默认成员初始化器
@@ -252,7 +347,61 @@ public:
     template <class T, class... Args>
     void emplace(const std::string& topic, Args&&... args)
     {
-        publish<T>(topic, std::make_shared<T>(std::forward<Args>(args)...));
+        // 池开关与回退逻辑均在 acquire 内，此处不重复判断
+        publish<T>(topic, std::shared_ptr<const T>(acquire<T>(std::forward<Args>(args)...)));
+    }
+
+    /************************************************************************
+     * @brief   形态 A：从帧池取一可写对象，最后一次引用释放时自动还池
+     * @date    2026-11-25 10:00
+     * **********************************************************************
+     * @remarks 与 publish 配套使用（「发布即移交」）：publish 后请 reset() 本地
+     *          指针，不要继续改写——所有订阅者共享同一份数据。
+     *          池满时回退普通堆分配，语义不变。
+     ************************************************************************/
+    template <class T, class... Args>
+    std::shared_ptr<T> acquire(Args&&... args)
+    {
+        if (!detail::pool_enabled_of(*state_)) {
+            return std::make_shared<T>(std::forward<Args>(args)...);
+        }
+        auto* pool = static_cast<detail::FramePool<T>*>(
+            detail::get_pool(*state_, std::type_index(typeid(T)), &detail::make_pool<T>));
+        detail::on_pool_acquire(*state_);
+        return pool->acquire(std::forward<Args>(args)...);
+    }
+
+    /************************************************************************
+     * @brief   形态 B：取零分配帧句柄（侵入式计数），与 publish/subscribe_frame 配套
+     * @date    2026-11-25 10:00
+     * **********************************************************************
+     * @remarks 本路径始终走池（enable_frame_pool=false 也不影响，因为 Frame 必须
+     *          由池创建）。返回句柄 valid()==false 仅可能出现在触及池硬上限时。
+     ************************************************************************/
+    template <class T, class... Args>
+    Frame<T> acquire_frame(Args&&... args)
+    {
+        auto* pool = static_cast<detail::FramePool<T>*>(
+            detail::get_pool(*state_, std::type_index(typeid(T)), &detail::make_pool<T>));
+        detail::on_pool_acquire(*state_);
+        return pool->acquire_frame(std::forward<Args>(args)...);
+    }
+
+    /************************************************************************
+     * @brief   发布帧句柄（形态 B）：所有权移交总线，最后一个引用归零即还池
+     * @date    2026-11-25 10:00
+     ************************************************************************/
+    template <class T>
+    void publish(const std::string& topic, Frame<T> f)
+    {
+        if (!f.valid()) {
+            return;
+        }
+        detail::Sample s;
+        s.type = std::type_index(typeid(T));
+        s.kind = detail::SampleKind::Pooled;
+        s.box = f.take_box();  // 转移所有权：本地 f 置空，符合「发布即移交」
+        detail::publish_sample(*state_, topic, std::move(s));
     }
 
     /************************************************************************
@@ -266,6 +415,26 @@ public:
                            std::function<void(std::shared_ptr<const T>)> cb)
     {
         auto impl = std::make_shared<detail::SubImpl<T>>();
+        impl->cb = std::move(cb);
+        impl->state = state_;
+        std::uint64_t id = detail::register_sub(*state_, topic, impl);
+        if (id == 0) {
+            return {};
+        }
+        return Subscription(state_, std::move(impl), id);
+    }
+
+    /************************************************************************
+     * @brief   订阅帧句柄（形态 B）：回调按值收到零分配 Frame<T>
+     * @date    2026-11-25 10:00
+     * **********************************************************************
+     * @remarks 只接收 publish(topic, Frame<T>) 发布的消息；用 shared_ptr 发布的
+     *          同类型消息会计入 mismatch。回调内拷贝 Frame 即共享同一帧。
+     ************************************************************************/
+    template <class T>
+    Subscription subscribe_frame(const std::string& topic, std::function<void(Frame<T>)> cb)
+    {
+        auto impl = std::make_shared<detail::SubFrameImpl<T>>();
         impl->cb = std::move(cb);
         impl->state = state_;
         std::uint64_t id = detail::register_sub(*state_, topic, impl);
@@ -304,6 +473,26 @@ public:
      * @date    2026-11-20 10:00
      ************************************************************************/
     [[nodiscard]] Stats stats() const;
+
+    /************************************************************************
+     * @brief   单个类型的帧池统计；该类型从未取过帧时各项为 0
+     * @date    2026-11-25 10:00
+     ************************************************************************/
+    template <class T>
+    PoolStats pool_stats() const
+    {
+        PoolStats s;
+        const detail::PoolCore* core = detail::peek_pool(*state_, std::type_index(typeid(T)));
+        if (!core) {
+            return s;
+        }
+        s.capacity = core->capacity();
+        s.slots = core->slots();
+        s.in_use = core->in_use();
+        s.recycled = core->recycled();
+        s.fallback = core->fallback();
+        return s;
+    }
 
     /************************************************************************
      * @brief   停止：拒绝新发布/新订阅，排空在途任务后停止工作线程。幂等。

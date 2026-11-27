@@ -1,32 +1,72 @@
 set(YYTOOLS_SOURCES
     cmd_line.cpp
+    crash_exit.cpp
     datatime.cpp
     debug_log.cpp
+    encoding.cpp
     exception.cpp
     fifo.cpp
+    file_cipher.cpp
+    frame_pool.cpp
+    fs.cpp
+    hash.cpp
     init.cpp
+    lock_file.cpp
     loop_task_queue.cpp
+    memory.cpp
     message_bus.cpp
+    os.cpp
+    save_file.cpp
+    settings.cpp
     share_memory.cpp
     string.cpp
     task_thread_pool.cpp
     timer.cpp
-    version.cpp
-    crash_exit.cpp
-    debug_log_save.cpp)
+    version.cpp)
+
+# debug_log_save.cpp 依赖 std::filesystem，QNX libc++ 8 无 filesystem_error 的
+# typeinfo（见 3rd/README.md），QNX 上改用空实现 stub 满足 debug_log.cpp 的链接。
+# crash_exit.cpp 必须保留：share_memory.cpp 强依赖 CrashExit::getCrashExit()。
+if(QNX OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
+    # QNX 7.1 SDP + GNU libstdc++（gcc_ntoaarch64le_gpp 变体）已知冲突：
+    # <yvals.h> 定义 _C2=1，破坏 libstdc++ <map>/<multimap> 的模板参数 _C2。
+    # 用前缀头先展开 yvals.h 再 #undef _C2（见 cmake/qnx_gpp_fix.h）。
+    add_compile_options("-include" "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/qnx_gpp_fix.h")
+    # 严格 c++17 下 <chrono>/<mutex> 解析异常（ratio/steady_clock::period
+    # 报错），需启用 gnu++17 扩展（与 zmw 的 zmwOptions.cmake 一致）。
+    set(CMAKE_CXX_EXTENSIONS ON)
+    list(APPEND YYTOOLS_SOURCES debug_log_save_stub.cpp)
+else()
+    list(APPEND YYTOOLS_SOURCES debug_log_save.cpp)
+endif()
 
 set(YYTOOLS_HEADERS
     include/yy/export.h
+    include/yy/frame_pool.h
     include/yy/global_macro.h
     include/yy/loop_task_queue.h
     include/yy/message_bus.h
     include/yy/version.h
+    include/yy/base64.h
+    include/yy/bit_array.h
     include/yy/cmd_line.h
     include/yy/datatime.h
     include/yy/debug_log.h
     include/yy/debug_simple.h
+    include/yy/encoding.h
     include/yy/exception.h
     include/yy/fifo.h
+    include/yy/file_cipher.h
+    include/yy/fs.h
+    include/yy/hash.h
+    include/yy/json.h
+    include/yy/lock_file.h
+    include/yy/memory.h
+    include/yy/os.h
+    include/yy/random.h
+    include/yy/save_file.h
+    include/yy/scope_guard.h
+    include/yy/settings.h
     include/yy/share_memory.h
     include/yy/signal_slot.h
     include/yy/string.h
@@ -36,35 +76,65 @@ set(YYTOOLS_HEADERS
     include/yy/struct_out_str.h
     include/yy/tree.h
     include/yy/triple_buffer.h
-    crash_exit.h
-    debug_log_save.h)
+    include/yy/uuid.h)
 
-add_library(yytools ${YYTOOLS_SOURCES} ${YYTOOLS_HEADERS})
+add_library(yytools STATIC ${YYTOOLS_SOURCES} ${YYTOOLS_HEADERS})
+# 显式 STATIC：工程里 xms 按静态库链接，避免 Android vendor namespace / QNX
+# 部署额外的 .so；未使用的函数由 --gc-sections 在最终链接期剔除。
+# YY_TOOLS_STATIC 必须带给所有消费方（见 include/yy/export.h）：静态库下
+# YY_API 要为空，否则 MSVC 端按 dllimport 去找 __imp_ 符号，全部 LNK2019。
+target_compile_definitions(yytools PUBLIC YY_TOOLS_STATIC)
 
 target_include_directories(
     yytools
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+           # nlohmann/json（MIT，v3.11.3，第三方许可证见
+           # ../third_party/nlohmann/LICENSE.MIT），供 include/yy/json.h 使用
+           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/nlohmann>
            $<INSTALL_INTERFACE:include>
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_compile_definitions(yytools PRIVATE YY_TOOLS_LIBRARY)
+target_compile_definitions(yytools PRIVATE
+    YY_TOOLS_LIBRARY
+    # xms 三端都用 LOGI/LOGE（No_*_Output 关掉了 yytools 自带日志宏），
+    # 不实例化 LogSaveCtrl 全局对象，--gc-sections 才能剔除整块日志落盘实现。
+    YY_LOG_NO_FILE_SAVE
+)
+
+# C++17 是硬基线；C++20 专属代码（struct_out_str.h）由头文件内的
+# __cplusplus 检测隔离，不支持时提供 fallback。
+target_compile_features(yytools PUBLIC cxx_std_17)
+
+# 未使用函数剔除：库自身按函数/数据分 section；--gc-sections 通过 INTERFACE
+# 传给所有链接本库的目标（xms_service / xms_vlm 等），调用方无需额外配置。
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)
+    target_compile_options(yytools PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(yytools INTERFACE -Wl,--gc-sections)
+endif()
 
 if(WIN32)
     target_compile_definitions(yytools PRIVATE _CRT_SECURE_NO_WARNINGS)
+    # NOMINMAX / WIN32_LEAN_AND_MEAN 走 PUBLIC：公共头（debug_simple.h /
+    # platform_compat.h）会拉进 windows.h，必须让调用方 TU 也是同样语义，
+    # 否则 std::numeric_limits<int>::min() 之类会被 min/max 宏打断。
+    target_compile_definitions(yytools PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(yytools PRIVATE ws2_32)
     if(MSVC)
+        # 源码是 UTF-8（无 BOM）注释：不加 /utf-8 时 MSVC 按系统代码页（936）
+        # 解码，中文注释中的字节会吞掉换行，导致行号错位与语法解析崩坏。
+        target_compile_options(yytools PRIVATE /utf-8)
         target_compile_options(yytools PRIVATE /Zc:preprocessor)
         target_compile_options(yytools PRIVATE /wd4251)
     endif()
 endif()
 
 if(UNIX)
-    # Android bionic 把 pthread / rt 整合进了 libc，不能显式链接
-    if(NOT ANDROID)
-        target_link_libraries(yytools PRIVATE pthread rt)
+    # Android bionic 把 pthread / rt 整合进了 libc，不能显式链接；
+    # QNX 的 libc 已含 pthread，rt 亦不需要（且 QNX 无 librt）。
+    if(NOT ANDROID AND NOT QNX AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
+        target_link_libraries(yytools PUBLIC pthread rt)
     endif()
-    target_compile_options(yytools PRIVATE -fvisibility=hidden)
 endif()
 
 include(GNUInstallDirs)
@@ -75,5 +145,8 @@ install(
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY include/yy DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+# json.h 为纯头文件适配层，安装时需连带第三方单头文件，消费端才能 include
+install(DIRECTORY ../third_party/nlohmann/nlohmann
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES crash_exit.h debug_log_save.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/yy)

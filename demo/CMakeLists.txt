@@ -14,6 +14,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(MSVC)
     set(COMMON_COMPILE_OPTIONS /wd4819 /wd4251 /Zc:preprocessor) #
     add_compile_options(/utf-8)
+    # 与库保持一致：demo 里直接用 fopen 等 CRT 函数，不报弃用警告
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 endif()
 
 # ##############################################################################

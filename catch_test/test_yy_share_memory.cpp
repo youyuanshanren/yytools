@@ -4,6 +4,9 @@
 #include "yy/debug_log.h"
 #include "yy/cmd_line.h"
 
+#ifdef DEFINE_MOD_NAME
+#undef DEFINE_MOD_NAME  // 头文件已给过默认值 "M"，这里覆盖为本模块名
+#endif
 #define DEFINE_MOD_NAME "test_share_mem"
 #define CATCH_CONFIG_RUNNER
 #include "catch.hpp"
@@ -135,8 +138,9 @@ int main(int argc, const char* argv[])
 
     yyInfo(gbWriter ? "current writer!" : "current reader!");
 
-#if defined( __ANDROID__ )
-    // Android bionic 不支持 POSIX shm_open，这里用 SysV 共享内存
+#if defined( __ANDROID__ ) || defined( _WIN32 )
+    // Android bionic 不支持 POSIX shm_open；Windows 无 shm_open，
+    // 两端都退化为 SysV 共享内存（Windows 内部走命名文件映射）
     SysvShareMemory shareM;
     shmptr = (char*)shareM.init( std::atoi( MEM_KEY ), SIZE );
 #else

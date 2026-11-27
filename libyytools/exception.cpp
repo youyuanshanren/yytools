@@ -44,11 +44,18 @@
 #include "yy/exception.h"
 
 #include <exception>
-#include <filesystem>
 #include <future>
 #include <ios>
 #include <regex>
 #include <stdexcept>
+
+// QNX libc++ 8 无 std::filesystem::filesystem_error 的 typeinfo（见 3rd/README.md），
+// 引入 <filesystem> 或 catch 该类型都会导致链接失败；QNX 下整段 filesystem 支持隔离。
+#if !defined( __QNX__ ) && !defined( __QNXNTO__ ) \
+    && !defined( YY_NO_FILESYSTEM )
+#include <filesystem>
+#define YY_HAS_FILESYSTEM 1
+#endif
 
 #include "yy/debug_log.h"
 
@@ -134,6 +141,7 @@ void ProcessCatchExeption()
                    e.what() );
         SysExceptionCode( e );
     }
+#ifdef YY_HAS_FILESYSTEM
     catch ( const std::filesystem::filesystem_error& e )
     {
         yyCritica( "filesystem::filesystem_error:"
@@ -141,6 +149,7 @@ void ProcessCatchExeption()
                    e.what() );
         SysExceptionCode( e );
     }
+#endif
 
     catch ( const std::system_error& e )
     {

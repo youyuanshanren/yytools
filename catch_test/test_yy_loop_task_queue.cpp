@@ -69,11 +69,13 @@ TEST_CASE("loop_task_queue per task interval")
     std::atomic<int> fast{0};
     std::atomic<int> slow{0};
     queue.addTask([&] { fast.fetch_add(1); }, 20);
-    queue.addTask([&] { slow.fetch_add(1); }, 60);
+    // Windows 默认定时器精度约 15.6ms，20ms/60ms 会被量化成相近的节拍，
+    // 慢任务间隔取 100ms（5:1）才能稳定区分快慢，不受该精度影响
+    queue.addTask([&] { slow.fetch_add(1); }, 100);
     queue.start();
     REQUIRE(wait_until([&] { return slow.load() >= 3; }));
     queue.stop();
-    // 20ms 对 60ms，快任务次数应至少为慢任务的 2 倍（留裕量防抖动）
+    // 20ms 对 100ms，快任务次数应至少为慢任务的 2 倍（留裕量防抖动）
     REQUIRE(fast.load() >= slow.load() * 2);
     REQUIRE(slow.load() >= 3);
 }
@@ -128,6 +130,10 @@ TEST_CASE("loop_task_queue concurrent add remove")
 
     constexpr int T = 4, M = 50;
     std::vector<std::thread> workers;
+    // Catch2 的 REQUIRE 只能在测试主线程断言（其结果收集器非线程安全，
+    // 在子线程断言会破坏内部状态，MSVC 上表现为堆损坏 0xC0000374），
+    // 因此子线程里只记录失败次数，断言统一回到主线程做。
+    std::atomic<int> remove_fail{0};
     for (int t = 0; t < T; ++t) {
         workers.emplace_back([&] {
             std::vector<std::uint64_t> ids;
@@ -135,13 +141,16 @@ TEST_CASE("loop_task_queue concurrent add remove")
                 ids.push_back(queue.addTask([&] { executed.fetch_add(1); }));
             }
             for (auto id : ids) {
-                REQUIRE(queue.removeTask(id));
+                if (!queue.removeTask(id)) {
+                    remove_fail.fetch_add(1);
+                }
             }
         });
     }
     for (auto& th : workers) {
         th.join();
     }
+    REQUIRE(remove_fail.load() == 0);
     REQUIRE(queue.taskCount() == 0);
     queue.stop();  // 先停在途任务，再对比统计，避免竞态
     REQUIRE(queue.stats().executed == static_cast<std::uint64_t>(executed.load()));

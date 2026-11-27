@@ -18,8 +18,11 @@
 #include <unistd.h>
 #endif
 
+#include <cerrno>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdio.h>
 #include <string.h>
@@ -99,6 +102,252 @@ std::string GetSelfProcessName()
 
     return GetFileBaseName( strProcessPath ).data();
     // return strProcessPath;  // strrchr(strProcessPath, '/');
+}
+
+bool contains( std::string_view str, std::string_view sub ) noexcept
+{
+    return str.find( sub ) != std::string_view::npos;
+}
+
+bool starts_with( std::string_view str, std::string_view prefix ) noexcept
+{
+    return str.size() >= prefix.size()
+           && str.compare( 0, prefix.size(), prefix ) == 0;
+}
+
+bool ends_with( std::string_view str, std::string_view suffix ) noexcept
+{
+    return str.size() >= suffix.size()
+           && str.compare( str.size() - suffix.size(), suffix.size(), suffix )
+                  == 0;
+}
+
+size_t index_of( std::string_view str, std::string_view sub,
+                 size_t pos ) noexcept
+{
+    return str.find( sub, pos );
+}
+
+size_t last_index_of( std::string_view str, std::string_view sub,
+                      size_t pos ) noexcept
+{
+    return str.rfind( sub, pos );
+}
+
+std::string replace_all( std::string_view str, std::string_view from,
+                         std::string_view to )
+{
+    if ( from.empty() || from == to )
+    {
+        return std::string( str );
+    }
+
+    std::string out;
+    out.reserve( str.size() );
+    size_t pos = 0;
+    while ( true )
+    {
+        const size_t hit = str.find( from, pos );
+        if ( hit == std::string_view::npos )
+        {
+            const std::string_view rest = str.substr( pos );
+            out.append( rest.data(), rest.size() );
+            break;
+        }
+        const std::string_view seg = str.substr( pos, hit - pos );
+        out.append( seg.data(), seg.size() );
+        out.append( to.data(), to.size() );
+        pos = hit + from.size();
+    }
+    return out;
+}
+
+namespace {
+
+/************************************************************************
+ * @brief   split 内部实现（单字符/多字符分隔符统一处理）
+ * @param   str
+ * @param   delim      完整匹配的分隔符
+ * @param   limit      最大段数；0 表示不限
+ * @param   keep_empty 是否保留空段
+ * @return  StringList
+ * @date    2026-11-26 16:19
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+StringList split_impl( std::string_view str, std::string_view delim,
+                       size_t limit, bool keep_empty )
+{
+    StringList out;
+    if ( delim.empty() )
+    {
+        out.emplace_back( str.data(), str.size() );
+        return out;
+    }
+
+    // 允许的切割次数 = limit - 1（limit=0 表示不限）
+    size_t cuts_left = ( limit > 0 ) ? limit - 1 : std::string_view::npos;
+    size_t start     = 0;
+    while ( true )
+    {
+        if ( cuts_left == 0 )
+        {
+            const std::string_view rest = str.substr( start );
+            if ( keep_empty || !rest.empty() )
+            {
+                out.emplace_back( rest.data(), rest.size() );
+            }
+            break;
+        }
+
+        const size_t pos = str.find( delim, start );
+        if ( pos == std::string_view::npos )
+        {
+            const std::string_view rest = str.substr( start );
+            if ( keep_empty || !rest.empty() )
+            {
+                out.emplace_back( rest.data(), rest.size() );
+            }
+            break;
+        }
+
+        const std::string_view seg = str.substr( start, pos - start );
+        if ( keep_empty || !seg.empty() )
+        {
+            out.emplace_back( seg.data(), seg.size() );
+        }
+        if ( cuts_left != std::string_view::npos )
+        {
+            --cuts_left;
+        }
+        start = pos + delim.size();
+    }
+    return out;
+}
+
+}  // namespace
+
+StringList split( std::string_view str, char delim, size_t limit,
+                  bool keep_empty )
+{
+    return split_impl( str, std::string_view( &delim, 1 ), limit, keep_empty );
+}
+
+StringList split( std::string_view str, std::string_view delim, size_t limit,
+                  bool keep_empty )
+{
+    return split_impl( str, delim, limit, keep_empty );
+}
+
+std::string_view trim( std::string_view str, std::string_view chars ) noexcept
+{
+    const size_t begin = str.find_first_not_of( chars );
+    if ( begin == std::string_view::npos )
+    {
+        return std::string_view();
+    }
+    const size_t end = str.find_last_not_of( chars );
+    return str.substr( begin, end - begin + 1 );
+}
+
+std::string_view trim_left( std::string_view str,
+                            std::string_view chars ) noexcept
+{
+    const size_t begin = str.find_first_not_of( chars );
+    return begin == std::string_view::npos ? std::string_view()
+                                           : str.substr( begin );
+}
+
+std::string_view trim_right( std::string_view str,
+                             std::string_view chars ) noexcept
+{
+    const size_t end = str.find_last_not_of( chars );
+    return end == std::string_view::npos ? std::string_view()
+                                         : str.substr( 0, end + 1 );
+}
+
+std::string pad_left( std::string_view str, size_t width, char pad )
+{
+    if ( str.size() >= width )
+    {
+        return std::string( str );
+    }
+    return std::string( width - str.size(), pad ) + std::string( str );
+}
+
+std::string pad_right( std::string_view str, size_t width, char pad )
+{
+    if ( str.size() >= width )
+    {
+        return std::string( str );
+    }
+    return std::string( str ) + std::string( width - str.size(), pad );
+}
+
+std::string to_lower( std::string_view str )
+{
+    std::string out( str );
+    for ( auto& c : out )
+    {
+        const unsigned char u = static_cast<unsigned char>( c );
+        if ( u >= 'A' && u <= 'Z' )
+        {
+            c = static_cast<char>( u - 'A' + 'a' );
+        }
+    }
+    return out;
+}
+
+std::string to_upper( std::string_view str )
+{
+    std::string out( str );
+    for ( auto& c : out )
+    {
+        const unsigned char u = static_cast<unsigned char>( c );
+        if ( u >= 'a' && u <= 'z' )
+        {
+            c = static_cast<char>( u - 'a' + 'A' );
+        }
+    }
+    return out;
+}
+
+int to_int( std::string_view str, int default_val )
+{
+    const std::string_view s = trim( str );
+    if ( s.empty() )
+    {
+        return default_val;
+    }
+    const std::string buf( s );
+    char*  end   = nullptr;
+    errno        = 0;
+    const long v = std::strtol( buf.c_str(), &end, 10 );
+    if ( end != buf.c_str() + buf.size() || errno == ERANGE
+         || v < static_cast<long>( std::numeric_limits<int>::min() )
+         || v > static_cast<long>( std::numeric_limits<int>::max() ) )
+    {
+        return default_val;
+    }
+    return static_cast<int>( v );
+}
+
+double to_double( std::string_view str, double default_val )
+{
+    const std::string_view s = trim( str );
+    if ( s.empty() )
+    {
+        return default_val;
+    }
+    const std::string buf( s );
+    char*    end   = nullptr;
+    errno          = 0;
+    const double v = std::strtod( buf.c_str(), &end );
+    if ( end != buf.c_str() + buf.size() || errno == ERANGE )
+    {
+        return default_val;
+    }
+    return v;
 }
 
 }  // namespace yy

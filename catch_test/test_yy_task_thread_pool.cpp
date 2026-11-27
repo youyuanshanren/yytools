@@ -3,6 +3,9 @@
 #include "yy/task_thread_pool.h"
 #include "yy/debug_log.h"
 
+#ifdef DEFINE_MOD_NAME
+#undef DEFINE_MOD_NAME  // 头文件已给过默认值 "M"，这里覆盖为本模块名
+#endif
 #define DEFINE_MOD_NAME "test_thread_pool"
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"

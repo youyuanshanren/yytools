@@ -12,6 +12,10 @@
  * 工作线程池复用 yy::TaskThreadPool。注意 TaskThreadPool::waitStop()
  * 不会排空队列中剩余任务，故 close() 先等待在途 drain 任务全部完成
  * （inflight 计数归零）再停池，以实现排空语义。
+ *
+ * 帧内存池按 type_index 存放在 State 中（每 Bus 一份、每类型一个）：池对象由
+ * Frame/回收 deleter 持有强引用，因此总线先析构、帧后释放同样安全；close() 不清
+ * 池，保证 pool_stats() 在 close 后仍可读。
  ************************************************************************/
 
 #include "yy/message_bus.h"
@@ -66,13 +70,29 @@ struct State
     std::mutex submit_mutex;
     bool pool_stopped = false;  // guarded by submit_mutex
 
+    // ---- 帧池注册表（按类型一个 FramePool<T>）----
+    // 读多写极少：每类型仅首次取帧时写入一次。写入采用「复制旧快照 + 追加项 + 原子
+    // 替换指针」，旧快照全部保留不释放，因此读者可在无锁下安全使用任一快照。
+    using PoolMap = std::unordered_map<std::type_index, std::shared_ptr<PoolCore>>;
+    mutable std::mutex pool_mutex;  // 仅保护写入
+    std::vector<std::unique_ptr<PoolMap>> pool_snaps;
+    std::atomic<PoolMap*> pool_read{nullptr};  // 当前生效快照（acquire/release）
+
     std::size_t capacity;
     MessageBus::Overflow overflow;
+    std::size_t frame_pool_capacity;
+    bool frame_pool_enabled;
 
-    State(std::size_t cap, MessageBus::Overflow ov, std::size_t workers)
+    std::atomic<std::uint64_t> pool_acquire{0};   // 池化取帧次数
+    std::atomic<std::uint64_t> pool_fallback{0};  // 各类型池满回退次数合计
+
+    State(std::size_t cap, MessageBus::Overflow ov, std::size_t workers, std::size_t pool_cap,
+          bool pool_on)
         : pool(static_cast<uint32_t>(workers))
         , capacity(cap)
         , overflow(ov)
+        , frame_pool_capacity(pool_cap)
+        , frame_pool_enabled(pool_on)
     {
     }
 };
@@ -212,6 +232,59 @@ void remove_entry(State& st, std::uint64_t id)
     st.id_to_topic.erase(it);
 }
 
+PoolCore* get_pool(State& st, std::type_index ti, PoolFactory factory)
+{
+    // 快路径：无锁查当前快照（绝大多数调用命中）
+    using Snapshot = State::PoolMap;
+    if (Snapshot* map = st.pool_read.load(std::memory_order_acquire)) {
+        auto it = map->find(ti);
+        if (it != map->end()) {
+            return it->second.get();
+        }
+    }
+    // 慢路径：建池在锁外（可能分配槽位数组）；并发重复建则丢弃后建立的那个
+    std::shared_ptr<PoolCore> core = factory(st.frame_pool_capacity, &st.pool_fallback);
+    std::lock_guard<std::mutex> lk(st.pool_mutex);
+    Snapshot* cur = st.pool_read.load(std::memory_order_relaxed);
+    if (cur) {
+        auto it = cur->find(ti);
+        if (it != cur->end()) {
+            return it->second.get();
+        }
+    }
+    auto next = std::make_unique<Snapshot>();
+    if (cur) {
+        *next = *cur;
+    }
+    PoolCore* raw = core.get();
+    next->emplace(ti, std::move(core));
+    st.pool_snaps.push_back(std::move(next));
+    // 旧快照由 pool_snaps 继续持有，正在读它的线程不会失效
+    st.pool_read.store(st.pool_snaps.back().get(), std::memory_order_release);
+    return raw;
+}
+
+PoolCore* peek_pool(const State& st, std::type_index ti)
+{
+    using Snapshot = State::PoolMap;
+    Snapshot* map = st.pool_read.load(std::memory_order_acquire);
+    if (!map) {
+        return nullptr;
+    }
+    auto it = map->find(ti);
+    return it == map->end() ? nullptr : it->second.get();
+}
+
+bool pool_enabled_of(const State& st)
+{
+    return st.frame_pool_enabled;
+}
+
+void on_pool_acquire(State& st)
+{
+    st.pool_acquire.fetch_add(1, std::memory_order_relaxed);
+}
+
 }  // namespace detail
 
 //==============================================================
@@ -286,7 +359,14 @@ MessageBus::MessageBus(Options opts)
     if (opts.queue_capacity == 0) {
         opts.queue_capacity = 1;
     }
-    state_ = std::make_shared<detail::State>(opts.queue_capacity, opts.overflow, opts.workers);
+    if (opts.pool_capacity == 0) {
+        // 自动值：取每订阅队列上限的 1/4，限制在 [4, 64]。
+        // 在途帧数上界≈各订阅 pending 之和，超出部分回退堆分配（见 pool_fallback）。
+        std::size_t auto_cap = opts.queue_capacity / 4;
+        opts.pool_capacity = auto_cap < 4 ? 4 : (auto_cap > 64 ? 64 : auto_cap);
+    }
+    state_ = std::make_shared<detail::State>(opts.queue_capacity, opts.overflow, opts.workers,
+                                             opts.pool_capacity, opts.enable_frame_pool);
 }
 
 MessageBus::~MessageBus()
@@ -342,6 +422,8 @@ MessageBus::Stats MessageBus::stats() const
     s.type_mismatch = st->type_mismatch.load(std::memory_order_relaxed);
     s.callback_errors = st->callback_errors.load(std::memory_order_relaxed);
     s.dropped = st->dropped.load(std::memory_order_relaxed);
+    s.pool_acquire = st->pool_acquire.load(std::memory_order_relaxed);
+    s.pool_fallback = st->pool_fallback.load(std::memory_order_relaxed);
     return s;
 }
 

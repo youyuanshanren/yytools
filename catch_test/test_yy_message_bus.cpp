@@ -12,12 +12,14 @@
  * 覆盖：基本收发 / 零拷贝扇出 / 每订阅串行 FIFO / 多线程并发发布 /
  *       回调内重入发布 / 类型不匹配 / 回调异常 / 退订与 RAII /
  *       多实例隔离 / 多工作线程并行 / close 排空 / 句柄晚于 Bus 析构 / 队列溢出 /
- *       便捷退订 API。
+ *       便捷退订 API / 帧池（acquire、emplace 走池、Frame 句柄、形态不匹配、归还、
+ *       注册表并发首用）。
  ************************************************************************/
 
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -53,6 +55,15 @@ static MessageBus::Options opts(std::size_t workers, std::size_t cap = 4096)
     o.queue_capacity = cap;
     return o;
 }
+
+// 定长算法帧：带 reset() -> 回收走就地清空，内部容器 capacity 保留
+struct Img
+{
+    std::vector<int> buf;
+    int id = 0;
+
+    void reset() { buf.clear(); id = 0; }
+};
 
 // 1. 基本收发：emplace 发布，lambda 回调在工作线程收到消息
 TEST_CASE("message_bus basic")
@@ -111,7 +122,7 @@ TEST_CASE("message_bus multithread publish")
     auto sub = bus.subscribe<int>("t", [&](std::shared_ptr<const int>) { count.fetch_add(1); });
     std::vector<std::thread> pubs;
     for (int t = 0; t < T; ++t) {
-        pubs.emplace_back([&bus] {
+        pubs.emplace_back([&bus, M] {
             for (int i = 0; i < M; ++i) {
                 bus.emplace<int>("t", i);
             }
@@ -364,4 +375,289 @@ TEST_CASE("message_bus unsubscribe api")
     std::this_thread::sleep_for(20ms);
     REQUIRE(self_count.load() == 1);
     REQUIRE(bus.subscriber_count("self") == 0);
+}
+
+// 15. 池化 acquire + publish：零拷贝扇出未破坏，最后一份引用释放才归池
+TEST_CASE("message_bus pooled acquire")
+{
+    MessageBus bus(opts(2));
+    std::atomic<int> got{0};
+    const Img* p1 = nullptr;
+    const Img* p2 = nullptr;
+    auto s1 = bus.subscribe<Img>("img", [&](std::shared_ptr<const Img> v) {
+        p1 = v.get();
+        got.fetch_add(1);
+    });
+    auto s2 = bus.subscribe<Img>("img", [&](std::shared_ptr<const Img> v) {
+        p2 = v.get();
+        got.fetch_add(1);
+    });
+
+    auto f = bus.acquire<Img>();
+    f->id = 5;
+    f->buf.resize(64);
+    const Img* raw = f.get();
+    bus.publish<Img>("img", std::shared_ptr<const Img>(std::move(f)));
+
+    REQUIRE(wait_until([&] { return got.load() == 2; }));
+    REQUIRE(p1 != nullptr);
+    REQUIRE(p1 == p2);  // 两个订阅者共享同一份数据
+    REQUIRE(p1 == raw);
+    REQUIRE(bus.stats().pool_acquire == 1);
+    REQUIRE(wait_until([&] { return bus.pool_stats<Img>().in_use == 0; }));
+
+    auto ps = bus.pool_stats<Img>();
+    REQUIRE(ps.slots == 1);      // 只开了一个槽位
+    REQUIRE(ps.fallback == 0);
+    REQUIRE(ps.recycled == 1);
+    REQUIRE(bus.stats().type_mismatch == 0);
+
+    // 再取一帧：复用同一槽位
+    auto f2 = bus.acquire<Img>();
+    REQUIRE(f2.get() == raw);
+    REQUIRE(f2->buf.capacity() >= 64);  // reset 只清内容，不释放 buffer
+    REQUIRE(f2->id == 0);               // 上帧残留已清空
+}
+
+// 16. emplace 自动走池；槽位不够时回退堆分配，不阻塞不丢帧
+TEST_CASE("message_bus emplace uses pool and falls back")
+{
+    MessageBus::Options o = opts(1, 64);
+    o.pool_capacity = 2;
+    MessageBus bus(o);
+
+    std::mutex m;
+    std::vector<std::shared_ptr<const Img>> held;
+    auto sub = bus.subscribe<Img>("img", [&](std::shared_ptr<const Img> v) {
+        std::lock_guard<std::mutex> lk(m);
+        held.push_back(std::move(v));
+    });
+
+    for (int i = 0; i < 5; ++i) {
+        bus.emplace<Img>("img");
+    }
+    REQUIRE(wait_until([&] {
+        std::lock_guard<std::mutex> lk(m);
+        return held.size() == 5;
+    }));
+
+    auto ps = bus.pool_stats<Img>();
+    REQUIRE(ps.slots == 2);      // 硬上限生效
+    REQUIRE(ps.fallback == 3);   // 超出部分走普通堆分配
+    REQUIRE(bus.stats().pool_fallback == 3);
+    REQUIRE(bus.stats().dropped == 0);
+
+    {
+        std::lock_guard<std::mutex> lk(m);
+        held.clear();
+    }
+    REQUIRE(wait_until([&] { return bus.pool_stats<Img>().in_use == 0; }));
+}
+
+// 17. 形态 B：acquire_frame + publish(Frame) + subscribe_frame 端到端
+TEST_CASE("message_bus frame handle path")
+{
+    MessageBus bus(opts(2));
+    std::atomic<int> got{0};
+    std::atomic<int> last{-1};
+    auto sub = bus.subscribe_frame<Img>("f", [&](Frame<Img> f) {
+        last.store(f->id);
+        got.fetch_add(1);
+    });
+
+    for (int i = 0; i < 10; ++i) {
+        auto f = bus.acquire_frame<Img>();
+        REQUIRE(f.valid());
+        REQUIRE(f.use_count() == 1);
+        f.writable().id = i;
+        bus.publish("f", std::move(f));
+        REQUIRE_FALSE(f.valid());  // 发布即移交，本地句柄已空
+    }
+
+    REQUIRE(wait_until([&] { return got.load() == 10; }));
+    REQUIRE(last.load() == 9);  // 同一订阅串行 FIFO
+    REQUIRE(wait_until([&] { return bus.pool_stats<Img>().recycled == 10; }));
+    auto ps = bus.pool_stats<Img>();
+    REQUIRE(ps.in_use == 0);   // 全部归池
+    REQUIRE(ps.fallback == 0);  // 未超容量
+    REQUIRE(bus.stats().type_mismatch == 0);
+}
+
+// 18. 形态不匹配：shared_ptr 与 Frame 同 topic 互不投递，只计入 mismatch
+TEST_CASE("message_bus pool kind mismatch")
+{
+    MessageBus bus(opts(1));
+    std::atomic<int> shared_got{0};
+    std::atomic<int> frame_got{0};
+    auto s1 = bus.subscribe<Img>("t", [&](std::shared_ptr<const Img>) { shared_got.fetch_add(1); });
+    auto s2 = bus.subscribe_frame<Img>("t", [&](Frame<Img>) { frame_got.fetch_add(1); });
+
+    bus.emplace<Img>("t");  // Shared 形态
+    REQUIRE(wait_until([&] { return shared_got.load() == 1; }));
+
+    auto f = bus.acquire_frame<Img>();
+    bus.publish("t", std::move(f));  // Pooled 形态
+    REQUIRE(wait_until([&] { return frame_got.load() == 1; }));
+
+    std::this_thread::sleep_for(20ms);
+    REQUIRE(shared_got.load() == 1);
+    REQUIRE(frame_got.load() == 1);
+    REQUIRE(bus.stats().type_mismatch == 2);
+    REQUIRE(s1.mismatch_count() == 1);
+    REQUIRE(s2.mismatch_count() == 1);
+}
+
+// 19. 队列满被丢的池化帧同样归池
+TEST_CASE("message_bus dropped pooled frames are recycled")
+{
+    MessageBus::Options o = opts(1, 2);
+    o.pool_capacity = 8;
+    MessageBus bus(o);
+
+    std::atomic<int> got{0};
+    auto sub = bus.subscribe<Img>("t", [&](std::shared_ptr<const Img>) {
+        std::this_thread::sleep_for(5ms);
+        got.fetch_add(1);
+    });
+    for (int i = 0; i < 20; ++i) {
+        bus.emplace<Img>("t");
+    }
+    REQUIRE(wait_until([&] { return bus.stats().dropped > 0; }));
+
+    bus.close();  // 排空在途
+    auto ps = bus.pool_stats<Img>();
+    REQUIRE(ps.in_use == 0);
+    REQUIRE(ps.slots <= 8);
+    REQUIRE(got.load() > 0);
+}
+
+// 20. 帧句柄可晚于 Bus 析构（池由句柄保活）
+TEST_CASE("message_bus frame outlives bus")
+{
+    std::vector<Frame<Img>> held;
+    std::mutex m;
+    std::atomic<int> n{0};
+    {
+        MessageBus bus(opts(1));
+        auto sub = bus.subscribe_frame<Img>("f", [&](Frame<Img> f) {
+            std::lock_guard<std::mutex> lk(m);
+            held.push_back(std::move(f));
+            n.store(static_cast<int>(held.size()));
+        });
+        for (int i = 0; i < 3; ++i) {
+            auto f = bus.acquire_frame<Img>();
+            f.writable().id = i;
+            bus.publish("f", std::move(f));
+        }
+        REQUIRE(wait_until([&] { return n.load() == 3; }));
+    }  // bus 在此析构（含 close 排空）
+
+    std::lock_guard<std::mutex> lk(m);
+    REQUIRE(held.size() == 3);
+    for (std::size_t i = 0; i < held.size(); ++i) {
+        REQUIRE(held[i]->id == static_cast<int>(i));
+    }
+    held.clear();  // 此时池才真正销毁，不得崩溃
+}
+
+// 21. 回调内重入取帧 + 发布（算法链式）不死锁、不自覆盖
+TEST_CASE("message_bus reentrant frame publish")
+{
+    MessageBus bus(opts(2));
+    std::atomic<int> pong{0};
+    auto p = bus.subscribe_frame<Img>("pong", [&](Frame<Img> f) {
+        if (f->id == 1) {
+            pong.fetch_add(1);
+        }
+    });
+    auto q = bus.subscribe_frame<Img>("ping", [&](Frame<Img> f) {
+        auto next = bus.acquire_frame<Img>();
+        next.writable().id = f->id + 1;
+        bus.publish("pong", std::move(next));
+    });
+
+    auto f = bus.acquire_frame<Img>();
+    f.writable().id = 0;
+    bus.publish("ping", std::move(f));
+
+    REQUIRE(wait_until([&] { return pong.load() == 1; }));
+    REQUIRE(bus.stats().callback_errors == 0);
+    REQUIRE(wait_until([&] { return bus.pool_stats<Img>().in_use == 0; }));
+}
+
+// 22. 注册表并发首用：多线程同时首次取帧，每类型只建一个池、帧不串槽
+TEST_CASE("message_bus pool registry concurrent first use")
+{
+    struct PA
+    {
+        int v = 0;
+
+        void reset() { v = 0; }
+    };
+
+    struct PB
+    {
+        int v = 0;
+
+        void reset() { v = 0; }
+    };
+
+    struct PC
+    {
+        int v = 0;
+
+        void reset() { v = 0; }
+    };
+
+    MessageBus bus(opts(4));
+    constexpr int kThreads = 8;
+    constexpr int kEach = 200;
+    std::atomic<int> na{0}, nb{0}, nc{0};
+    auto sa = bus.subscribe_frame<PA>("a", [&](Frame<PA> f) {
+        if (f->v == 7) {
+            na.fetch_add(1);
+        }
+    });
+    auto sb = bus.subscribe_frame<PB>("b", [&](Frame<PB> f) {
+        if (f->v == 7) {
+            nb.fetch_add(1);
+        }
+    });
+    auto sc = bus.subscribe_frame<PC>("c", [&](Frame<PC> f) {
+        if (f->v == 7) {
+            nc.fetch_add(1);
+        }
+    });
+
+    std::vector<std::thread> ts;
+    for (int t = 0; t < kThreads; ++t) {
+        ts.emplace_back([&] {
+            for (int i = 0; i < kEach; ++i) {
+                auto fa = bus.acquire_frame<PA>();
+                fa.writable().v = 7;
+                bus.publish("a", std::move(fa));
+                auto fb = bus.acquire_frame<PB>();
+                fb.writable().v = 7;
+                bus.publish("b", std::move(fb));
+                auto fc = bus.acquire_frame<PC>();
+                fc.writable().v = 7;
+                bus.publish("c", std::move(fc));
+            }
+        });
+    }
+    for (auto& th : ts) {
+        th.join();
+    }
+
+    const int want = kThreads * kEach;
+    REQUIRE(
+        wait_until([&] { return na.load() == want && nb.load() == want && nc.load() == want; }));
+    bus.close();
+    REQUIRE(bus.stats().pool_acquire == static_cast<std::uint64_t>(want) * 3);
+    REQUIRE(bus.stats().type_mismatch == 0);
+    REQUIRE(bus.stats().dropped == 0);
+    // 每类型一个池，关 bus 后槽位全部归还
+    REQUIRE(bus.pool_stats<PA>().in_use == 0);
+    REQUIRE(bus.pool_stats<PB>().in_use == 0);
+    REQUIRE(bus.pool_stats<PC>().in_use == 0);
 }

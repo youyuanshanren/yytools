@@ -10,13 +10,18 @@ project(
   VERSION 1.0.0
   LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 20)
+# 本工程三端（QNX GCC 8.3 / Android clang 18 / PC GCC 13）统一 C++17。
+# C++20 专属代码（struct_out_str.h 的 concepts/format）用 YY_HAS_CXX20 宏隔离，
+# 需要时可在支持 C++20 的独立构建里打开 -DCMAKE_CXX_STANDARD=20。
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(BUILD_SHARED_LIBS "Build shared library" ON)
-option(BUILD_DEMO "Build demo programs" ON)
-option(BUILD_TESTS "Build unit tests" ON)
+# 库固定 STATIC（见 libyytools/CMakeLists.txt，不依赖 BUILD_SHARED_LIBS，
+# 避免 FORCE 全局缓存变量影响宿主工程其他库）。demo/tests 默认不编，
+# 独立构建时可显式打开；作为 xms 子目录时保持 OFF。
+option(BUILD_DEMO "Build demo programs" OFF)
+option(BUILD_TESTS "Build unit tests" OFF)
 
 add_subdirectory(libyytools)
 

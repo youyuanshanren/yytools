@@ -17,7 +17,8 @@
 #include <csignal>
 #include <windows.h>
 #else
-#include <sys/signal.h>
+// <sys/signal.h> 是 Linux 专有；QNX / Android 用标准 C++ <csignal>。
+#include <csignal>
 #endif
 
 namespace yy {

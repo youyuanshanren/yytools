@@ -12,10 +12,13 @@
  ************************************************************************/
 #include "yy/datatime.h"
 
+#include <cstdint>
+
 #ifdef _WIN32
 #include <windows.h>
 #else
 #include <ctime>
+#include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif

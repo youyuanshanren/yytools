@@ -13,10 +13,14 @@
 #pragma once
 
 #ifdef _WIN32
+// 避免 windows.h 的 min/max 宏污染 std::min/std::numeric_limits::min()
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
-#else
-#include <sys/syscall.h>
-#include <unistd.h>
 #endif
 
 #include <chrono>
@@ -27,18 +31,13 @@
 #include <iostream>
 #include <thread>
 
-// 跨平台线程 ID 辅助函数
-#ifdef _WIN32
+#include "yy/platform_compat.h"
+
+// 跨平台线程 ID 辅助函数（QNX / Android / Linux / Windows 统一）
 inline long gettid_compat()
 {
-    return static_cast<long>( GetCurrentThreadId() );
+    return static_cast<long>( yy::compat::currentThreadId() );
 }
-#else
-inline long gettid_compat()
-{
-    return syscall( SYS_gettid );
-}
-#endif
 
 // 跨平台未使用属性
 #ifdef _MSC_VER
@@ -114,7 +113,11 @@ YY_UNUSED static const char* GetTimestamp()
 
     const size_t buffsize2                 = 64;
     thread_local char buffer2[ buffsize2 ] = { 0 };
-    snprintf( buffer2, buffsize2, "%s:%03ld", buffer, ms.count() );
+    // ms.count() 的类型是 duration 的 rep（Windows 上为 __int64，Linux 为
+    // long），直接配 "%03ld" 会在 MSVC 下标量类型不匹配（C4477）；
+    // 毫秒取模后恒在 0~999，显式窄化为 long 即可跨平台统一用 %03ld。
+    snprintf( buffer2, buffsize2, "%s:%03ld", buffer,
+              static_cast<long>( ms.count() ) );
     return buffer2;
 }
 

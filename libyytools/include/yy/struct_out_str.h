@@ -71,6 +71,33 @@ int test()
 ************************************************************************/
 #pragma once
 
+// 本头文件是 C++20 专属的调试工具（concepts + std::format），仅供 demo 使用；
+// xms 工程按 C++17 构建，不 include 它。为让 C++17 下误 include 时不编译失败，
+// 用 YY_HAS_CXX20 隔离整个实现，C++17 下 STR_STRU 退化为 no-op。
+// 库特性宏（如 __cpp_lib_format）只有在包含对应标准库头文件（或 <version>）之后
+// 才会被定义，因此先引入 <version> 再做探测，否则探测恒为假。
+#if defined( __has_include )
+#if __has_include( <version> )
+#include <version>
+#endif
+#endif
+
+#if defined( __cpp_concepts ) && __cpp_concepts >= 201907L \
+    && defined( __cpp_lib_format ) && __cpp_lib_format >= 201907L
+#define YY_HAS_CXX20 1
+#endif
+
+#ifndef YY_HAS_CXX20
+
+#include <string>
+
+// C++17 fallback：编译通过但不产出结构化字符串（本头在工程中无实际使用）。
+#define STR_STRU( A, B ) ( (void)sizeof( A ), (B).clear() )
+// 字段声明在本模式下退化为空操作，保证误用本头的 C++17 翻译单元仍能编译。
+#define XPACK_EXT_STR( StructName, ... )
+
+#else  // YY_HAS_CXX20
+
 #include <concepts>
 #include <format>
 #include <iomanip>
@@ -500,3 +527,5 @@ void code( const T& obj, const char* name, std::string& txt )
 }  // namespace XPACK::txt
 
 #define STR_STRU( A, B ) XPACK::txt::code( A, #A, B )
+
+#endif  // YY_HAS_CXX20

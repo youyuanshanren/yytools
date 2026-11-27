@@ -36,6 +36,7 @@ yytools/
 │   │   ├── exception.h         # 异常分类与统一处理
 │   │   ├── export.h            # 导出宏（YY_API）
 │   │   ├── fifo.h              # 命名管道（FIFO）读写
+│   │   ├── frame_pool.h        # 帧槽位池 + 侵入式计数句柄（MessageBus 的定长帧复用）
 │   │   ├── global_macro.h      # 通用宏（类型转换、Pimpl 宏、禁用拷贝等）
 │   │   ├── loop_task_queue.h   # 循环任务队列（常驻周期任务）
 │   │   ├── message_bus.h       # 进程内消息总线（topic 路由 + 异步回调）
@@ -59,6 +60,7 @@ yytools/
 │   ├── CMakeLists.txt          # 自动为每个 test_*.cpp 生成独立可执行文件
 │   ├── test_yy_cmd_line.cpp
 │   ├── test_yy_debug_log.cpp
+│   ├── test_yy_frame_pool.cpp
 │   ├── test_yy_loop_task_queue.cpp
 │   ├── test_yy_message_bus.cpp
 │   ├── test_yy_savelog.cpp
@@ -152,10 +154,20 @@ yytools/
 - 内部由 `TimerSystem` 单例管理，按时间排序的多重映射触发
 - `LaterWorkOnce(task, ms)`：静态便捷方法，执行一次后自动释放
 
-### 8. 共享内存
+### 8. 共享内存（参考 zmw/zshm 多平台 shm 设计）
 
-- `PosixShareMemory`：基于 `shm_open + mmap`（仅 Linux）
-- `SysvShareMemory`：基于 `shmget + shmat`（Linux）或 `CreateFileMapping`（Windows，以 key 派生命名）
+- `PosixShareMemory`：基于 `shm_open + mmap` 的命名段（Linux/QNX；Android 无 shm_open）。
+  attach 方只解除映射不 unlink（只有创建方删除名字）；attach 方以实际段大小为准，只允许增长不缩段
+- `SysvShareMemory`：基于 `shmget + shmat`（Linux/Android）或 `CreateFileMapping`（Windows，以 key 派生命名）
+- `AnonymousShareMemory`：匿名段——Linux `memfd_create`、Android `ASharedMemory_create`（API < 26 自动 dlopen 兼容）、
+  QNX `shm_open` 后立即 `shm_unlink`、Windows 无名文件映射；段随最后一个 fd/映射关闭由内核回收；
+  跨进程用 `getFd()` + `initFromFd()` 配合 fd 传递
+- `DmaShareMemory`：DMA 段——Linux/Android 从 dma-heap 堆节点分配 dmabuf（`init(size, device)`，默认
+  `/dev/dma_heap/system`，dmabuf fd 可直接交 Vulkan/EGL/V4L2/DSP 零拷贝）、QNX typed memory
+  （`init(size, "/dev/mem/ram/contig-4M")`，`posix_typed_mem_open + MAP_PHYS` 物理连续内存，对端按同一 path
+  各自 mmap 即共享，无需传 fd）、`initFromFd()` 接管 gralloc/AHardwareBuffer/V4L2 导出的外部 fd；Windows 不支持
+- `ShmFdTransfer`：跨进程 fd 传递（AF_UNIX + SCM_RIGHTS），用于匿名段 / DMA 段这类没有全局名字的共享内存；
+  地址 `"@name"` 为抽象 socket，`"/path/sock"` 为文件系统 socket
 - 自动注册 `CrashExit` 回调，进程异常退出时释放映射
 
 ### 9. 命名管道 `CFifoWrite / CFifoRead`（`fifo.h`）
@@ -253,6 +265,50 @@ bus.close();                            // 排空在途任务后停止（析构�
 - `Subscription` 句柄可安全地比 `MessageBus` 活得久（内部 `weak_ptr` 兜底）
 - `close()` / 析构会排空在途任务并停止工作线程，幂等；**不可在工作线程的回调内调用**
 - `close()` 与 `publish()` 并发调用时，边界消息可能被丢弃
+
+#### 帧池：定长帧的自动复用（`frame_pool.h`）
+
+算法流里帧结构固定、每帧尺寸固定，若每帧 `make_shared` 就是高频「申请 + 释放」。Bus 按类型持有一个 `FramePool<T>`：槽位地址终身稳定，引用归零后就地回收复用（不跑析构），`std::vector` / `cv::Mat` 等成员的 capacity 跨帧保留。
+
+```cpp
+yy::MessageBus::Options opts;
+opts.queue_capacity = 2;          // 实时链路建议 1~2，配合 DropOldest 天然「只处理最新帧」
+opts.pool_capacity = 32;          // 0 = 自动按 queue_capacity 推算
+opts.enable_frame_pool = true;    // false 则 acquire / emplace 完全退回 make_shared
+yy::MessageBus bus( opts );
+
+// 形态 A（默认，API 零破坏）：取池帧，返回普通 shared_ptr，回调签名不变
+auto f = bus.acquire<ImageFrame>();
+f->id = 1;
+bus.publish( "raw", std::shared_ptr<const ImageFrame>( std::move( f ) ) );
+// bus.emplace<ImageFrame>( "raw", ... ) 同样自动走池，调用方无感
+
+// 形态 B（热点单跳，稳态 0 分配）：自研侵入式计数句柄，不申请控制块
+auto g = bus.acquire_frame<ImageFrame>();
+g.writable().id = 2;                     // 仅发布前使用（内部断言 ref==1）
+bus.publish( "raw", std::move( g ) );    // publish( topic, Frame<T> ) 重载
+auto sub = bus.subscribe_frame<ImageFrame>( "raw", []( ImageFrame h ) {
+    // h->id 只读视图；拷贝仅原子 +1，最后一次析构才归池
+} );
+
+auto ps = bus.pool_stats<ImageFrame>();  // capacity / slots / in_use / recycled / fallback
+```
+
+回收定制点（编译期探测，无需注册）：
+
+1. `T::reset()` —— 最优，就地清空，容器 capacity 保留
+2. `*p = T{}` —— 无 `reset()` 但可默认构造 + 可赋值，同样不跑析构
+3. 析构 + placement new —— 兜底，复用槽位内存但不保留成员 buffer
+
+语义与边界：
+
+- **发布即移交**：`acquire` 得到的可变帧发布后不得再改写（多个订阅者共享同一 const 视图）；publish 后 `reset()` 本地引用只是让它尽早归池，晚归不会出错
+- 回收点 = 最后一个引用消失（含各订阅待处理队列里的副本），因此不会出现帧内容被下一帧覆盖的撕裂
+- 池满时：形态 A 回退普通堆分配，形态 B 扩槽位并永久保留（上限 4096），两者均计入 `pool_fallback`；既不阻塞也不丢帧，最坏退化为改造前的行为
+- `pool_fallback` 持续大于 0 说明在途帧数超过 `pool_capacity`，据此调大容量即可
+- 析构顺序安全：回收 deleter / `Frame<T>` 持有池的强引用，池内存存活到最后一帧释放
+- 形态不匹配（池化帧发布给 `subscribe<T>` 的 shared_ptr 订阅者，或反之）复用既有 `type_mismatch` 通道，不触发回调
+- 极限微基准（单线程、空载荷、帧间隔 0）下加锁空闲栈未必比 glibc tcache 更快；池的收益是**每帧分配次数 2 → 1 → 0、内存高水位恒定、内部 buffer 跨帧复用、无分配器抖动与碎片**，见 `demo/demo_message_bus.cpp` Test 6
 
 ### 18. 循环任务队列 `yy::LoopTaskQueue`（`loop_task_queue.h`）
 
@@ -363,8 +419,9 @@ ctest --output-on-failure
 
 - `test_yy_cmd_line`：命令行解析
 - `test_yy_debug_log`：控制台日志
+- `test_yy_frame_pool`：帧槽位池（槽位复用 / 回退与扩容 / buffer capacity 保留 / 零分配 / 越界保活等 11 个用例）
 - `test_yy_loop_task_queue`：循环任务队列（周期执行 / 间隔 / 动态增删 / 异常隔离 / stop 语义等 8 个用例）
-- `test_yy_message_bus`：消息总线（收发 / 扇出 / 串行 FIFO / 重入 / 溢出 / close 排空 / 便捷退订等 14 个用例）
+- `test_yy_message_bus`：消息总线（收发 / 扇出 / 串行 FIFO / 重入 / 溢出 / close 排空 / 便捷退订 / 帧池接入 / 注册表并发等 22 个用例）
 - `test_yy_savelog`：日志文件落盘 + 轮转
 - `test_yy_share_memory`：共享内存读写
 - `test_yy_signal_slot`：信号槽（直连 / 排队 / 阻塞排队 / 线程亲和性 / 析构自动断连 / 异常不死锁等 12 个用例）
@@ -396,3 +453,31 @@ ctest --output-on-failure
 ## 许可证
 
 Copyright (c) 2023, Wang Yongliang (youyuanshanren@163.com)
+
+---
+
+## 第三方组件与许可证
+
+本库引入以下第三方代码，许可证声明如下：
+
+| 组件 | 版本 | 许可证 | 位置 | 用途 |
+|---|---|---|---|---|
+| nlohmann/json | v3.11.3 | MIT | `third_party/nlohmann/nlohmann/json.hpp`（许可证全文见 `third_party/nlohmann/LICENSE.MIT`） | JSON 解析/生成，`include/yy/json.h` 为其非抛式适配层 |
+
+nlohmann/json 版权声明：
+
+```
+MIT License
+
+Copyright (c) 2013-2022 Niels Lohmann and contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+```

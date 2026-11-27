@@ -103,9 +103,19 @@ bool Version::setVersion( const string& str_ver )
         {
             const auto outsize = out_vec.size();
 
-            if ( outsize <= 1 )
+            if ( out_vec.empty() )
             {
                 goto END;
+            }
+
+            // 缺段修复：仅含主版本号时（如 "5"），其余段按 0 处理
+            if ( outsize == 1 )
+            {
+                _major   = stoi( out_vec[ 0 ] );
+                _minor   = 0;
+                _type    = FormatType::MAJ_MIN;
+                _version = ver;
+                return true;
             }
 
             if ( outsize > 1 )
@@ -170,6 +180,40 @@ bool Version::operator==( const Version& other ) const
 {
     return ( _major == other._major && _minor == other._minor
              && _patch == other._patch && _build == other._build );
+}
+
+int Version::compare( const Version& a, const Version& b )
+{
+    if ( a._major != b._major )
+    {
+        return a._major < b._major ? -1 : 1;
+    }
+
+    if ( a._minor != b._minor )
+    {
+        return a._minor < b._minor ? -1 : 1;
+    }
+
+    if ( a._patch != b._patch )
+    {
+        return a._patch < b._patch ? -1 : 1;
+    }
+
+    if ( a._build != b._build )
+    {
+        return a._build < b._build ? -1 : 1;
+    }
+
+    return 0;
+}
+
+int Version::compare( const string& a, const string& b )
+{
+    Version va;
+    (void)va.setVersion( a );
+    Version vb;
+    (void)vb.setVersion( b );
+    return compare( va, vb );
 }
 
 bool Version::formatVersion()

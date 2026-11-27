@@ -1,0 +1,211 @@
+#include <cstdio>
+#include <fstream>
+#include <string>
+
+#include "yy/encoding.h"
+
+#define CATCH_CONFIG_MAIN
+#include "catch.hpp"
+
+namespace {
+
+// UTF-8 的 "中文测试"
+const std::string k_utf8_cn = "\xE4\xB8\xAD\xE6\x96\x87\xE6\xB5\x8B\xE8\xAF\x95";
+// GBK 的 "中文测试"
+const std::string k_gbk_cn  = "\xD6\xD0\xCE\xC4\xB2\xE2\xCA\xD4";
+
+}  // namespace
+
+TEST_CASE("encoding detect bom test")
+{
+    using namespace yy;
+    // UTF-8 BOM
+    const std::string utf8_bom = "\xEF\xBB\xBF" + k_utf8_cn;
+    CHECK( detect( utf8_bom.data(), utf8_bom.size() )
+           == TextEncoding::UTF8_BOM );
+    // UTF-16LE BOM（含 NUL 字节，必须显式指定长度构造）
+    const std::string u16le = std::string( "\xFF\xFE\x2D\x00\x3D\x00", 6 );
+    CHECK( detect( u16le.data(), u16le.size() ) == TextEncoding::UTF16LE );
+    // UTF-16BE BOM
+    const std::string u16be = std::string( "\xFE\xFF\x00\x2D\x00\x3D", 6 );
+    CHECK( detect( u16be.data(), u16be.size() ) == TextEncoding::UTF16BE );
+    // 无 BOM 的 UTF-16 启发式（ASCII 内容交替 0 字节）
+    const std::string u16le_nobom = std::string( "\x41\x00\x42\x00\x43\x00", 6 );
+    CHECK( detect( u16le_nobom.data(), u16le_nobom.size() )
+           == TextEncoding::UTF16LE );
+    const std::string u16be_nobom = std::string( "\x00\x41\x00\x42\x00\x43", 6 );
+    CHECK( detect( u16be_nobom.data(), u16be_nobom.size() )
+           == TextEncoding::UTF16BE );
+}
+
+TEST_CASE("encoding detect content test")
+{
+    using namespace yy;
+    const std::string ascii = "plain ascii 123";
+    CHECK( detect( ascii.data(), ascii.size() ) == TextEncoding::ASCII );
+
+    CHECK( detect( k_utf8_cn.data(), k_utf8_cn.size() )
+           == TextEncoding::UTF8 );
+    CHECK( detect( k_gbk_cn.data(), k_gbk_cn.size() ) == TextEncoding::GBK );
+
+    // 拉丁系 UTF-8（全部码点位于拉丁补充区）优先判 UTF-8
+    const std::string utf8_accents = "caf\xC3\xA9";  // café 的 UTF-8
+    CHECK( detect( utf8_accents.data(), utf8_accents.size() )
+           == TextEncoding::UTF8 );
+    // Latin-1（无法配对成 GBK、非法 UTF-8）
+    const std::string latin1 = "caf\xE9";
+    CHECK( detect( latin1.data(), latin1.size() ) == TextEncoding::Latin1 );
+
+    // 空数据
+    CHECK( detect( nullptr, 0 ) == TextEncoding::Unknown );
+    const std::string empty;
+    CHECK( detect( empty.data(), empty.size() ) == TextEncoding::Unknown );
+}
+
+TEST_CASE("encoding detect file test")
+{
+    using namespace yy;
+    const char* tmp_name = "yy_test_encoding_gbk.tmp";
+    {
+        std::ofstream ofs( tmp_name, std::ios::binary );
+        REQUIRE( ofs.is_open() );
+        ofs << k_gbk_cn;
+    }
+    CHECK( detect_file( tmp_name ) == TextEncoding::GBK );
+    std::remove( tmp_name );
+
+    // 文件不存在
+    CHECK( detect_file( "no_such_file_yy_encoding.bin" )
+           == TextEncoding::Unknown );
+
+    // UTF-8 BOM 文件
+    const char* tmp_bom = "yy_test_encoding_utf8bom.tmp";
+    {
+        std::ofstream ofs( tmp_bom, std::ios::binary );
+        REQUIRE( ofs.is_open() );
+        ofs << "\xEF\xBB\xBF" << k_utf8_cn;
+    }
+    CHECK( detect_file( tmp_bom ) == TextEncoding::UTF8_BOM );
+    std::remove( tmp_bom );
+}
+
+TEST_CASE("encoding convert gbk utf8 test")
+{
+    using namespace yy;
+    std::string out;
+    std::string err;
+
+    // UTF8 -> GBK
+    REQUIRE( convert( k_utf8_cn, out, TextEncoding::UTF8, TextEncoding::GBK,
+                      &err ) );
+    CHECK( err.empty() );
+    CHECK( out == k_gbk_cn );
+
+    // GBK -> UTF8 往返一致
+    std::string back;
+    REQUIRE( convert( out, back, TextEncoding::GBK, TextEncoding::UTF8, &err ) );
+    CHECK( err.empty() );
+    CHECK( back == k_utf8_cn );
+
+    // 不传 err 参数亦可
+    std::string out2;
+    REQUIRE(
+        convert( k_utf8_cn, out2, TextEncoding::UTF8, TextEncoding::GBK ) );
+    CHECK( out2 == k_gbk_cn );
+}
+
+TEST_CASE("encoding convert utf16 test")
+{
+    using namespace yy;
+    const std::string src = k_utf8_cn + "ABC123";
+    std::string out;
+    std::string back;
+    std::string err;
+
+    // UTF8 <-> UTF16LE 往返
+    REQUIRE(
+        convert( src, out, TextEncoding::UTF8, TextEncoding::UTF16LE, &err ) );
+    CHECK( err.empty() );
+    CHECK( out.size() >= src.size() );  // 至少 2 字节/字符
+    REQUIRE(
+        convert( out, back, TextEncoding::UTF16LE, TextEncoding::UTF8, &err ) );
+    CHECK( back == src );
+
+    // UTF8 <-> UTF16BE 往返
+    back.clear();
+    REQUIRE(
+        convert( src, out, TextEncoding::UTF8, TextEncoding::UTF16BE, &err ) );
+    REQUIRE(
+        convert( out, back, TextEncoding::UTF16BE, TextEncoding::UTF8, &err ) );
+    CHECK( back == src );
+}
+
+TEST_CASE("encoding convert latin1 utf8 test")
+{
+    using namespace yy;
+    std::string out;
+    std::string err;
+
+    // Latin1 -> UTF8
+    REQUIRE( convert( "caf\xE9", out, TextEncoding::Latin1,
+                      TextEncoding::UTF8, &err ) );
+    CHECK( out == "caf\xC3\xA9" );
+
+    // UTF8 -> Latin1 往返
+    std::string back;
+    REQUIRE(
+        convert( out, back, TextEncoding::UTF8, TextEncoding::Latin1, &err ) );
+    CHECK( back == "caf\xE9" );
+
+    // UTF8 含 Latin-1 无法表示的字符（中文）
+    CHECK_FALSE( convert( k_utf8_cn, out, TextEncoding::UTF8,
+                          TextEncoding::Latin1, &err ) );
+    CHECK_FALSE( err.empty() );
+    CHECK( out.empty() );
+}
+
+TEST_CASE("encoding convert edge test")
+{
+    using namespace yy;
+    std::string out;
+    std::string err;
+
+    // 同编码直接拷贝
+    REQUIRE( convert( "same", out, TextEncoding::UTF8, TextEncoding::UTF8, &err ) );
+    CHECK( out == "same" );
+    REQUIRE( convert( k_gbk_cn, out, TextEncoding::GBK, TextEncoding::GBK, &err ) );
+    CHECK( out == k_gbk_cn );
+
+    // UTF8_BOM 按 UTF-8 处理（hex 转义后接字母需断开拼接，避免转义吞字）
+    REQUIRE( convert( "\xEF\xBB\xBF" "abc", out, TextEncoding::UTF8_BOM,
+                      TextEncoding::UTF8, &err ) );
+    CHECK( out == "\xEF\xBB\xBF" "abc" );
+    REQUIRE( convert( "abc", out, TextEncoding::UTF8, TextEncoding::UTF8_BOM, &err ) );
+    CHECK( out == "abc" );
+
+    // ASCII -> 单字节系恒等
+    REQUIRE( convert( "abc123", out, TextEncoding::ASCII, TextEncoding::GBK, &err ) );
+    CHECK( out == "abc123" );
+    REQUIRE( convert( "abc123", out, TextEncoding::ASCII, TextEncoding::UTF8, &err ) );
+    CHECK( out == "abc123" );
+
+    // 未知编码报错
+    CHECK_FALSE( convert( "x", out, TextEncoding::Unknown, TextEncoding::UTF8, &err ) );
+    CHECK_FALSE( err.empty() );
+    CHECK_FALSE( convert( "x", out, TextEncoding::UTF8, TextEncoding::Unknown, &err ) );
+    CHECK_FALSE( err.empty() );
+
+#if !defined( __ANDROID__ )
+    // 截断的 GBK 双字节（首字节后缺失尾字节）
+    const std::string truncated( 1, '\xD6' );
+    CHECK_FALSE( convert( truncated, out, TextEncoding::GBK,
+                          TextEncoding::UTF8, &err ) );
+    CHECK_FALSE( err.empty() );
+    CHECK( out.empty() );
+
+    // 非法字节序列（0xFF 不属于合法 UTF-8 首字节/GBK 尾字节范围）
+    const std::string illegal( "\x41\xFF\x42" );
+    CHECK_FALSE( convert( illegal, out, TextEncoding::UTF8, TextEncoding::GBK, &err ) );
+    CHECK_FALSE( err.empty() );
+#endif
+}

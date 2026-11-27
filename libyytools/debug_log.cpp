@@ -4,13 +4,14 @@
 #include <process.h>
 #include <windows.h>
 #else
-#include <sys/syscall.h>
-#include <unistd.h>
+#include <unistd.h>   // getpid()
 #endif
 
 #include <chrono>
 #include <cstring>
 #include <ctime>
+
+#include "yy/platform_compat.h"
 
 // 此处有意不包含 "yy/debug_simple.h"，因为其宏（如 yyFatal）与
 // yy/debug_log.h 的宏冲突。debug_log.cpp 使用 debug_log.h 中基于
@@ -51,7 +52,11 @@ MsgLevel g_level       = Level_All;
 // CrashExit 的 atexit 处理函数在静态析构期间仍可能使用它们；销毁它们
 // 会导致退出时的释放后使用 / 双重释放崩溃。
 std::string& g_category = *( new std::string( GetSelfProcessName() ) );
-LogSaveCtrl& g_ctrl     = *( new LogSaveCtrl() );
+// YY_LOG_NO_FILE_SAVE：关闭日志落盘（工程关闭 yytools 自带日志宏时由 CMake 定义）。
+// 不实例化 g_ctrl 可让 --gc-sections 剔除整个 LogSaveCtrl 实现与 debug_log_save.cpp。
+#ifndef YY_LOG_NO_FILE_SAVE
+LogSaveCtrl& g_ctrl = *( new LogSaveCtrl() );
+#endif
 
 UserMessageHandler g_handle = nullptr;
 
@@ -104,11 +109,7 @@ inline int64_t getPid()
 
 inline int64_t getTid()
 {
-#ifdef _WIN32
-    return static_cast<int64_t>( GetCurrentThreadId() );
-#else
-    return syscall( SYS_gettid );
-#endif
+    return yy::compat::currentThreadId();
 }
 
 /************************************************************************
@@ -219,6 +220,7 @@ void MessageLogger::output( const char* format, ... ) const
                 std::cout << data->user_str;
             }
 
+#ifndef YY_LOG_NO_FILE_SAVE
             if ( ( g_outtype & Out_File ) != 0 )
             {
                 memcpy( buff_local + len,
@@ -227,6 +229,7 @@ void MessageLogger::output( const char* format, ... ) const
 
                 g_ctrl.saveMessage( buff_local, len + data->user_str.size() );
             }
+#endif
         }
 
         if ( ( g_handle != nullptr ) && ( ( g_outtype & Out_User ) != 0 ) )
@@ -274,13 +277,19 @@ void MessageLoggerCtrl::setOutType( OutType type )
 
 void MessageLoggerCtrl::setMsgLogCfg( MsgLogCfg& cfg )
 {
+#ifndef YY_LOG_NO_FILE_SAVE
     g_ctrl.setLogCfg( cfg );
     WorkThread::getTaskThread().pushBack( []() { g_ctrl.init(); } );
+#else
+    (void)cfg;
+#endif
 }
 
 void MessageLoggerCtrl::flush()
 {
+#ifndef YY_LOG_NO_FILE_SAVE
     g_ctrl.flush();
+#endif
 }
 
 void MessageLoggerCtrl::setSyncType()

@@ -15,10 +15,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
+#elif defined( __GLIBC__ )
+// malloc_trim 只在 glibc 下可用；Android bionic / QNX libc 都没有。
 #include <malloc.h>
-#include <sys/syscall.h>
-#include <unistd.h>
 #endif
 
 #include <atomic>
@@ -31,6 +30,7 @@
 
 #include "yy/debug_log.h"
 #include "yy/exception.h"
+#include "yy/platform_compat.h"
 
 using std::lock_guard;
 using std::mutex;
@@ -49,11 +49,7 @@ struct TaskThreadPoolData
     void threadRun()
     {
         flag_running = true;
-#ifdef _WIN32
-        auto tid = static_cast<int64_t>( GetCurrentThreadId() );
-#else
-        auto tid = syscall( SYS_gettid );
-#endif
+        auto tid = yy::compat::currentThreadId();
     BEGIN:
         try
         {
@@ -84,7 +80,12 @@ struct TaskThreadPoolData
         catch ( ... )
         {
             yyCritica( "workrun TID %ld get exetion", tid );
-            yy::ProcessCatchExeption();
+            // QNX 移植补丁（见 3rd/README.md "两处最小移植补丁"）：
+            // 不调用 yy::ProcessCatchExeption()——其实现引用
+            // std::filesystem::filesystem_error 的 typeinfo，QNX libc++ 8 未提供，
+            // 会报 undefined reference。行为保留为"记录日志 + 重启工作线程"。
+            // 同步上游 yytools 后此补丁曾丢失，导致 PC 链接报 ProcessCatchExeption
+            // undefined；这里恢复该补丁，三端统一不依赖 exception.cpp。
 
             yyNotice( "restart workrun!" );
 
