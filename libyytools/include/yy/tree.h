@@ -22,22 +22,21 @@ class TreeNode
 {
 public:
     using TreeType = TreeNode<Key, Value>;
-    using Ptr      = std::shared_ptr<TreeType>;
+    using Ptr = std::shared_ptr<TreeType>;
 
     class Iterator
     {
     public:
-        explicit Iterator( Ptr root )
-            : current( root )
+        explicit Iterator(Ptr root)
+            : current(root)
         {
-            if ( current )
-            {
-                stack.push_back( current );
+            if (current) {
+                stack.push_back(current);
             }
         }
 
         Iterator()
-            : current( nullptr )
+            : current(nullptr)
         {
         }
 
@@ -47,84 +46,67 @@ public:
         // 前置递增操作符
         Iterator& operator++()
         {
-            if ( !stack.empty() )
-            {
+            if (!stack.empty()) {
                 Ptr top = stack.back();
                 stack.pop_back();
-                for ( auto it = top->children_.rbegin();
-                      it != top->children_.rend();
-                      ++it )
-                {
-                    stack.push_back( *it );
+                for (auto it = top->children_.rbegin(); it != top->children_.rend(); ++it) {
+                    stack.push_back(*it);
                 }
-                if ( !stack.empty() )
-                {
+                if (!stack.empty()) {
                     current = stack.back();
-                }
-                else
-                {
+                } else {
                     current = nullptr;
                 }
-            }
-            else
-            {
+            } else {
                 current = nullptr;
             }
             return *this;
         }
 
         // 后置递增操作符
-        Iterator operator++( int )
+        Iterator operator++(int)
         {
             Iterator temp = *this;
-            ++( *this );
+            ++(*this);
             return temp;
         }
 
         // 相等比较操作符
-        bool operator==( const Iterator& other ) const
-        {
-            return current == other.current;
-        }
+        bool operator==(const Iterator& other) const { return current == other.current; }
 
         // 不等比较操作符
-        bool operator!=( const Iterator& other ) const
-        {
-            return !( *this == other );
-        }
+        bool operator!=(const Iterator& other) const { return !(*this == other); }
 
     private:
         Ptr current;
         std::vector<Ptr> stack;
     };
 
-    TreeNode( const Key& key, const Value& value )
-        : key_( key )
-        , value_( value )
+    TreeNode(const Key& key, const Value& value)
+        : key_(key)
+        , value_(value)
     {
     }
 
     // 预分配子节点数量
-    void Reserve( int size ) { children_.reserve( size ); }
+    void Reserve(int size) { children_.reserve(size); }
 
     // 添加子节点
-    void AddChild( Ptr child ) { children_.emplace_back( child ); }
+    void AddChild(Ptr child) { children_.emplace_back(child); }
 
-    Ptr AddChild( const Key& key, const Value& value )
+    Ptr AddChild(const Key& key, const Value& value)
     {
-        Ptr p = std::make_shared<TreeType>( key, value );
-        children_.emplace_back( p );
+        Ptr p = std::make_shared<TreeType>(key, value);
+        children_.emplace_back(p);
         return p;
     }
 
     // 删除子节点
-    void RemoveChild( const Key& key )
+    void RemoveChild(const Key& key)
     {
-        children_.erase( std::remove_if( children_.begin(),
-                                         children_.end(),
-                                         [ &key ]( const Ptr& child )
-                                         { return child->key_ == key; } ),
-                         children_.end() );
+        children_.erase(std::remove_if(children_.begin(), children_.end(),
+                                       [&key](const Ptr& child) { return child->key_ == key; }),
+                        children_.end());
     }
 
     // 清除所有子节点
@@ -143,27 +125,24 @@ public:
     bool HaveChildren() { return !children_.empty(); }
 
     // 设置value
-    void SetValue( const Value& value ) { value_ = value; }
+    void SetValue(const Value& value) { value_ = value; }
 
     //=========================================================================
-    static Ptr GetTreeNode( const Key& key, const Value& value )
+    static Ptr GetTreeNode(const Key& key, const Value& value)
     {
-        return std::make_shared<TreeType>( key, value );
+        return std::make_shared<TreeType>(key, value);
     }
 
     // 全局搜索
-    static Ptr FindNode( const Ptr root, const Key& key )
+    static Ptr FindNode(const Ptr root, const Key& key)
     {
-        if ( root->key_ == key )
-        {
+        if (root->key_ == key) {
             return root;
         }
 
-        for ( const auto& child : root->children_ )
-        {
-            Ptr result = FindNode( child, key );
-            if ( result )
-            {
+        for (const auto& child : root->children_) {
+            Ptr result = FindNode(child, key);
+            if (result) {
                 return result;
             }
         }
@@ -171,34 +150,27 @@ public:
     }
 
     // 全局删除
-    static bool RemoveNode( Ptr& root, const Key& key )
+    static bool RemoveNode(Ptr& root, const Key& key)
     {
-        if ( !root )
-        {
+        if (!root) {
             return false;
         }
 
-        if ( root->key_ == key )
-        {
+        if (root->key_ == key) {
             root.reset();
             return true;
         }
 
-        auto it = std::remove_if( root->children_.begin(),
-                                  root->children_.end(),
-                                  [ &key ]( const Ptr& node )
-                                  { return node->key_ == key; } );
+        auto it = std::remove_if(root->children_.begin(), root->children_.end(),
+                                 [&key](const Ptr& node) { return node->key_ == key; });
 
-        if ( it != root->children_.end() )
-        {
-            root->children_.erase( it );
+        if (it != root->children_.end()) {
+            root->children_.erase(it);
             return true;
         }
 
-        for ( auto& child : root->children_ )
-        {
-            if ( RemoveNode( child, key ) )
-            {
+        for (auto& child : root->children_) {
+            if (RemoveNode(child, key)) {
                 return true;
             }
         }
@@ -207,7 +179,7 @@ public:
     }
 
     // 迭代器开始
-    Iterator begin() { return Iterator( std::make_shared<TreeType>( *this ) ); }
+    Iterator begin() { return Iterator(std::make_shared<TreeType>(*this)); }
 
     // 迭代器结束
     Iterator end() { return Iterator(); }
@@ -219,7 +191,7 @@ private:
 };
 
 #if 0  // 测试
-#include <iostream>
+#    include <iostream>
 // 示例用法
 int test()
 {

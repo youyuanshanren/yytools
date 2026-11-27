@@ -19,7 +19,8 @@ struct SlotInfo
         : id(i)
         , task(t)
         , pool(p)
-    {}
+    {
+    }
 
     uint id;
     Task task;
@@ -46,21 +47,16 @@ void CSignalSlot::Emit(uint sigId)
     {
         lock_guard<mutex> guard(_mutex);
         auto it = _map.find(sigId);
-        if (it != _map.end())
-        {
+        if (it != _map.end()) {
             ptr = it->second;
         }
     }
 
-    if (ptr)
-    {
-        if (ptr->pool != nullptr)
-        {
+    if (ptr) {
+        if (ptr->pool != nullptr) {
             // queue task
             ptr->pool->PushBack(ptr->task);
-        }
-        else
-        {
+        } else {
             // direct do something
             ptr->task();
         }
@@ -69,8 +65,7 @@ void CSignalSlot::Emit(uint sigId)
 
 void CSignalSlot::Emit(const SigalIdList& sigList)
 {
-    for (auto& item : sigList)
-    {
+    for (auto& item : sigList) {
         Emit(item);
     }
 }

@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -68,8 +68,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit QueueTimer(uint64_t intervalms, TimerTask&& call,
-                        bool bRepeat = false);
+    explicit QueueTimer(uint64_t intervalms, TimerTask&& call, bool bRepeat = false);
 
     /************************************************************************
      * @brief   Construct a new QueueTimer object

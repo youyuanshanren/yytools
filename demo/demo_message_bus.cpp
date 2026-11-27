@@ -42,17 +42,17 @@ struct FrameData
 static void print_pool_stats(yy::MessageBus& bus, const char* tag)
 {
     auto ps = bus.pool_stats<FrameData>();
-    std::cout << "  [" << tag << "] FrameData pool: capacity=" << ps.capacity << ", slots=" << ps.slots
-              << ", in_use=" << ps.in_use << ", recycled=" << ps.recycled
+    std::cout << "  [" << tag << "] FrameData pool: capacity=" << ps.capacity
+              << ", slots=" << ps.slots << ", in_use=" << ps.in_use << ", recycled=" << ps.recycled
               << ", fallback=" << ps.fallback << std::endl;
 }
 
 // ---- 分配计数（仅本示例程序替换全局 new/delete，用于统计每帧 malloc 次数）----
 // ASan/TSan 也会接管全局 new/delete，同时定义会 alloc-dealloc-mismatch，故互斥。
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-#define YY_DEMO_ALLOC_COUNTING 0
+#    define YY_DEMO_ALLOC_COUNTING 0
 #else
-#define YY_DEMO_ALLOC_COUNTING 1
+#    define YY_DEMO_ALLOC_COUNTING 1
 #endif
 
 namespace {
@@ -298,14 +298,12 @@ int main()
             p->frame_id = i;
             p->pixels.assign(pixels, 1.0f);
             sink += p->frame_id + static_cast<long>(p->pixels.size());
-        }
-        else if (mode == 1) {
+        } else if (mode == 1) {
             auto p = bench.acquire<FrameData>();  // 对象与载荷 buffer 均复用，仅控制块一次
             p->frame_id = i;
             p->pixels.assign(pixels, 1.0f);
             sink += p->frame_id + static_cast<long>(p->pixels.size());
-        }
-        else {
+        } else {
             auto f = bench.acquire_frame<FrameData>();  // 侵入式计数，稳态零分配
             f.writable().frame_id = i;
             f.writable().pixels.assign(pixels, 1.0f);

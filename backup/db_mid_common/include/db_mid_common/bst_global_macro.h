@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 
+ * Copyright (c)
  * All rights reserved.
  *------------------------------------------------------------------------------
  * \file global.h
@@ -80,15 +80,13 @@
 
 #define DATA_NEW_UNIQUE(name) _pdata(std::make_unique<name##Data>())
 
-#define DATA_INIT_UNIQUE(name, value) \
-    _pdata(std::make_unique<name##Data>(value))
+#define DATA_INIT_UNIQUE(name, value) _pdata(std::make_unique<name##Data>(value))
 
 #define STATIC_GP(name) static name gs;
 
 #define D_D(name) name##Data& data = *_pdata;
 
-#define DELETE_CONSTRUCT_ASSIGN(classname) \
-    classname& operator=(classname&) = delete;
+#define DELETE_CONSTRUCT_ASSIGN(classname) classname& operator=(classname&) = delete;
 
 #define DELETE_CONSTRUCT_COPY(classname) classname(classname&) = delete;
 
@@ -107,8 +105,7 @@
 #define CONSTRUCT_MOVE_COPY(classname) \
     classname(classname&& t)           \
     {                                  \
-        if (_pdata != nullptr)         \
-        {                              \
+        if (_pdata != nullptr) {       \
             delete _pdata;             \
         }                              \
         _pdata = t._pdata;             \

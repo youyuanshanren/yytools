@@ -37,9 +37,9 @@ using namespace yy;
 // ASan/TSan 会自行接管全局 new/delete，此时本文件的替换实现会与它冲突
 // （alloc-dealloc-mismatch），故开启 sanitizer 时跳过计数用例。
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-#define YY_ALLOC_COUNTING 0
+#    define YY_ALLOC_COUNTING 0
 #else
-#define YY_ALLOC_COUNTING 1
+#    define YY_ALLOC_COUNTING 1
 #endif
 
 #if YY_ALLOC_COUNTING
@@ -80,7 +80,11 @@ struct Image
     std::vector<int> buf;
     int tag = 0;
 
-    void reset() { buf.clear(); tag = 0; }
+    void reset()
+    {
+        buf.clear();
+        tag = 0;
+    }
 };
 
 // 无 reset 且不可赋值：只能析构重建（仍复用槽位内存）
@@ -90,7 +94,13 @@ struct Locked
     int v = 0;
 
     Locked() = default;
-    explicit Locked(int x) : p(std::make_unique<int>(x)), v(x) {}
+
+    explicit Locked(int x)
+        : p(std::make_unique<int>(x))
+        , v(x)
+    {
+    }
+
     Locked(const Locked&) = delete;
     Locked& operator=(const Locked&) = delete;
     Locked(Locked&&) = delete;
@@ -310,7 +320,7 @@ TEST_CASE("frame handle grows pool beyond capacity")
         held.push_back(pool->acquire_frame());
         held.back().writable().tag = i;
     }
-    REQUIRE(pool->slots() == 5);    // 自动扩槽位，不阻塞不失败
+    REQUIRE(pool->slots() == 5);     // 自动扩槽位，不阻塞不失败
     REQUIRE(pool->fallback() == 3);  // 越过 capacity 的 3 次计入 fallback
     REQUIRE(pool->in_use() == 5);
     for (int i = 0; i < 5; ++i) {

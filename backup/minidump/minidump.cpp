@@ -30,64 +30,48 @@
  * *****************************************************************************
  * @brief
  * @file    minidump.cpp
- * @author  
+ * @author
  * @version 0.0.1
  * @date    2026-02-04
  * *****************************************************************************
  * @remarks
  ******************************************************************************/
- 
+
 #include "minidump.h"
 
 #include <Windows.h>
 //
+#include <DbgHelp.h>
+
 #include <QApplication>
 #include <QDir>
 #include <QString>
 
-#include <DbgHelp.h>
-
-LONG __stdcall UnUnhandledExceptionFilter( PEXCEPTION_POINTERS pExcept )
+LONG __stdcall UnUnhandledExceptionFilter(PEXCEPTION_POINTERS pExcept)
 {
-    QString dirPath =
-        QStringLiteral( "%1/dump" ).arg( QApplication::applicationDirPath() );
-    QDir dumpDir( dirPath );
-    if ( !dumpDir.exists() )
-    {
-        dumpDir.mkpath( dirPath );
+    QString dirPath = QStringLiteral("%1/dump").arg(QApplication::applicationDirPath());
+    QDir dumpDir(dirPath);
+    if (!dumpDir.exists()) {
+        dumpDir.mkpath(dirPath);
     }
 
-    QString timeStr =
-        QDateTime::currentDateTime().toString( "yyyyMMdd_HHmmss" );
-    QString dumpPath = dirPath
-                       + QStringLiteral( "/%1_%2_%3.dmp" )
-                             .arg( QApplication::applicationName(),
-                                   QApplication::applicationVersion(),
-                                   timeStr );
-    dumpPath = QDir::toNativeSeparators( dumpPath );
+    QString timeStr = QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss");
+    QString dumpPath = dirPath + QStringLiteral("/%1_%2_%3.dmp")
+                                     .arg(QApplication::applicationName(),
+                                          QApplication::applicationVersion(), timeStr);
+    dumpPath = QDir::toNativeSeparators(dumpPath);
 
-    HANDLE hFile = ::CreateFileW( dumpPath.toStdWString().c_str(),
-                                  GENERIC_WRITE,
-                                  0,
-                                  nullptr,
-                                  CREATE_ALWAYS,
-                                  FILE_ATTRIBUTE_NORMAL,
-                                  nullptr );
-    if ( hFile != INVALID_HANDLE_VALUE )
-    {
-        MINIDUMP_EXCEPTION_INFORMATION exInfo {};
-        exInfo.ThreadId          = ::GetCurrentThreadId();
+    HANDLE hFile = ::CreateFileW(dumpPath.toStdWString().c_str(), GENERIC_WRITE, 0, nullptr,
+                                 CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile != INVALID_HANDLE_VALUE) {
+        MINIDUMP_EXCEPTION_INFORMATION exInfo{};
+        exInfo.ThreadId = ::GetCurrentThreadId();
         exInfo.ExceptionPointers = pExcept;
-        exInfo.ClientPointers    = FALSE;
+        exInfo.ClientPointers = FALSE;
 
-        ::MiniDumpWriteDump( ::GetCurrentProcess(),
-                             ::GetCurrentProcessId(),
-                             hFile,
-                             MiniDumpNormal,
-                             &exInfo,
-                             nullptr,
-                             nullptr );
-        ::CloseHandle( hFile );
+        ::MiniDumpWriteDump(::GetCurrentProcess(), ::GetCurrentProcessId(), hFile, MiniDumpNormal,
+                            &exInfo, nullptr, nullptr);
+        ::CloseHandle(hFile);
     }
 
     return 0;
@@ -95,11 +79,11 @@ LONG __stdcall UnUnhandledExceptionFilter( PEXCEPTION_POINTERS pExcept )
 
 void __stdcall SetHandleException()
 {
-    ::SetUnhandledExceptionFilter( UnUnhandledExceptionFilter );
+    ::SetUnhandledExceptionFilter(UnUnhandledExceptionFilter);
 }
 
-bool MyFilter::nativeEventFilter( const QByteArray&, void* message, qintptr* )
+bool MyFilter::nativeEventFilter(const QByteArray&, void* message, qintptr*)
 {
-    MSG* msg = static_cast<MSG*>( message );
+    MSG* msg = static_cast<MSG*>(message);
     return msg->message == WM_GETOBJECT;
 }

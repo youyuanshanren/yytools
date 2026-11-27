@@ -67,10 +67,14 @@ namespace detail {
 
 // ---- 回收策略定制点（C++17 探测）----
 template <class T, class = void>
-struct HasResetMember : std::false_type {};
+struct HasResetMember : std::false_type
+{
+};
 
 template <class T>
-struct HasResetMember<T, std::void_t<decltype(std::declval<T&>().reset())>> : std::true_type {};
+struct HasResetMember<T, std::void_t<decltype(std::declval<T&>().reset())>> : std::true_type
+{
+};
 
 // kReuse=true 表示「不跑析构就能把对象清空」，此时对象内部容器 capacity 跨帧保留；
 // kReuse=false 时取用槽位做「析构 + placement new」重建，仍复用槽位内存本身。
@@ -87,8 +91,7 @@ struct PoolPolicy
     {
         if constexpr (kReset) {
             v.reset();
-        }
-        else if constexpr (kAssign) {
+        } else if constexpr (kAssign) {
             v = T{};
         }
     }
@@ -118,8 +121,8 @@ public:
     virtual void recycle_slot(void* slot) = 0;
 
     std::size_t capacity() const;
-    std::size_t slots() const;    // 已创建槽位数（高水位）
-    std::size_t in_use() const;   // 仍在外部存活的帧数
+    std::size_t slots() const;   // 已创建槽位数（高水位）
+    std::size_t in_use() const;  // 仍在外部存活的帧数
     std::uint64_t recycled() const;
     std::uint64_t fallback() const;
 
@@ -160,6 +163,7 @@ struct YY_API FrameBox
     ~FrameBox();
 
     bool valid() const noexcept { return ref != nullptr; }
+
     void retain() const noexcept;
     void release() noexcept;
     void clear() noexcept;
@@ -170,13 +174,14 @@ struct YY_API FrameBox
  * @date    2026-11-25 10:00
  ************************************************************************/
 template <class T>
-class FramePool final : public PoolCore, public std::enable_shared_from_this<FramePool<T>>
+class FramePool final
+    : public PoolCore
+    , public std::enable_shared_from_this<FramePool<T>>
 {
     DELETE_COPY_MOVE(FramePool)
 
 public:
-    explicit FramePool(std::size_t capacity,
-                       std::atomic<std::uint64_t>* fallback_sink = nullptr)
+    explicit FramePool(std::size_t capacity, std::atomic<std::uint64_t>* fallback_sink = nullptr)
         : PoolCore(capacity, fallback_sink)
     {
     }
@@ -244,6 +249,7 @@ private:
         bool constructed = false;
 
         T* ptr() { return reinterpret_cast<T*>(static_cast<void*>(raw)); }
+
         const T* ptr() const { return reinterpret_cast<const T*>(static_cast<const void*>(raw)); }
     };
 
@@ -260,16 +266,14 @@ private:
         if (!free_.empty()) {
             slot = free_.back();
             free_.pop_back();
-        }
-        else if (created_ < capacity_ || (allow_grow && created_ < kMaxSlots)) {
+        } else if (created_ < capacity_ || (allow_grow && created_ < kMaxSlots)) {
             slot = new Slot();
             slots_.emplace_back(slot);  // 仅持锁时改写，交出的元素地址终身稳定
             ++created_;
             if (grew && created_ > capacity_) {
                 *grew = true;
             }
-        }
-        else {
+        } else {
             return nullptr;
         }
         ++in_use_;
@@ -303,15 +307,13 @@ private:
         if constexpr (PoolPolicy<T>::kReuse) {
             if constexpr (sizeof...(Args) == 0) {
                 PoolPolicy<T>::clear(*p);
-            }
-            else {
+            } else {
                 static_assert(std::is_assignable_v<T&, T>,
                               "frame pool: reusing a slot with args needs assignable T");
                 T tmp(std::forward<Args>(args)...);
                 *p = std::move(tmp);
             }
-        }
-        else {
+        } else {
             p->~T();
             ::new (static_cast<void*>(p)) T(std::forward<Args>(args)...);
         }
@@ -346,10 +348,14 @@ class Frame
 public:
     Frame() = default;
     Frame(const Frame& other) = default;
-    Frame(Frame&& other) noexcept : p_(other.p_), box_(std::move(other.box_))
+
+    Frame(Frame&& other) noexcept
+        : p_(other.p_)
+        , box_(std::move(other.box_))
     {
         other.p_ = nullptr;
     }
+
     Frame& operator=(const Frame& other)
     {
         if (this != &other) {
@@ -358,6 +364,7 @@ public:
         }
         return *this;
     }
+
     Frame& operator=(Frame&& other) noexcept
     {
         if (this != &other) {
@@ -367,11 +374,15 @@ public:
         }
         return *this;
     }
+
     ~Frame() = default;
 
     const T& operator*() const noexcept { return *p_; }
+
     const T* operator->() const noexcept { return p_; }
+
     bool valid() const noexcept { return box_.valid() && p_ != nullptr; }
+
     explicit operator bool() const noexcept { return valid(); }
 
     // 独占时才可写：句柄计数 >1 说明已扇出给订阅者，改写会造成数据撕裂
@@ -414,7 +425,12 @@ public:
 
 private:
     friend class detail::FramePool<T>;
-    Frame(T* p, detail::FrameBox&& b) : p_(p), box_(std::move(b)) {}
+
+    Frame(T* p, detail::FrameBox&& b)
+        : p_(p)
+        , box_(std::move(b))
+    {
+    }
 
     T* p_ = nullptr;
     detail::FrameBox box_;

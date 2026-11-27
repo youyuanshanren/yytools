@@ -19,8 +19,7 @@ TEST_CASE("fs path tools")
         CHECK(fs::path_join("/x/", "y") == "/x/y");
         CHECK(fs::path_join("", "a") == "a");
         CHECK(fs::path_join("a") == "a");
-        CHECK(fs::path_join(std::string("/tmp"), "sub", "f.txt")
-              == "/tmp/sub/f.txt");
+        CHECK(fs::path_join(std::string("/tmp"), "sub", "f.txt") == "/tmp/sub/f.txt");
     }
 
     SECTION("norm")
@@ -166,11 +165,9 @@ TEST_CASE("fs dir iteration")
 
     std::vector<std::string> names;
     size_t dir_count = 0;
-    for (const auto& e : d)
-    {
+    for (const auto& e : d) {
         names.push_back(e.name);
-        if (e.is_dir)
-        {
+        if (e.is_dir) {
             ++dir_count;
         }
     }
@@ -182,8 +179,7 @@ TEST_CASE("fs dir iteration")
 
     // 重新 begin 可再次遍历
     size_t again = 0;
-    for (auto it = d.begin(); it != d.end(); ++it)
-    {
+    for (auto it = d.begin(); it != d.end(); ++it) {
         ++again;
     }
     CHECK(again == 3);
@@ -336,17 +332,14 @@ TEST_CASE("fs symlink")
     fs::file(target, 'w').write("target-content");
 
     // Windows 无管理员/开发者模式权限时创建失败，动态跳过断言
-    if (fs::symlink(target, link))
-    {
+    if (fs::symlink(target, link)) {
         CHECK(fs::exists(link) == true);
         CHECK(fs::file(link, 'r').read_all() == "target-content");
         // 删除链接不影响目标
         CHECK(fs::remove_file(link) == true);
         CHECK(fs::exists(link) == false);
         CHECK(fs::exists(target) == true);
-    }
-    else
-    {
+    } else {
         WARN("symlink not permitted on this platform, skipped");
     }
 }

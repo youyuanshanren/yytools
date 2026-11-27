@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -32,8 +32,7 @@ const std::string eixtstr{"@exit"};
 
 CFifoWrite::~CFifoWrite()
 {
-    if (_fd != 0)
-    {
+    if (_fd != 0) {
         NO_USED(send(eixtstr));
         close(_fd);
         _fd = 0;
@@ -42,20 +41,17 @@ CFifoWrite::~CFifoWrite()
 
 bool CFifoWrite::init(const char* name)
 {
-    if ((name == nullptr) || (strlen(name) == 0))
-    {
+    if ((name == nullptr) || (strlen(name) == 0)) {
         bstError("fifo name error! init false!");
         return false;
     }
 
     remove(name);
-    if (access(name, F_OK) == -1)
-    {
+    if (access(name, F_OK) == -1) {
         bstInfo("Create the fifo pipe");
         int ret = mkfifo(name, S_IRUSR | S_IWUSR);  // 0666;
 
-        if (ret != 0)
-        {
+        if (ret != 0) {
             bstError("Could not create fifo %s", name);
             return false;
         }
@@ -63,8 +59,7 @@ bool CFifoWrite::init(const char* name)
 
     //_fd = open(name, O_WRONLY /*O_RDWR | O_NONBLOCK*/);
     _fd = open(name, O_WRONLY | O_NONBLOCK);
-    if (_fd < 0)
-    {
+    if (_fd < 0) {
         bstError("open fifo error!");
         return false;
     }
@@ -73,8 +68,7 @@ bool CFifoWrite::init(const char* name)
 
 bool CFifoWrite::send(const void* buff, uint32_t len) const
 {
-    if ((_fd == 0) || (buff == nullptr) || (len == 0))
-    {
+    if ((_fd == 0) || (buff == nullptr) || (len == 0)) {
         bstError("parameter invalid!");
         return false;
     }
@@ -85,8 +79,7 @@ bool CFifoWrite::send(const void* buff, uint32_t len) const
 
 bool CFifoWrite::send(const std::string& buff) const
 {
-    if ((_fd == 0) || buff.empty())
-    {
+    if ((_fd == 0) || buff.empty()) {
         bstError("parameter invalid!");
         return false;
     }
@@ -103,17 +96,14 @@ struct CFifoReadData
 
     ~CFifoReadData()
     {
-        if (fd != 0)
-        {
+        if (fd != 0) {
             flag_run = false;
             closeFifo();
-            if (td.joinable())
-            {
+            if (td.joinable()) {
                 td.join();
             }
 
-            if (buff != nullptr)
-            {
+            if (buff != nullptr) {
                 delete[] buff;
                 buff = nullptr;
             }
@@ -132,8 +122,7 @@ struct CFifoReadData
 
     void startReadThread()
     {
-        if (!flag_stop)
-        {
+        if (!flag_stop) {
             bstError("thread ");
             return;
         }
@@ -142,23 +131,16 @@ struct CFifoReadData
             flag_stop = false;
             flag_run = true;
 
-            while (flag_run)
-            {
+            while (flag_run) {
                 waitForConnect();
 
-                while (flag_run && bConnect)
-                {
+                while (flag_run && bConnect) {
                     auto size = read(fd, buff, buff_len);
-                    if (size > 0)
-                    {
+                    if (size > 0) {
                         callback(buff, size);
-                    }
-                    else if (size == 0)
-                    {
+                    } else if (size == 0) {
                         usleep(1000 * 1000);
-                    }
-                    else
-                    {
+                    } else {
                         bConnect = false;
                         bstError("read error!");
                         closeFifo();
@@ -172,18 +154,15 @@ struct CFifoReadData
 
     bool init(const char* name, const pfReadCallback& pf, uint32_t maxLen)
     {
-        if ((name == nullptr) || (pf == nullptr))
-        {
+        if ((name == nullptr) || (pf == nullptr)) {
             return false;
         }
 
-        if (access(name, F_OK) == -1)
-        {
+        if (access(name, F_OK) == -1) {
             bstInfo("Create the fifo pipe.");
             int ret = mkfifo(name, S_IRUSR | S_IWUSR);
 
-            if (ret != 0)
-            {
+            if (ret != 0) {
                 bstError("Could not create fifo %s", name);
                 return false;
             }
@@ -192,8 +171,7 @@ struct CFifoReadData
         fifo_name = name;
 
         buff = new uint8_t[maxLen];
-        if (buff == nullptr)
-        {
+        if (buff == nullptr) {
             return false;
         }
 
@@ -207,13 +185,11 @@ struct CFifoReadData
 
     bool waitForConnect()
     {
-        if (fd == 0)
-        {
+        if (fd == 0) {
             bstInfo("Connecting, waiting....");
             // fd = open(fifo_name.c_str(), O_RDONLY | O_NONBLOCK);
             fd = open(fifo_name.c_str(), O_RDONLY);
-            if (fd < 0)
-            {
+            if (fd < 0) {
                 bstError("open fifo error!");
                 bConnect = false;
                 return false;
@@ -242,15 +218,15 @@ struct CFifoReadData
 
 CFifoRead::CFifoRead()
     : DATA_NEW_UNIQUE(CFifoRead)
-{}
+{
+}
 
 CFifoRead::~CFifoRead()
 {
     stopReadThread();
 }
 
-bool CFifoRead::init(const char* name, const pfReadCallback& pf,
-                     uint32_t maxLen)
+bool CFifoRead::init(const char* name, const pfReadCallback& pf, uint32_t maxLen)
 {
     return _pdata->init(name, pf, maxLen);
 }

@@ -124,7 +124,9 @@ TEST_CASE("invalid json returns false with err")
     yy::json keep = yy::json::object();
     keep["k"] = 1;
     CHECK_FALSE(yy::json_parse("bad", keep, &err));
-    CHECK(keep == yy::json::object({{"k", 1}}));
+    CHECK(keep == yy::json::object({
+                      {"k", 1}
+    }));
 
     // 空对象/空数组合法
     yy::json empty;
@@ -143,7 +145,10 @@ TEST_CASE("json dump error reported via err")
     CHECK_FALSE(err.empty());
 
     // 正常对象不受影响
-    out = yy::json_dump(yy::json::object({{"k", 1}}), false, &err);
+    out = yy::json_dump(yy::json::object({
+                            {"k", 1}
+    }),
+                        false, &err);
     CHECK(out == R"({"k":1})");
     CHECK(err.empty());
 }

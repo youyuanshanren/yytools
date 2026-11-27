@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -18,8 +18,7 @@
 
 namespace yy {
 
-enum ETimestampType
-{
+enum ETimestampType {
     E_DayTime,    // 2023-05-04 12:12:21
     E_DayTimeMs,  // 2023-05-04 12:12:21:234
     E_DayTimeUs,  // 2023-05-04 12:12:21:234345
@@ -38,8 +37,7 @@ using TimePoint = std::chrono::time_point<std::chrono::system_clock>;
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API const char* GetTimestamp(TimePoint& time,
-                                 ETimestampType type = E_DayTime);
+YY_API const char* GetTimestamp(TimePoint& time, ETimestampType type = E_DayTime);
 
 /************************************************************************
  * @brief   获取当前时间戳
@@ -111,7 +109,6 @@ YY_API int64_t GetWriteReadTimeSecondCount(const char* path);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool SetSystemTime(int year, int month, int day, int hour, int minute,
-                           int second);
+YY_API bool SetSystemTime(int year, int month, int day, int hour, int minute, int second);
 
 }  // namespace yy

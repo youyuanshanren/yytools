@@ -4,9 +4,9 @@
 #include <iostream>
 #include <string>
 
-#if !defined( _WIN32 )
-#include <sys/wait.h>
-#include <unistd.h>
+#if !defined(_WIN32)
+#    include <sys/wait.h>
+#    include <unistd.h>
 #endif
 
 #include "yy/share_memory.h"
@@ -21,36 +21,31 @@
  ************************************************************************/
 void demo_named_posix_shm()
 {
-#if !defined( _WIN32 ) && !defined( __ANDROID__ )
+#if !defined(_WIN32) && !defined(__ANDROID__)
     std::cout << "=== ShareMemory Demo (Posix Named) ===\n" << std::endl;
 
     const char* kName = "yy_demo_named";
 
     // ---- 创建方：写入数据 ----
     yy::PosixShareMemory creator;
-    auto* pwriter = static_cast<char*>( creator.init( kName, 256 ) );
-    if ( pwriter == nullptr )
-    {
+    auto* pwriter = static_cast<char*>(creator.init(kName, 256));
+    if (pwriter == nullptr) {
         std::cout << "[Creator] init failed!" << std::endl;
         return;
     }
-    std::snprintf( pwriter, 256, "hello from creator, pid=%d", ( int )getpid() );
-    std::cout << "[Creator] wrote: " << pwriter << " (size="
-              << creator.getSize() << ")" << std::endl;
+    std::snprintf(pwriter, 256, "hello from creator, pid=%d", (int)getpid());
+    std::cout << "[Creator] wrote: " << pwriter << " (size=" << creator.getSize() << ")"
+              << std::endl;
 
     // ---- attach 方：读取数据 ----
     {
         yy::PosixShareMemory attacher;
-        auto* preader = static_cast<char*>( attacher.init( kName, 256 ) );
-        if ( preader == nullptr )
-        {
+        auto* preader = static_cast<char*>(attacher.init(kName, 256));
+        if (preader == nullptr) {
             std::cout << "[Attacher] init failed!" << std::endl;
-        }
-        else
-        {
-            std::cout << "[Attacher] read : " << preader
-                      << " (isCreate=" << attacher.isCreate() << ")"
-                      << std::endl;
+        } else {
+            std::cout << "[Attacher] read : " << preader << " (isCreate=" << attacher.isCreate()
+                      << ")" << std::endl;
         }
         // attach 方释放：不 unlink，段继续存活
         attacher.release();
@@ -74,25 +69,21 @@ void demo_anonymous_shm()
     std::cout << "=== ShareMemory Demo (Anonymous) ===\n" << std::endl;
 
     yy::AnonymousShareMemory owner;
-    auto* powner = static_cast<char*>( owner.init( 256, "yy_demo_anon" ) );
-    if ( powner == nullptr )
-    {
+    auto* powner = static_cast<char*>(owner.init(256, "yy_demo_anon"));
+    if (powner == nullptr) {
         std::cout << "[Owner] init failed!" << std::endl;
         return;
     }
-    std::snprintf( powner, 256, "anonymous data, fd=%d", owner.getFd() );
+    std::snprintf(powner, 256, "anonymous data, fd=%d", owner.getFd());
     std::cout << "[Owner] wrote: " << powner << std::endl;
 
     // 模拟对端：接管 fd 后映射同一块内存（Windows 无 fd 传递，跳过）
-#if !defined( _WIN32 )
+#if !defined(_WIN32)
     yy::AnonymousShareMemory peer;
-    auto* ppeer = static_cast<char*>( peer.initFromFd( owner.getFd() ) );
-    if ( ppeer == nullptr )
-    {
+    auto* ppeer = static_cast<char*>(peer.initFromFd(owner.getFd()));
+    if (ppeer == nullptr) {
         std::cout << "[Peer] initFromFd failed!" << std::endl;
-    }
-    else
-    {
+    } else {
         std::cout << "[Peer] mapped same fd: " << ppeer << std::endl;
     }
 #else
@@ -111,61 +102,51 @@ void demo_anonymous_shm()
  ************************************************************************/
 void demo_fd_transfer()
 {
-#if !defined( _WIN32 )
+#if !defined(_WIN32)
     std::cout << "=== ShareMemory Demo (Fd Transfer) ===\n" << std::endl;
 
     yy::AnonymousShareMemory shm;
-    auto* pdata = static_cast<char*>( shm.init( 256, "yy_demo_fdpass" ) );
-    if ( pdata == nullptr )
-    {
+    auto* pdata = static_cast<char*>(shm.init(256, "yy_demo_fdpass"));
+    if (pdata == nullptr) {
         std::cout << "[Server] init failed!" << std::endl;
         return;
     }
-    std::snprintf( pdata, 256, "data passed by SCM_RIGHTS" );
+    std::snprintf(pdata, 256, "data passed by SCM_RIGHTS");
 
-    const int listen_fd = yy::ShmFdTransfer::createServer( "@yy_demo_fdpass" );
-    if ( listen_fd < 0 )
-    {
+    const int listen_fd = yy::ShmFdTransfer::createServer("@yy_demo_fdpass");
+    if (listen_fd < 0) {
         std::cout << "[Server] createServer failed!" << std::endl;
         return;
     }
 
     const pid_t pid = fork();
-    if ( pid == 0 )
-    {
+    if (pid == 0) {
         // ---- 子进程（客户端）----
-        int conn = yy::ShmFdTransfer::connect( "@yy_demo_fdpass" );
-        int fd   = yy::ShmFdTransfer::recvFd( conn );
-        if ( fd < 0 )
-        {
+        int conn = yy::ShmFdTransfer::connect("@yy_demo_fdpass");
+        int fd = yy::ShmFdTransfer::recvFd(conn);
+        if (fd < 0) {
             std::cout << "[Client] recvFd failed!" << std::endl;
-            _exit( 1 );
+            _exit(1);
         }
 
         yy::AnonymousShareMemory client;
-        auto* pclient =
-            static_cast<char*>( client.initFromFd( fd, shm.getSize() ) );
-        std::cout << "[Client] got fd=" << fd << " data="
-                  << ( pclient != nullptr ? pclient : "null" ) << std::endl;
-        _exit( pclient != nullptr
-                   && std::strcmp( pclient, "data passed by SCM_RIGHTS" ) == 0
-               ? 0
-               : 1 );
+        auto* pclient = static_cast<char*>(client.initFromFd(fd, shm.getSize()));
+        std::cout << "[Client] got fd=" << fd << " data=" << (pclient != nullptr ? pclient : "null")
+                  << std::endl;
+        _exit(pclient != nullptr && std::strcmp(pclient, "data passed by SCM_RIGHTS") == 0 ? 0 : 1);
     }
 
     // ---- 父进程（服务端）----
-    const int conn_fd = yy::ShmFdTransfer::accept( listen_fd );
-    if ( !yy::ShmFdTransfer::sendFd( conn_fd, shm.getFd() ) )
-    {
+    const int conn_fd = yy::ShmFdTransfer::accept(listen_fd);
+    if (!yy::ShmFdTransfer::sendFd(conn_fd, shm.getFd())) {
         std::cout << "[Server] sendFd failed!" << std::endl;
         return;
     }
 
     int status = 0;
-    waitpid( pid, &status, 0 );
-    std::cout << "[Server] child exit code=" << WEXITSTATUS( status )
-              << ( WEXITSTATUS( status ) == 0 ? " (passed)" : " (failed)" )
-              << std::endl;
+    waitpid(pid, &status, 0);
+    std::cout << "[Server] child exit code=" << WEXITSTATUS(status)
+              << (WEXITSTATUS(status) == 0 ? " (passed)" : " (failed)") << std::endl;
 
     std::cout << "\n=== Fd transfer demo completed! ===\n" << std::endl;
 #endif
@@ -182,32 +163,28 @@ void demo_dma_shm()
     std::cout << "=== ShareMemory Demo (DMA) ===\n" << std::endl;
 
     yy::DmaShareMemory dma;
-    auto* pdma = dma.init( 4096 );  // 默认 /dev/dma_heap/system
-    if ( pdma != nullptr )
-    {
+    auto* pdma = dma.init(4096);  // 默认 /dev/dma_heap/system
+    if (pdma != nullptr) {
         std::cout << "[Dma] allocated from dma-heap, fd=" << dma.getFd()
-                  << " size=" << dma.getSize()
-                  << " (dmabuf fd 可直交 Vulkan/EGL/V4L2 零拷贝)" << std::endl;
+                  << " size=" << dma.getSize() << " (dmabuf fd 可直交 Vulkan/EGL/V4L2 零拷贝)"
+                  << std::endl;
         dma.release();
-    }
-    else
-    {
+    } else {
         std::cout << "[Dma] dma-heap unavailable on this machine "
-                     "(expected on host PC)" << std::endl;
+                     "(expected on host PC)"
+                  << std::endl;
 
         // 回退演示：接管外部 fd（此处用匿名段的 memfd 冒充 dmabuf）
-#if !defined( _WIN32 )
+#if !defined(_WIN32)
         yy::AnonymousShareMemory ext;
-        if ( ext.init( 128, "yy_demo_dma_ext" ) != nullptr )
-        {
+        if (ext.init(128, "yy_demo_dma_ext") != nullptr) {
             yy::DmaShareMemory take_over;
-            auto* p = take_over.initFromFd( ext.getFd() );
-            std::cout << "[Dma] initFromFd(external fd): "
-                      << ( p != nullptr ? "ok" : "failed" ) << std::endl;
+            auto* p = take_over.initFromFd(ext.getFd());
+            std::cout << "[Dma] initFromFd(external fd): " << (p != nullptr ? "ok" : "failed")
+                      << std::endl;
         }
 #else
-        std::cout << "[Dma] Windows 无 initFromFd，跳过 fd 接管演示"
-                  << std::endl;
+        std::cout << "[Dma] Windows 无 initFromFd，跳过 fd 接管演示" << std::endl;
 #endif
     }
 
@@ -225,22 +202,20 @@ void demo_sysv_shm()
     const int kKey = 0x5944544D;  // "YDTM"
 
     yy::SysvShareMemory writer;
-    auto* pwriter = static_cast<char*>( writer.init( kKey, 128 ) );
-    if ( pwriter == nullptr )
-    {
+    auto* pwriter = static_cast<char*>(writer.init(kKey, 128));
+    if (pwriter == nullptr) {
         std::cout << "[Writer] init failed!" << std::endl;
         return;
     }
-    std::snprintf( pwriter, 128, "sysv shm, key=0x%X", kKey );
-    std::cout << "[Writer] wrote: " << pwriter << " (shmid="
-              << writer.getShmid() << ")" << std::endl;
+    std::snprintf(pwriter, 128, "sysv shm, key=0x%X", kKey);
+    std::cout << "[Writer] wrote: " << pwriter << " (shmid=" << writer.getShmid() << ")"
+              << std::endl;
 
     yy::SysvShareMemory reader;
-    auto* preader = static_cast<char*>( reader.init( kKey, 128 ) );
-    if ( preader != nullptr )
-    {
-        std::cout << "[Reader] read : " << preader
-                  << " (isCreate=" << reader.isCreate() << ")" << std::endl;
+    auto* preader = static_cast<char*>(reader.init(kKey, 128));
+    if (preader != nullptr) {
+        std::cout << "[Reader] read : " << preader << " (isCreate=" << reader.isCreate() << ")"
+                  << std::endl;
     }
 
     writer.release();

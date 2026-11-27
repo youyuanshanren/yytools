@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -200,12 +200,9 @@ public:
 
         std::future<RetType> future = task->get_future();
 
-        if (isStop())
-        {
+        if (isStop()) {
             (*task)();
-        }
-        else
-        {
+        } else {
             pushBack([task]() { (*task)(); });
         }
 

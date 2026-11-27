@@ -11,137 +11,120 @@ namespace yy {
 using std::string;
 using std::vector;
 
-Version::Version( int32_t major, int32_t minor )
-    : _major( major )
-    , _minor( minor )
+Version::Version(int32_t major, int32_t minor)
+    : _major(major)
+    , _minor(minor)
 {
     formatVersion();
 }
 
-Version::Version( int32_t major, int32_t minor, int32_t patch )
-    : _type( FormatType::MAJ_MIN_PAT )
-    , _major( major )
-    , _minor( minor )
-    , _patch( patch )
+Version::Version(int32_t major, int32_t minor, int32_t patch)
+    : _type(FormatType::MAJ_MIN_PAT)
+    , _major(major)
+    , _minor(minor)
+    , _patch(patch)
 {
     formatVersion();
 }
 
-Version::Version( int32_t major, int32_t minor, int32_t patch, int32_t build )
-    : _type( FormatType::MAJ_MIN_PAT_BUI )
-    , _major( major )
-    , _minor( minor )
-    , _patch( patch )
-    , _build( build )
+Version::Version(int32_t major, int32_t minor, int32_t patch, int32_t build)
+    : _type(FormatType::MAJ_MIN_PAT_BUI)
+    , _major(major)
+    , _minor(minor)
+    , _patch(patch)
+    , _build(build)
 {
     formatVersion();
 }
 
-void Version::setVersion( int32_t major, int32_t minor )
+void Version::setVersion(int32_t major, int32_t minor)
 {
     _major = major;
     _minor = minor;
-    _type  = FormatType::MAJ_MIN;
+    _type = FormatType::MAJ_MIN;
     formatVersion();
 }
 
-void Version::setVersion( int32_t major, int32_t minor, int32_t patch )
+void Version::setVersion(int32_t major, int32_t minor, int32_t patch)
 {
     _major = major;
     _minor = minor;
     _patch = patch;
-    _type  = FormatType::MAJ_MIN_PAT;
+    _type = FormatType::MAJ_MIN_PAT;
     formatVersion();
 }
 
-void Version::setVersion( int32_t major,
-                          int32_t minor,
-                          int32_t patch,
-                          int32_t build )
+void Version::setVersion(int32_t major, int32_t minor, int32_t patch, int32_t build)
 {
     _major = major;
     _minor = minor;
     _patch = patch;
     _build = build;
-    _type  = FormatType::MAJ_MIN_PAT_BUI;
+    _type = FormatType::MAJ_MIN_PAT_BUI;
     formatVersion();
 }
 
-bool Version::setVersion( const string& major,
-                          const string& minor,
-                          const string& patch )
+bool Version::setVersion(const string& major, const string& minor, const string& patch)
 {
     _type = FormatType::MAJ_MIN_PAT;
-    try
-    {
+    try {
         // 若无法完成转换，则抛出 invalid_argument
-        _major = stoi( major );
-        _minor = stoi( minor );
-        _patch = stoi( patch );
+        _major = stoi(major);
+        _minor = stoi(minor);
+        _patch = stoi(patch);
         formatVersion();
         return true;
-    }
-    catch ( ... )
-    {
+    } catch (...) {
         reset();
         return false;
     }
 }
 
-bool Version::setVersion( const string& str_ver )
+bool Version::setVersion(const string& str_ver)
 {
-    const std::regex ver_reg( R"(\d+(.\d+){0,4})" );
+    const std::regex ver_reg(R"(\d+(.\d+){0,4})");
     std::smatch pieces_match;
-    if ( regex_search( str_ver, pieces_match, ver_reg ) )
-    {
-        string ver = pieces_match[ 0 ].str();
+    if (regex_search(str_ver, pieces_match, ver_reg)) {
+        string ver = pieces_match[0].str();
         vector<string> out_vec;
-        StringSplitChar( out_vec, ver, '.' );
+        StringSplitChar(out_vec, ver, '.');
 
         // 若无法完成转换，则抛出 invalid_argument
-        try
-        {
+        try {
             const auto outsize = out_vec.size();
 
-            if ( out_vec.empty() )
-            {
+            if (out_vec.empty()) {
                 goto END;
             }
 
             // 缺段修复：仅含主版本号时（如 "5"），其余段按 0 处理
-            if ( outsize == 1 )
-            {
-                _major   = stoi( out_vec[ 0 ] );
-                _minor   = 0;
-                _type    = FormatType::MAJ_MIN;
+            if (outsize == 1) {
+                _major = stoi(out_vec[0]);
+                _minor = 0;
+                _type = FormatType::MAJ_MIN;
                 _version = ver;
                 return true;
             }
 
-            if ( outsize > 1 )
-            {
-                _major = stoi( out_vec[ 0 ] );
-                _minor = stoi( out_vec[ 1 ] );
-                _type  = FormatType::MAJ_MIN;
+            if (outsize > 1) {
+                _major = stoi(out_vec[0]);
+                _minor = stoi(out_vec[1]);
+                _type = FormatType::MAJ_MIN;
             }
 
-            if ( outsize > 2 )
-            {
-                _patch = stoi( out_vec[ 2 ] );
-                _type  = FormatType::MAJ_MIN_PAT;
+            if (outsize > 2) {
+                _patch = stoi(out_vec[2]);
+                _type = FormatType::MAJ_MIN_PAT;
             }
 
-            if ( outsize > 3 )
-            {
-                _build = stoi( out_vec[ 3 ] );
-                _type  = FormatType::MAJ_MIN_PAT_BUI;
+            if (outsize > 3) {
+                _build = stoi(out_vec[3]);
+                _type = FormatType::MAJ_MIN_PAT_BUI;
             }
 
             _version = ver;
             return true;
-        }
-        catch ( ... )
-        {
+        } catch (...) {
             goto END;
         }
     }
@@ -151,92 +134,83 @@ END:
     return false;
 }
 
-bool Version::operator>( const Version& other ) const
+bool Version::operator>(const Version& other) const
 {
-    if ( _major != other._major )
-    {
+    if (_major != other._major) {
         return _major > other._major;
     }
 
-    if ( _minor != other._minor )
-    {
+    if (_minor != other._minor) {
         return _minor > other._minor;
     }
 
-    if ( _patch != other._patch )
-    {
+    if (_patch != other._patch) {
         return _patch > other._patch;
     }
 
     return _build > other._build;
 }
 
-bool Version::operator<( const Version& other ) const
+bool Version::operator<(const Version& other) const
 {
     return other > *this;
 }
 
-bool Version::operator==( const Version& other ) const
+bool Version::operator==(const Version& other) const
 {
-    return ( _major == other._major && _minor == other._minor
-             && _patch == other._patch && _build == other._build );
+    return (_major == other._major && _minor == other._minor && _patch == other._patch &&
+            _build == other._build);
 }
 
-int Version::compare( const Version& a, const Version& b )
+int Version::compare(const Version& a, const Version& b)
 {
-    if ( a._major != b._major )
-    {
+    if (a._major != b._major) {
         return a._major < b._major ? -1 : 1;
     }
 
-    if ( a._minor != b._minor )
-    {
+    if (a._minor != b._minor) {
         return a._minor < b._minor ? -1 : 1;
     }
 
-    if ( a._patch != b._patch )
-    {
+    if (a._patch != b._patch) {
         return a._patch < b._patch ? -1 : 1;
     }
 
-    if ( a._build != b._build )
-    {
+    if (a._build != b._build) {
         return a._build < b._build ? -1 : 1;
     }
 
     return 0;
 }
 
-int Version::compare( const string& a, const string& b )
+int Version::compare(const string& a, const string& b)
 {
     Version va;
-    (void)va.setVersion( a );
+    (void)va.setVersion(a);
     Version vb;
-    (void)vb.setVersion( b );
-    return compare( va, vb );
+    (void)vb.setVersion(b);
+    return compare(va, vb);
 }
 
 bool Version::formatVersion()
 {
     constexpr uint32_t k_max_len = 128U;
     // C++20 之前
-    char buffer[ k_max_len ] = { 0 };
-    int len                  = 0;
-    switch ( _type )
-    {
-        case FormatType::MAJ_MIN :
-            len = sprintf( buffer, "%d.%d", _major, _minor );
+    char buffer[k_max_len] = {0};
+    int len = 0;
+    switch (_type) {
+        case FormatType::MAJ_MIN:
+            len = sprintf(buffer, "%d.%d", _major, _minor);
             break;
-        case FormatType::MAJ_MIN_PAT :
-            len = sprintf( buffer, "%d.%d.%d", _major, _minor, _patch );
+        case FormatType::MAJ_MIN_PAT:
+            len = sprintf(buffer, "%d.%d.%d", _major, _minor, _patch);
             break;
-        case FormatType::MAJ_MIN_PAT_BUI :
-            len = sprintf(
-                buffer, "%d.%d.%d.%d", _major, _minor, _patch, _build );
+        case FormatType::MAJ_MIN_PAT_BUI:
+            len = sprintf(buffer, "%d.%d.%d.%d", _major, _minor, _patch, _build);
             break;
-        case FormatType::MAX :
+        case FormatType::MAX:
             break;
-        default :
+        default:
             break;
     }
 
@@ -246,11 +220,11 @@ bool Version::formatVersion()
 
 void Version::reset()
 {
-    _major   = 0;
-    _minor   = 0;
-    _patch   = 0;
-    _build   = 0;
-    _type    = FormatType::MAJ_MIN;
+    _major = 0;
+    _minor = 0;
+    _patch = 0;
+    _build = 0;
+    _type = FormatType::MAJ_MIN;
     _version = "0.0";
 }
 }  // namespace yy

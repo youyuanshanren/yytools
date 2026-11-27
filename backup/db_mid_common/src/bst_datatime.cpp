@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -44,17 +44,16 @@ const char* GetTimestamp(TimePoint& time, ETimestampType type)
     const size_t buffsize2 = 64;
     thread_local char buffer2[buffsize2] = {0};
 
-    switch (type)
-    {
+    switch (type) {
         case E_DayTime:
             return buffer;
 
         case E_DayTimeMs:
         {
             const uint32_t coefficient = 1000;
-            auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                          time.time_since_epoch()) %
-                      coefficient;
+            auto ms =
+                std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch()) %
+                coefficient;
 
             snprintf(buffer2, buffsize2, "%s:%03ld", buffer, ms.count());
         }
@@ -63,9 +62,9 @@ const char* GetTimestamp(TimePoint& time, ETimestampType type)
         case E_DayTimeUs:
         {
             const uint32_t coefficient = 1000000;
-            auto us = std::chrono::duration_cast<std::chrono::microseconds>(
-                          time.time_since_epoch()) %
-                      coefficient;
+            auto us =
+                std::chrono::duration_cast<std::chrono::microseconds>(time.time_since_epoch()) %
+                coefficient;
 
             snprintf(buffer2, buffsize2, "%s:%06ld", buffer, us.count());
         }
@@ -100,8 +99,7 @@ int GetCurrentTimeMinuteCount()
     std::time_t result = std::time(nullptr);
     struct tm* p = std::localtime(&result);
 
-    if (p != nullptr)
-    {
+    if (p != nullptr) {
         return p->tm_hour * TIME_MAX + p->tm_min;
     }
 
@@ -115,14 +113,12 @@ int64_t GetMilliSecondsCount()
         .count();
 }
 
-bool SetSystemTime(int year, int month, int day, int hour, int minute,
-                   int second)
+bool SetSystemTime(int year, int month, int day, int hour, int minute, int second)
 {
 
-    if ((month < 0) || (month > MONTH_MAX) || (day < 0) || (day > DAY_MAX) ||
-        (hour < 0) || (hour > HOUR_MAX) || (minute < 0) ||
-        (minute > TIME_MAX) || (second < 0) || (second > TIME_MAX))
-    {
+    if ((month < 0) || (month > MONTH_MAX) || (day < 0) || (day > DAY_MAX) || (hour < 0) ||
+        (hour > HOUR_MAX) || (minute < 0) || (minute > TIME_MAX) || (second < 0) ||
+        (second > TIME_MAX)) {
         bstError("time parameter error!");
         return false;
     }
@@ -144,8 +140,7 @@ bool SetSystemTime(int year, int month, int day, int hour, int minute,
 
     stime.tv_sec = mktime(&newDateTime);
     stime.tv_nsec = 0;
-    if (clock_settime(CLOCK_REALTIME, &stime) == -1)
-    {
+    if (clock_settime(CLOCK_REALTIME, &stime) == -1) {
         bstError("set system time error!");
         return false;
     }
@@ -163,12 +158,10 @@ bool SetSystemTime(int year, int month, int day, int hour, int minute,
 
 int64_t GetWriteReadTimeSecondCount(const char* path)
 {
-    struct stat filetime
-    {};
+    struct stat filetime{};
 
     auto ret = stat(path, &filetime);
-    if (ret != -1)
-    {
+    if (ret != -1) {
         return filetime.st_mtime;
     }
 

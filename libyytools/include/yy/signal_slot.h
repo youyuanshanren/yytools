@@ -75,12 +75,11 @@ namespace yy {
  * @remarks 类似 Qt 的 AutoConnection / DirectConnection /
  *          QueuedConnection / BlockingQueuedConnection
  ************************************************************************/
-enum class ConnectionType
-{
-    Auto,             ///< 显式指定/Receiver 绑定队列时 Queued，否则 Direct
-    Direct,           ///< 槽在 emit 调用线程同步执行
-    Queued,           ///< 槽投递到线程池异步执行
-    BlockingQueued,   ///< 槽投递到线程池执行，emit 阻塞等待
+enum class ConnectionType {
+    Auto,            ///< 显式指定/Receiver 绑定队列时 Queued，否则 Direct
+    Direct,          ///< 槽在 emit 调用线程同步执行
+    Queued,          ///< 槽投递到线程池异步执行
+    BlockingQueued,  ///< 槽投递到线程池执行，emit 阻塞等待
 };
 
 /************************************************************************
@@ -95,10 +94,13 @@ enum class ConnectionType
  ************************************************************************/
 class Receiver
 {
-    DELETE_COPY_MOVE( Receiver )
+    DELETE_COPY_MOVE(Receiver)
 
 public:
-    explicit Receiver( TaskThreadPool* pool = nullptr ) : pool_( pool ) {}
+    explicit Receiver(TaskThreadPool* pool = nullptr)
+        : pool_(pool)
+    {
+    }
 
     /************************************************************************
      * @brief   析构：最先释放存活令牌，之后所有连接的槽调用被跳过
@@ -111,7 +113,7 @@ public:
      * @param   pool 目标线程池
      * @date    2026-11-23 11:00
      ************************************************************************/
-    void moveToThreadPool( TaskThreadPool& pool ) { pool_ = &pool; }
+    void moveToThreadPool(TaskThreadPool& pool) { pool_ = &pool; }
 
     /************************************************************************
      * @brief   获取绑定的线程队列，未绑定时返回 nullptr
@@ -126,22 +128,22 @@ public:
     std::weak_ptr<void> aliveToken() const { return alive_; }
 
 private:
-    TaskThreadPool* pool_          = nullptr;
-    std::shared_ptr<void> alive_   = std::make_shared<char>( 'r' );
+    TaskThreadPool* pool_ = nullptr;
+    std::shared_ptr<void> alive_ = std::make_shared<char>('r');
 };
 
 namespace detail {
 
 template <class F, class Tup, std::size_t... I>
-constexpr bool invocable_impl( std::index_sequence<I...> )
+constexpr bool invocable_impl(std::index_sequence<I...>)
 {
-    return std::is_invocable_v<F, decltype( std::get<I>( std::declval<Tup&>() ) )...>;
+    return std::is_invocable_v<F, decltype(std::get<I>(std::declval<Tup&>()))...>;
 }
 
 template <class F, class Tup, std::size_t N>
 constexpr bool invocable_n()
 {
-    return invocable_impl<F, Tup>( std::make_index_sequence<N>{} );
+    return invocable_impl<F, Tup>(std::make_index_sequence<N>{});
 }
 
 /// 从 N = 参数个数递减试探，找到槽能接收的最大前缀长度
@@ -150,89 +152,79 @@ struct slot_arity
 {
     static constexpr std::size_t compute()
     {
-        if constexpr ( invocable_n<F, Tup, N>() )
-        {
+        if constexpr (invocable_n<F, Tup, N>()) {
             return N;
-        }
-        else
-        {
+        } else {
             return slot_arity<F, Tup, N - 1>::value;
         }
     }
+
     static constexpr std::size_t value = compute();
 };
 
 template <class F, class Tup>
 struct slot_arity<F, Tup, 0>
 {
-    static_assert( invocable_n<F, Tup, 0>(), "slot is not callable with signal args" );
+    static_assert(invocable_n<F, Tup, 0>(), "slot is not callable with signal args");
     static constexpr std::size_t value = 0;
 };
 
 template <class F, class Tup, std::size_t... I>
-void call_prefix( F& f, Tup& t, std::index_sequence<I...> )
+void call_prefix(F& f, Tup& t, std::index_sequence<I...>)
 {
-    std::invoke( f, std::get<I>( t )... );
+    std::invoke(f, std::get<I>(t)...);
 }
 
 /// 成员函数包装为可调用对象，trailing return type 处于 SFINAE
 /// 立即上下文，参数不匹配时不会硬编译错误（替代 C++20 bind_front）
 template <class Obj, class Mem>
-auto member_slot( Obj* obj, Mem mem )
+auto member_slot(Obj* obj, Mem mem)
 {
-    return [ obj, mem ]( auto&&... xs )
-        -> decltype( std::invoke( mem, obj, std::forward<decltype( xs )>( xs )... ) )
-    {
-        return std::invoke( mem, obj, std::forward<decltype( xs )>( xs )... );
+    return [obj, mem](
+               auto&&... xs) -> decltype(std::invoke(mem, obj, std::forward<decltype(xs)>(xs)...)) {
+        return std::invoke(mem, obj, std::forward<decltype(xs)>(xs)...);
     };
 }
 
-enum class Exec
-{
+enum class Exec {
     Direct,
     Queued,
     BlockingQueued,
 };
 
 /// 线程队列选择：显式指定 > Receiver 绑定 > 默认线程池
-inline TaskThreadPool* pick_pool( Receiver* receiver, TaskThreadPool* pool )
+inline TaskThreadPool* pick_pool(Receiver* receiver, TaskThreadPool* pool)
 {
-    if ( pool != nullptr )
-    {
+    if (pool != nullptr) {
         return pool;
     }
-    if ( receiver != nullptr )
-    {
+    if (receiver != nullptr) {
         return receiver->threadPool();
     }
     return &TaskThreadPool::GetDefaultQueue();
 }
 
-inline Exec resolve( ConnectionType type, Receiver* receiver, TaskThreadPool* pool )
+inline Exec resolve(ConnectionType type, Receiver* receiver, TaskThreadPool* pool)
 {
-    if ( type == ConnectionType::Direct )
-    {
+    if (type == ConnectionType::Direct) {
         return Exec::Direct;
     }
 
     // Auto：仅当显式指定线程池或 Receiver 绑定了线程队列时才排队，
     // 否则保持 Direct（未表达跨线程意图时不做隐式异步）
-    if ( type == ConnectionType::Auto && pool == nullptr &&
-         ( receiver == nullptr || receiver->threadPool() == nullptr ) )
-    {
+    if (type == ConnectionType::Auto && pool == nullptr &&
+        (receiver == nullptr || receiver->threadPool() == nullptr)) {
         return Exec::Direct;
     }
 
-    TaskThreadPool* queue = pick_pool( receiver, pool );
-    if ( queue == nullptr || queue->isStop() )
-    {
+    TaskThreadPool* queue = pick_pool(receiver, pool);
+    if (queue == nullptr || queue->isStop()) {
         // 无队列或队列已停止：退化为 Direct，与 commit 的同步执行语义一致
         return Exec::Direct;
     }
 
     // Auto 与 Queued 均为异步投递；只有 BlockingQueued 需要等待槽完成
-    if ( type == ConnectionType::Queued || type == ConnectionType::Auto )
-    {
+    if (type == ConnectionType::Queued || type == ConnectionType::Auto) {
         return Exec::Queued;
     }
     return Exec::BlockingQueued;
@@ -255,13 +247,12 @@ public:
      ************************************************************************/
     void disconnect() const
     {
-        if ( disconnect_ )
-        {
+        if (disconnect_) {
             disconnect_();
         }
     }
 
-    explicit operator bool() const { return static_cast<bool>( disconnect_ ); }
+    explicit operator bool() const { return static_cast<bool>(disconnect_); }
 
 private:
     template <class... Args>
@@ -284,12 +275,12 @@ class Signal
 
     struct Entry
     {
-        std::uint64_t id                        = 0;
-        Receiver* receiver                      = nullptr;
-        std::weak_ptr<void> alive;               ///< receiver 存活令牌
-        ConnectionType type                     = ConnectionType::Auto;
-        TaskThreadPool* pool                    = nullptr;
-        std::function<void( Args... )> call;
+        std::uint64_t id = 0;
+        Receiver* receiver = nullptr;
+        std::weak_ptr<void> alive;  ///< receiver 存活令牌
+        ConnectionType type = ConnectionType::Auto;
+        TaskThreadPool* pool = nullptr;
+        std::function<void(Args...)> call;
 
         /// receiver 已析构的连接视为死连接
         bool dead() const { return receiver != nullptr && alive.expired(); }
@@ -303,12 +294,15 @@ class Signal
     };
 
 public:
-    Signal() : state_( std::make_shared<State>() ) {}
+    Signal()
+        : state_(std::make_shared<State>())
+    {
+    }
 
-    Signal( const Signal& )            = delete;
-    Signal& operator=( const Signal& ) = delete;
-    Signal( Signal&& )                 = delete;
-    Signal& operator=( Signal&& )      = delete;
+    Signal(const Signal&) = delete;
+    Signal& operator=(const Signal&) = delete;
+    Signal(Signal&&) = delete;
+    Signal& operator=(Signal&&) = delete;
 
     /************************************************************************
      * @brief   连接槽函数（lambda / 函数对象）
@@ -318,9 +312,9 @@ public:
      * @date    2026-11-23 11:00
      ************************************************************************/
     template <class F>
-    Connection connect( F&& f, ConnectionType type = ConnectionType::Auto )
+    Connection connect(F&& f, ConnectionType type = ConnectionType::Auto)
     {
-        return connect_impl( std::forward<F>( f ), type, nullptr );
+        return connect_impl(std::forward<F>(f), type, nullptr);
     }
 
     /************************************************************************
@@ -332,9 +326,9 @@ public:
      * @date    2026-11-23 11:00
      ************************************************************************/
     template <class F>
-    Connection connect( F&& f, ConnectionType type, TaskThreadPool* pool )
+    Connection connect(F&& f, ConnectionType type, TaskThreadPool* pool)
     {
-        return connect_impl( std::forward<F>( f ), type, pool );
+        return connect_impl(std::forward<F>(f), type, pool);
     }
 
     /************************************************************************
@@ -346,9 +340,9 @@ public:
      * @date    2026-11-23 11:00
      ************************************************************************/
     template <class Obj, class Mem>
-    Connection connect( Obj* obj, Mem mem, ConnectionType type = ConnectionType::Auto )
+    Connection connect(Obj* obj, Mem mem, ConnectionType type = ConnectionType::Auto)
     {
-        return connect_member( obj, mem, type, nullptr );
+        return connect_member(obj, mem, type, nullptr);
     }
 
     /************************************************************************
@@ -362,9 +356,9 @@ public:
      * @date    2026-11-23 11:00
      ************************************************************************/
     template <class Obj, class Mem>
-    Connection connect( Obj* obj, Mem mem, ConnectionType type, TaskThreadPool* pool )
+    Connection connect(Obj* obj, Mem mem, ConnectionType type, TaskThreadPool* pool)
     {
-        return connect_member( obj, mem, type, pool );
+        return connect_member(obj, mem, type, pool);
     }
 
     /************************************************************************
@@ -376,180 +370,149 @@ public:
      *          Queued 连接下 emit 返回时槽可能尚未执行。
      *          发射时自动清理 receiver 已析构的死连接。
      ************************************************************************/
-    void emit( Args... args ) const
+    void emit(Args... args) const
     {
         std::vector<std::shared_ptr<Entry>> snapshot;
         {
-            std::lock_guard<std::mutex> lk( state_->m );
+            std::lock_guard<std::mutex> lk(state_->m);
             auto& v = state_->entries;
             // 析构自动断连：清理 receiver 已析构的连接
-            v.erase( std::remove_if( v.begin(),
-                                     v.end(),
-                                     []( const std::shared_ptr<Entry>& e )
-                                     {
-                                         return e->dead();
-                                     } ),
-                     v.end() );
+            v.erase(std::remove_if(v.begin(), v.end(),
+                                   [](const std::shared_ptr<Entry>& e) { return e->dead(); }),
+                    v.end());
             snapshot = v;
         }
-        for ( auto& e : snapshot )
-        {
-            e->call( args... );
+        for (auto& e : snapshot) {
+            e->call(args...);
         }
     }
 
 private:
     template <class F>
-    Connection connect_impl( F&& f, ConnectionType type, TaskThreadPool* pool )
+    Connection connect_impl(F&& f, ConnectionType type, TaskThreadPool* pool)
     {
-        using Fn      = std::decay_t<F>;
+        using Fn = std::decay_t<F>;
         constexpr std::size_t N = detail::slot_arity<Fn&, Tuple>::value;
-        using Prefix  = std::make_index_sequence<N>;
+        using Prefix = std::make_index_sequence<N>;
 
-        auto entry    = std::make_shared<Entry>();
-        entry->type   = type;
-        entry->pool   = pool;
+        auto entry = std::make_shared<Entry>();
+        entry->type = type;
+        entry->pool = pool;
 
-        entry->call   = [ fn = Fn( std::forward<F>( f ) ), type, pool ]( Args... args ) mutable
-        {
-            detail::Exec exec = detail::resolve( type, nullptr, pool );
+        entry->call = [fn = Fn(std::forward<F>(f)), type, pool](Args... args) mutable {
+            detail::Exec exec = detail::resolve(type, nullptr, pool);
 
-            auto task = [ fn, args... ]() mutable
-            {
-                auto t = std::forward_as_tuple( args... );
-                detail::call_prefix( fn, t, Prefix{} );
+            auto task = [fn, args...]() mutable {
+                auto t = std::forward_as_tuple(args...);
+                detail::call_prefix(fn, t, Prefix{});
             };
 
-            dispatch( exec, nullptr, pool, std::move( task ) );
+            dispatch(exec, nullptr, pool, std::move(task));
         };
 
-        return register_entry( entry );
+        return register_entry(entry);
     }
 
     template <class Obj, class Mem>
-    Connection connect_member( Obj* obj, Mem mem, ConnectionType type, TaskThreadPool* pool )
+    Connection connect_member(Obj* obj, Mem mem, ConnectionType type, TaskThreadPool* pool)
     {
-        using Fn      = decltype( detail::member_slot( obj, mem ) );
+        using Fn = decltype(detail::member_slot(obj, mem));
         constexpr std::size_t N = detail::slot_arity<Fn&, Tuple>::value;
-        using Prefix  = std::make_index_sequence<N>;
+        using Prefix = std::make_index_sequence<N>;
 
         Receiver* receiver = nullptr;
-        if constexpr ( std::is_base_of<Receiver, Obj>::value )
-        {
+        if constexpr (std::is_base_of<Receiver, Obj>::value) {
             receiver = obj;
         }
 
-        auto entry    = std::make_shared<Entry>();
-        entry->type   = type;
-        entry->pool   = pool;
+        auto entry = std::make_shared<Entry>();
+        entry->type = type;
+        entry->pool = pool;
         entry->receiver = receiver;
         // 析构自动断连：持有 receiver 的存活令牌
-        if ( receiver != nullptr )
-        {
+        if (receiver != nullptr) {
             entry->alive = receiver->aliveToken();
         }
 
-        entry->call   = [ fn = Fn( detail::member_slot( obj, mem ) ),
-                          type,
-                          receiver,
-                          alive = entry->alive,
-                          pool ]( Args... args ) mutable
-        {
+        entry->call = [fn = Fn(detail::member_slot(obj, mem)), type, receiver, alive = entry->alive,
+                       pool](Args... args) mutable {
             // emit 时 receiver 已析构：直接跳过
-            if ( receiver != nullptr && alive.expired() )
-            {
+            if (receiver != nullptr && alive.expired()) {
                 return;
             }
 
-            detail::Exec exec = detail::resolve( type, receiver, pool );
+            detail::Exec exec = detail::resolve(type, receiver, pool);
 
-            auto task = [ fn, alive, has_token = ( receiver != nullptr ), args... ]() mutable
-            {
+            auto task = [fn, alive, has_token = (receiver != nullptr), args...]() mutable {
                 // 排队任务执行前 receiver 已析构：跳过，避免悬垂访问
-                if ( has_token && alive.expired() )
-                {
+                if (has_token && alive.expired()) {
                     return;
                 }
-                auto t = std::forward_as_tuple( args... );
-                detail::call_prefix( fn, t, Prefix{} );
+                auto t = std::forward_as_tuple(args...);
+                detail::call_prefix(fn, t, Prefix{});
             };
 
-            dispatch( exec, receiver, pool, std::move( task ) );
+            dispatch(exec, receiver, pool, std::move(task));
         };
 
-        return register_entry( entry );
+        return register_entry(entry);
     }
 
-    static void dispatch( detail::Exec exec,
-                          Receiver* receiver,
-                          TaskThreadPool* pool,
-                          std::function<void()>&& task )
+    static void dispatch(detail::Exec exec, Receiver* receiver, TaskThreadPool* pool,
+                         std::function<void()>&& task)
     {
-        if ( exec == detail::Exec::Direct )
-        {
+        if (exec == detail::Exec::Direct) {
             task();
             return;
         }
 
-        TaskThreadPool* queue = detail::pick_pool( receiver, pool );
+        TaskThreadPool* queue = detail::pick_pool(receiver, pool);
         // resolve 已保证此时 queue 有效；BlockingQueued 用 promise 等待
         std::shared_ptr<std::promise<void>> done;
-        if ( exec == detail::Exec::BlockingQueued )
-        {
+        if (exec == detail::Exec::BlockingQueued) {
             done = std::make_shared<std::promise<void>>();
         }
 
-        queue->pushBack( [ task, done ]() mutable
-        {
-            if ( !done )
-            {
+        queue->pushBack([task, done]() mutable {
+            if (!done) {
                 task();
                 return;
             }
             // 必须保证 promise 一定被兑现：线程池会吞掉任务异常并重启
             // 工作线程，若此处不 set_exception 则 emit 永久阻塞
-            try
-            {
+            try {
                 task();
                 done->set_value();
+            } catch (...) {
+                done->set_exception(std::current_exception());
             }
-            catch ( ... )
-            {
-                done->set_exception( std::current_exception() );
-            }
-        } );
+        });
 
-        if ( done )
-        {
+        if (done) {
             // 槽异常传播到 emit 调用线程，与 Direct 连接行为一致
             done->get_future().get();
         }
     }
 
-    Connection register_entry( const std::shared_ptr<Entry>& entry )
+    Connection register_entry(const std::shared_ptr<Entry>& entry)
     {
         Connection conn;
         {
-            std::lock_guard<std::mutex> lk( state_->m );
+            std::lock_guard<std::mutex> lk(state_->m);
             entry->id = ++state_->nextId;
-            state_->entries.push_back( entry );
+            state_->entries.push_back(entry);
         }
 
         std::weak_ptr<State> weak = state_;
-        std::uint64_t id          = entry->id;
-        conn.disconnect_          = [ weak, id ]
-        {
-            if ( auto s = weak.lock() )
-            {
-                std::lock_guard<std::mutex> lk( s->m );
+        std::uint64_t id = entry->id;
+        conn.disconnect_ = [weak, id] {
+            if (auto s = weak.lock()) {
+                std::lock_guard<std::mutex> lk(s->m);
                 auto& v = s->entries;
-                v.erase( std::remove_if( v.begin(),
-                                         v.end(),
-                                         [ id ]( const std::shared_ptr<Entry>& e )
-                                         {
-                                             return e->id == id;
-                                         } ),
-                         v.end() );
+                v.erase(
+                    std::remove_if(v.begin(), v.end(),
+                                   [id](const std::shared_ptr<Entry>& e) { return e->id == id; }),
+                    v.end());
             }
         };
         return conn;

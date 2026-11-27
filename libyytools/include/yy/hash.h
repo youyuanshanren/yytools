@@ -113,11 +113,11 @@ private:
     /// 仅复位流式状态，保留缓存摘要
     void resetStream();
 
-    uint32_t _state[4];    ///< 中间散列状态
-    uint64_t _count;       ///< 已累计的字节数
-    uint8_t _buffer[64];   ///< 未满 64 字节的输入缓存
-    std::string _digest;   ///< final() 缓存的摘要结果
-    bool _finalized;       ///< 是否已收尾
+    uint32_t _state[4];   ///< 中间散列状态
+    uint64_t _count;      ///< 已累计的字节数
+    uint8_t _buffer[64];  ///< 未满 64 字节的输入缓存
+    std::string _digest;  ///< final() 缓存的摘要结果
+    bool _finalized;      ///< 是否已收尾
 };
 
 /************************************************************************
@@ -200,11 +200,11 @@ private:
     /// 仅复位流式状态，保留缓存摘要
     void resetStream();
 
-    uint32_t _state[5];    ///< 中间散列状态
-    uint64_t _count;       ///< 已累计的字节数
-    uint8_t _buffer[64];   ///< 未满 64 字节的输入缓存
-    std::string _digest;   ///< final() 缓存的摘要结果
-    bool _finalized;       ///< 是否已收尾
+    uint32_t _state[5];   ///< 中间散列状态
+    uint64_t _count;      ///< 已累计的字节数
+    uint8_t _buffer[64];  ///< 未满 64 字节的输入缓存
+    std::string _digest;  ///< final() 缓存的摘要结果
+    bool _finalized;      ///< 是否已收尾
 };
 
 /************************************************************************
@@ -287,11 +287,11 @@ private:
     /// 仅复位流式状态，保留缓存摘要
     void resetStream();
 
-    uint32_t _state[8];    ///< 中间散列状态
-    uint64_t _count;       ///< 已累计的字节数
-    uint8_t _buffer[64];   ///< 未满 64 字节的输入缓存
-    std::string _digest;   ///< final() 缓存的摘要结果
-    bool _finalized;       ///< 是否已收尾
+    uint32_t _state[8];   ///< 中间散列状态
+    uint64_t _count;      ///< 已累计的字节数
+    uint8_t _buffer[64];  ///< 未满 64 字节的输入缓存
+    std::string _digest;  ///< final() 缓存的摘要结果
+    bool _finalized;      ///< 是否已收尾
 };
 
 }  // namespace yy

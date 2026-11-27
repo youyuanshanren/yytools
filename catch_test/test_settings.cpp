@@ -53,7 +53,7 @@ TEST_CASE("settings in memory get set")
         cfg.set_string("b", "12abc");
         cfg.set_string("c", "");
         CHECK(cfg.get_int("a", 9) == 9);
-        CHECK(cfg.get_int("b", 9) == 9);   // 尾随字符拒绝
+        CHECK(cfg.get_int("b", 9) == 9);  // 尾随字符拒绝
         CHECK(cfg.get_int("c", 9) == 9);
         CHECK(cfg.get_double("a", 2.5) == 2.5);
         CHECK(cfg.get_bool("a", true) == true);  // 非法布尔 → 默认
@@ -90,8 +90,8 @@ TEST_CASE("settings in memory get set")
 
     SECTION("invalid keys ignored")
     {
-        cfg.set_string("", "v");        // 空键
-        cfg.set_string("sec.", "v");    // 键名为空
+        cfg.set_string("", "v");      // 空键
+        cfg.set_string("sec.", "v");  // 键名为空
         CHECK(cfg.contains("") == false);
         CHECK(cfg.contains("sec.") == false);
     }
@@ -172,16 +172,17 @@ TEST_CASE("settings parse ini text")
         const std::string path = fs::path_join(td.path(), "raw.ini");
         {
             fs::file f(path, 'w');
-            f.write("; top comment\n"
-                    "# another comment\n"
-                    "\n"
-                    "root = bare\n"
-                    "[server]\n"
-                    "host = 10.0.0.1\n"
-                    "port=8080\n"
-                    "  spaced  =  value  \n"
-                    "[client]\n"
-                    "timeout=5\n");
+            f.write(
+                "; top comment\n"
+                "# another comment\n"
+                "\n"
+                "root = bare\n"
+                "[server]\n"
+                "host = 10.0.0.1\n"
+                "port=8080\n"
+                "  spaced  =  value  \n"
+                "[client]\n"
+                "timeout=5\n");
         }
         IniSettings cfg;
         CHECK(cfg.load(path) == true);

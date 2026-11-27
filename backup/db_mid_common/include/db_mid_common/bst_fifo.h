@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief   匿名管道
@@ -81,8 +81,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    [[nodiscard]] bool init(const char* name, const pfReadCallback& pf,
-                            uint32_t maxLen = MAX_LEN);
+    [[nodiscard]] bool init(const char* name, const pfReadCallback& pf, uint32_t maxLen = MAX_LEN);
 
     [[nodiscard]] bool isConnected();
 

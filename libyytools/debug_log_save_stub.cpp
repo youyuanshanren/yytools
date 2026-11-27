@@ -11,20 +11,25 @@
 namespace yy {
 
 LogSaveCtrl::LogSaveCtrl() noexcept
-    : _file( nullptr )
+    : _file(nullptr)
 {
 }
 
 LogSaveCtrl::~LogSaveCtrl() = default;
 
-bool LogSaveCtrl::init() { return false; }
+bool LogSaveCtrl::init()
+{
+    return false;
+}
 
-void LogSaveCtrl::saveMessage( const char* buff, uint64_t len )
+void LogSaveCtrl::saveMessage(const char* buff, uint64_t len)
 {
     (void)buff;
     (void)len;
 }
 
-void LogSaveCtrl::flush() {}
+void LogSaveCtrl::flush()
+{
+}
 
 }  // namespace yy

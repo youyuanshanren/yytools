@@ -11,13 +11,18 @@
 
 namespace ipb {
 
-enum class Overflow { DropOldest, DropNewest, Block };
+enum class Overflow {
+    DropOldest,
+    DropNewest,
+    Block
+};
 
 // 有界任务队列 + 单工作线程。
 // stop(true) 先排空在途任务再 join；stop(false) 直接丢弃未执行任务。
 // 会向本 executor 回投任务的回调，切勿使用 Overflow::Block（会自锁死锁）。
 // 不支持在自身 worker 线程里停止或销毁 Executor。
-class Executor {
+class Executor
+{
 public:
     explicit Executor(std::string name, std::size_t capacity = 1024,
                       Overflow overflow = Overflow::DropOldest);
@@ -32,6 +37,7 @@ public:
     std::size_t pending() const;
     std::uint64_t dropped() const;
     std::uint64_t failed() const;
+
     const std::string& name() const { return name_; }
 
 private:

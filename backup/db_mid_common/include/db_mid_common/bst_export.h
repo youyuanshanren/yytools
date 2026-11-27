@@ -12,9 +12,8 @@
 #        define BST_DECL_IMPORT __declspec(dllimport)
 #    endif
 #elif defined(__GNUC__)
-#    if defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || \
-        defined(__NT__) || defined(WIN64) || defined(_WIN64) ||    \
-        defined(__WIN64__)
+#    if defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__NT__) || \
+        defined(WIN64) || defined(_WIN64) || defined(__WIN64__)
 #        define BST_DECL_EXPORT __declspec(dllexport)
 #        define BST_DECL_IMPORT __declspec(dllimport)
 #    else

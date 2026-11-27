@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -25,9 +25,9 @@ class TaskThreadPool;
 
 class YY_API QueueTimer
 {
-    DELETE_COPY_MOVE( QueueTimer )
+    DELETE_COPY_MOVE(QueueTimer)
 
-    DATA_STRUCT( QueueTimer )
+    DATA_STRUCT(QueueTimer)
 
 public:
     /************************************************************************
@@ -37,7 +37,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static void setDefalutThreadPool( TaskThreadPool* pool );
+    static void setDefalutThreadPool(TaskThreadPool* pool);
 
     /************************************************************************
      * @brief   在指定时间之后，只运行一次的任务的计时器
@@ -47,7 +47,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static void LaterWorkOnce( TimerTask&& task, int64_t intervalms );
+    static void LaterWorkOnce(TimerTask&& task, int64_t intervalms);
 
     /************************************************************************
      * @brief   构造新的 QueueTimer 对象
@@ -57,7 +57,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit QueueTimer( uint64_t intervalms, bool bRepeat = false );
+    explicit QueueTimer(uint64_t intervalms, bool bRepeat = false);
 
     /************************************************************************
      * @brief   构造新的 QueueTimer 对象
@@ -68,9 +68,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit QueueTimer( uint64_t intervalms,
-                         TimerTask&& call,
-                         bool bRepeat = false );
+    explicit QueueTimer(uint64_t intervalms, TimerTask&& call, bool bRepeat = false);
 
     /************************************************************************
      * @brief   构造新的 QueueTimer 对象
@@ -80,7 +78,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit QueueTimer( TimerTask&& call, bool bRepeat = false );
+    explicit QueueTimer(TimerTask&& call, bool bRepeat = false);
 
     /************************************************************************
      * @brief   销毁 QueueTimer 对象
@@ -97,7 +95,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void setCallBack( TimerTask&& call ) const;
+    void setCallBack(TimerTask&& call) const;
 
     /************************************************************************
      * @brief   设定时间间隔
@@ -106,7 +104,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void start( uint64_t intervalms ) const;
+    void start(uint64_t intervalms) const;
 
     /************************************************************************
      * @brief   开始记时

@@ -20,8 +20,7 @@ void test()
         time++;
         auto nowtime = GetMilliSecondsCount();
         bstInfo("time1 timeout time:[%d],[%ld]", time, nowtime);
-        if (time > 10)
-        {
+        if (time > 10) {
             t1.stop();
             bwait = false;
         }
@@ -40,8 +39,7 @@ void test()
         num += 55;
         static long last = 0;
         auto now1 = GetMilliSecondsCount();
-        bstInfo("time3 timeout :%ld, timernum:[%d], [%ld]", now1, num * 1000,
-                now1 - last);
+        bstInfo("time3 timeout :%ld, timernum:[%d], [%ld]", now1, num * 1000, now1 - last);
         last = now1;
         t1.restart();
         t3.start(num);

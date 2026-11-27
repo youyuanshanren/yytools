@@ -17,37 +17,37 @@ TEST_CASE("scope guard test")
 {
     int order = 0;
     {
-        yy::ScopeGuard g1( [&order] { order += 1; } );
-        auto g2 = yy::defer( [&order] { order *= 10; } );
+        yy::ScopeGuard g1([&order] { order += 1; });
+        auto g2 = yy::defer([&order] { order *= 10; });
         g2.dismiss();
     }
-    CHECK( order == 1 );
+    CHECK(order == 1);
 
     // 移动构造：接管所有权，原守卫失效
     int moved_runs = 0;
     {
-        auto g1 = yy::defer( [&moved_runs] { ++moved_runs; } );
-        auto g2 = std::move( g1 );
+        auto g1 = yy::defer([&moved_runs] { ++moved_runs; });
+        auto g2 = std::move(g1);
     }
-    CHECK( moved_runs == 1 );
+    CHECK(moved_runs == 1);
 
     // 移动赋值：旧回调先执行
     int assign_runs = 0;
     {
         yy::ScopeGuard<std::function<void()>> ga(
-            std::function<void()>( [&assign_runs] { assign_runs += 100; } ) );
+            std::function<void()>([&assign_runs] { assign_runs += 100; }));
         ga = yy::ScopeGuard<std::function<void()>>(
-            std::function<void()>( [&assign_runs] { assign_runs += 1; } ) );
+            std::function<void()>([&assign_runs] { assign_runs += 1; }));
     }
-    CHECK( assign_runs == 101 );
+    CHECK(assign_runs == 101);
 
     // 可拷贝可调用对象（函数指针）
     int fp_runs = 0;
     {
-        auto g = yy::defer( [&fp_runs] { ++fp_runs; } );
+        auto g = yy::defer([&fp_runs] { ++fp_runs; });
         (void)g;
     }
-    CHECK( fp_runs == 1 );
+    CHECK(fp_runs == 1);
 }
 
 TEST_CASE("random test")
@@ -55,201 +55,199 @@ TEST_CASE("random test")
     yy::Random rng;
 
     // 同一种子序列可复现
-    rng.seed( 42 );
+    rng.seed(42);
     const uint32_t a1 = rng.next_u32();
     const uint64_t a2 = rng.next_u64();
-    rng.seed( 42 );
-    CHECK( rng.next_u32() == a1 );
-    CHECK( rng.next_u64() == a2 );
+    rng.seed(42);
+    CHECK(rng.next_u32() == a1);
+    CHECK(rng.next_u64() == a2);
 
     // 区间含两端、min>max 自动交换
     bool hit_min = false;
     bool hit_max = false;
-    for ( int i = 0; i < 1000; ++i )
-    {
-        CHECK( rng.uniform( 3, 3 ) == 3 );
-        const int64_t w = rng.uniform( 1, 6 );
-        CHECK( w >= 1 );
-        CHECK( w <= 6 );
-        if ( w == 1 )
-        {
+    for (int i = 0; i < 1000; ++i) {
+        CHECK(rng.uniform(3, 3) == 3);
+        const int64_t w = rng.uniform(1, 6);
+        CHECK(w >= 1);
+        CHECK(w <= 6);
+        if (w == 1) {
             hit_min = true;
         }
-        if ( w == 6 )
-        {
+        if (w == 6) {
             hit_max = true;
         }
-        const int64_t swapped = rng.uniform( 9, 2 );
-        CHECK( swapped >= 2 );
-        CHECK( swapped <= 9 );
-        const double d = rng.uniform( 0.5, 1.5 );
-        CHECK( d >= 0.5 );
-        CHECK( d < 1.5 );
+        const int64_t swapped = rng.uniform(9, 2);
+        CHECK(swapped >= 2);
+        CHECK(swapped <= 9);
+        const double d = rng.uniform(0.5, 1.5);
+        CHECK(d >= 0.5);
+        CHECK(d < 1.5);
     }
-    CHECK( hit_min );
-    CHECK( hit_max );
+    CHECK(hit_min);
+    CHECK(hit_max);
 
     // 布尔大致均匀
     int true_cnt = 0;
-    for ( int i = 0; i < 1000; ++i )
-    {
-        if ( rng.boolean() )
-        {
+    for (int i = 0; i < 1000; ++i) {
+        if (rng.boolean()) {
             ++true_cnt;
         }
     }
-    CHECK( true_cnt > 300 );
-    CHECK( true_cnt < 700 );
+    CHECK(true_cnt > 300);
+    CHECK(true_cnt < 700);
 
     // 全局便捷函数
     (void)yy::rand_u32();
     (void)yy::rand_u64();
-    CHECK( yy::rand_range( 5, 5 ) == 5 );
-    const double d = yy::rand_double( -1.0, 1.0 );
-    CHECK( d >= -1.0 );
-    CHECK( d < 1.0 );
+    CHECK(yy::rand_range(5, 5) == 5);
+    const double d = yy::rand_double(-1.0, 1.0);
+    CHECK(d >= -1.0);
+    CHECK(d < 1.0);
 }
 
 TEST_CASE("random thread test")
 {
     // thread_local 实例：多线程并发调用不崩溃（每线程独立序列）
-    std::thread t1( [] { for ( int i = 0; i < 500; ++i ) (void)yy::rand_u32(); } );
-    std::thread t2( [] { for ( int i = 0; i < 500; ++i ) (void)yy::rand_u64(); } );
+    std::thread t1([] {
+        for (int i = 0; i < 500; ++i) {
+            (void)yy::rand_u32();
+        }
+    });
+    std::thread t2([] {
+        for (int i = 0; i < 500; ++i) {
+            (void)yy::rand_u64();
+        }
+    });
     t1.join();
     t2.join();
-    CHECK( true );
+    CHECK(true);
 }
 
 TEST_CASE("uuid test")
 {
     const std::string u = yy::uuid_generate();
-    CHECK( u.size() == 36 );
-    CHECK( u[ 8 ] == '-' );
-    CHECK( u[ 13 ] == '-' );
-    CHECK( u[ 18 ] == '-' );
-    CHECK( u[ 23 ] == '-' );
-    CHECK( u[ 14 ] == '4' );  // v4 版本位
+    CHECK(u.size() == 36);
+    CHECK(u[8] == '-');
+    CHECK(u[13] == '-');
+    CHECK(u[18] == '-');
+    CHECK(u[23] == '-');
+    CHECK(u[14] == '4');  // v4 版本位
     // variant 位 ∈ 8/9/a/b
-    CHECK( ( u[ 19 ] == '8' || u[ 19 ] == '9' || u[ 19 ] == 'a'
-             || u[ 19 ] == 'b' ) );
+    CHECK((u[19] == '8' || u[19] == '9' || u[19] == 'a' || u[19] == 'b'));
 
     // 全部为小写 hex
     bool lower_hex = true;
-    for ( const char c : u )
-    {
-        if ( c == '-' )
-        {
+    for (const char c : u) {
+        if (c == '-') {
             continue;
         }
-        if ( !( ( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'f' ) ) )
-        {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
             lower_hex = false;
         }
     }
-    CHECK( lower_hex );
+    CHECK(lower_hex);
 
-    CHECK( yy::is_uuid( u ) );
-    CHECK( yy::is_uuid( "F47AC10B-58CC-4372-A567-0E02B2C3D479" ) );  // 大写
-    CHECK_FALSE( yy::is_uuid( "" ) );
-    CHECK_FALSE( yy::is_uuid( "f47ac10b-58cc-4372-a567-0e02b2c3d47" ) );  // 35
-    CHECK_FALSE( yy::is_uuid( "f47ac10b-58cc-4372-a567-0e02b2c3d4799" ) );  // 37
-    CHECK_FALSE( yy::is_uuid( "f47ac10b-58cc-4372-g567-0e02b2c3d479" ) );  // 非 hex
-    CHECK_FALSE( yy::is_uuid( "f47ac10bx58cc-4372-a567-0e02b2c3d479" ) );  // 错位
+    CHECK(yy::is_uuid(u));
+    CHECK(yy::is_uuid("F47AC10B-58CC-4372-A567-0E02B2C3D479"));  // 大写
+    CHECK_FALSE(yy::is_uuid(""));
+    CHECK_FALSE(yy::is_uuid("f47ac10b-58cc-4372-a567-0e02b2c3d47"));    // 35
+    CHECK_FALSE(yy::is_uuid("f47ac10b-58cc-4372-a567-0e02b2c3d4799"));  // 37
+    CHECK_FALSE(yy::is_uuid("f47ac10b-58cc-4372-g567-0e02b2c3d479"));   // 非 hex
+    CHECK_FALSE(yy::is_uuid("f47ac10bx58cc-4372-a567-0e02b2c3d479"));   // 错位
 
     // 样本互异
     std::set<std::string> uniq;
-    for ( int i = 0; i < 100; ++i )
-    {
+    for (int i = 0; i < 100; ++i) {
         const std::string s = yy::uuid_generate();
-        CHECK( yy::is_uuid( s ) );
-        uniq.insert( s );
+        CHECK(yy::is_uuid(s));
+        uniq.insert(s);
     }
-    CHECK( uniq.size() == 100 );
+    CHECK(uniq.size() == 100);
 }
 
 TEST_CASE("bit array test")
 {
     yy::BitArray bits;
-    CHECK( bits.size() == 0 );
-    CHECK( bits.count() == 0 );
+    CHECK(bits.size() == 0);
+    CHECK(bits.count() == 0);
 
-    bits.resize( 70 );
-    CHECK( bits.size() == 70 );
-    CHECK( bits.count() == 0 );
-    CHECK_FALSE( bits.test( 0 ) );
+    bits.resize(70);
+    CHECK(bits.size() == 70);
+    CHECK(bits.count() == 0);
+    CHECK_FALSE(bits.test(0));
 
-    bits.set( 0 );
-    bits.set( 3 );
-    bits.set( 63 );
-    bits.set( 69 );
-    CHECK( bits.test( 0 ) );
-    CHECK( bits[ 3 ] );
-    CHECK( bits.test( 63 ) );
-    CHECK( bits.test( 69 ) );
-    CHECK( bits.count() == 4 );
+    bits.set(0);
+    bits.set(3);
+    bits.set(63);
+    bits.set(69);
+    CHECK(bits.test(0));
+    CHECK(bits[3]);
+    CHECK(bits.test(63));
+    CHECK(bits.test(69));
+    CHECK(bits.count() == 4);
 
-    bits.set( 3, false );
-    CHECK_FALSE( bits.test( 3 ) );
-    CHECK( bits.count() == 3 );
+    bits.set(3, false);
+    CHECK_FALSE(bits.test(3));
+    CHECK(bits.count() == 3);
 
     // 越界安全：set 忽略，test 返回 false
-    bits.set( 1000 );
-    bits.set( 1000, false );
-    CHECK_FALSE( bits.test( 1000 ) );
-    CHECK_FALSE( bits.test( 70 ) );
-    CHECK( bits.count() == 3 );
+    bits.set(1000);
+    bits.set(1000, false);
+    CHECK_FALSE(bits.test(1000));
+    CHECK_FALSE(bits.test(70));
+    CHECK(bits.count() == 3);
 
     // set_all 含尾部掩码
-    yy::BitArray all1( 70, true );
-    CHECK( all1.count() == 70 );
+    yy::BitArray all1(70, true);
+    CHECK(all1.count() == 70);
     all1.set_all();
-    CHECK( all1.count() == 70 );
+    CHECK(all1.count() == 70);
     all1.clear_all();
-    CHECK( all1.count() == 0 );
+    CHECK(all1.count() == 0);
 
     // 扩容：已有位保留，新增位按 value
     yy::BitArray grow;
-    grow.resize( 5, true );
-    CHECK( grow.count() == 5 );
-    grow.resize( 65, true );
-    CHECK( grow.count() == 65 );
-    grow.set( 10, false );
-    grow.resize( 70, false );
-    CHECK( grow.count() == 64 );
+    grow.resize(5, true);
+    CHECK(grow.count() == 5);
+    grow.resize(65, true);
+    CHECK(grow.count() == 65);
+    grow.set(10, false);
+    grow.resize(70, false);
+    CHECK(grow.count() == 64);
     // 缩容：丢弃多余位（bit10 已超出新位数）
-    grow.resize( 10 );
-    CHECK( grow.size() == 10 );
-    CHECK( grow.count() == 10 );
+    grow.resize(10);
+    CHECK(grow.size() == 10);
+    CHECK(grow.count() == 10);
 }
 
 TEST_CASE("version compare test")
 {
     // 任务关键用例：逐段数值比较，非字典序
-    CHECK( yy::Version::compare( "1.2.3", "1.10.0" ) < 0 );
-    CHECK( yy::Version::compare( "1.10.0", "1.2.3" ) > 0 );
-    CHECK( yy::Version::compare( "1.2.3", "1.2.3" ) == 0 );
+    CHECK(yy::Version::compare("1.2.3", "1.10.0") < 0);
+    CHECK(yy::Version::compare("1.10.0", "1.2.3") > 0);
+    CHECK(yy::Version::compare("1.2.3", "1.2.3") == 0);
 
     // 缺段按 0 处理
-    CHECK( yy::Version::compare( "1.2", "1.2.0" ) == 0 );
-    CHECK( yy::Version::compare( "1.2.3.4", "1.2.3" ) > 0 );
-    CHECK( yy::Version::compare( "1.0", "1" ) == 0 );
+    CHECK(yy::Version::compare("1.2", "1.2.0") == 0);
+    CHECK(yy::Version::compare("1.2.3.4", "1.2.3") > 0);
+    CHECK(yy::Version::compare("1.0", "1") == 0);
 
-    CHECK( yy::Version::compare( "2.0", "1.9.9" ) > 0 );
-    CHECK( yy::Version::compare( "0.9", "2.0" ) < 0 );
+    CHECK(yy::Version::compare("2.0", "1.9.9") > 0);
+    CHECK(yy::Version::compare("0.9", "2.0") < 0);
 
     // 单段版本字符串（缺段修复后可用）
-    CHECK( yy::Version::compare( "5", "0.9" ) > 0 );
-    CHECK( yy::Version::compare( "5", "5.0" ) == 0 );
+    CHECK(yy::Version::compare("5", "0.9") > 0);
+    CHECK(yy::Version::compare("5", "5.0") == 0);
 
     // 非法字符串按 0.0 处理
-    CHECK( yy::Version::compare( "abc", "0" ) == 0 );
-    CHECK( yy::Version::compare( "abc", "1.0" ) < 0 );
+    CHECK(yy::Version::compare("abc", "0") == 0);
+    CHECK(yy::Version::compare("abc", "1.0") < 0);
 
     // 对象版本
-    yy::Version a( 1, 2, 3 );
-    yy::Version b( 1, 10, 0 );
-    yy::Version c( 1, 2, 3, 0 );
-    CHECK( yy::Version::compare( a, b ) < 0 );
-    CHECK( yy::Version::compare( b, a ) > 0 );
-    CHECK( yy::Version::compare( a, c ) == 0 );
+    yy::Version a(1, 2, 3);
+    yy::Version b(1, 10, 0);
+    yy::Version c(1, 2, 3, 0);
+    CHECK(yy::Version::compare(a, b) < 0);
+    CHECK(yy::Version::compare(b, a) > 0);
+    CHECK(yy::Version::compare(a, c) == 0);
 }

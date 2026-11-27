@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -47,20 +47,15 @@ struct TaskThreadPoolData
         flag_running = true;
         auto tid = syscall(SYS_gettid);
     BEGIN:
-        try
-        {
+        try {
             bstNotice("workrun run! TID: %ld", tid);
-            while (!flag_stop)
-            {
+            while (!flag_stop) {
                 TaskWork task;
                 {
                     std::unique_lock<std::mutex> ul(mutex_lock);
-                    condition.wait(ul, [this]() {
-                        return !task_queue.empty() || flag_stop;
-                    });
+                    condition.wait(ul, [this]() { return !task_queue.empty() || flag_stop; });
 
-                    if (flag_stop && task_queue.empty())
-                    {
+                    if (flag_stop && task_queue.empty()) {
                         break;
                     }
 
@@ -71,9 +66,7 @@ struct TaskThreadPoolData
                 task();
             }
             bstNotice("workrun exit! TID %ld", tid);
-        }
-        catch (...)
-        {
+        } catch (...) {
             bstCritica("workrun TID %ld get exetion", tid);
             db::ProcessCatchExeption();
 
@@ -89,8 +82,7 @@ struct TaskThreadPoolData
 
     void startRun(uint32_t threadNum)
     {
-        for (uint32_t i = thread_pool.size(); i < threadNum; i++)
-        {
+        for (uint32_t i = thread_pool.size(); i < threadNum; i++) {
             thread_pool.emplace_back([this]() { threadRun(); });
         }
     }
@@ -103,14 +95,11 @@ struct TaskThreadPoolData
 
     void waitStop()
     {
-        if (flag_running)
-        {
+        if (flag_running) {
             flag_stop = true;
             condition.notify_all();
-            for (auto& thread : thread_pool)
-            {
-                if (thread.joinable())
-                {
+            for (auto& thread : thread_pool) {
+                if (thread.joinable()) {
                     thread.join();
                 }
             }
@@ -134,7 +123,8 @@ struct TaskThreadPoolData
 
 TaskThreadPool::TaskThreadPool() noexcept
     : DATA_NEW_UNIQUE(TaskThreadPool)
-{}
+{
+}
 
 TaskThreadPool::TaskThreadPool(uint32_t threadNum) noexcept
     : TaskThreadPool()

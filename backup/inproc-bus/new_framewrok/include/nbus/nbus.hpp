@@ -45,12 +45,16 @@
 namespace nbus {
 
 // 队列满时的丢弃策略。不提供 Block：回调内重入发布时 Block 会自锁死锁。
-enum class Overflow { DropOldest, DropNewest };
+enum class Overflow {
+    DropOldest,
+    DropNewest
+};
 
 namespace detail {
 
 // 类型擦除的消息载体：数据本体 + 类型标识 + 序号/时间戳。
-struct Sample {
+struct Sample
+{
     std::type_index type{typeid(void)};
     std::shared_ptr<const void> data;
     std::uint64_t seq = 0;
@@ -61,7 +65,8 @@ struct State;
 
 // 订阅公共基类：active 标志 + 每订阅 strand（待处理队列 + scheduled 标志）。
 // strand 保证同一订阅的回调串行 FIFO：任意时刻至多一个 drain 任务在线程池里。
-struct SubBase : std::enable_shared_from_this<SubBase> {
+struct SubBase : std::enable_shared_from_this<SubBase>
+{
     virtual ~SubBase() = default;
     virtual void deliver(const Sample& s) = 0;
 
@@ -75,13 +80,17 @@ struct SubBase : std::enable_shared_from_this<SubBase> {
 
 // Bus 的全部共享状态：路由表 + 统计 + 工作线程池。
 // Bus 与 Subscription 通过 shared_ptr/weak_ptr 共享，句柄可安全晚于 Bus 析构。
-struct State {
+struct State
+{
     // ---- 路由表 ----
     mutable std::shared_mutex route_mutex;
-    struct Entry {
+
+    struct Entry
+    {
         std::uint64_t id;
         std::weak_ptr<SubBase> sub;
     };
+
     std::unordered_map<std::string, std::vector<Entry>> topics;
     std::unordered_map<std::uint64_t, std::string> id_to_topic;
     std::atomic<std::uint64_t> next_id{1};
@@ -108,14 +117,21 @@ struct State {
     std::size_t capacity;
     Overflow overflow;
 
-    State(std::size_t cap, Overflow ov) : capacity(cap), overflow(ov) {}
+    State(std::size_t cap, Overflow ov)
+        : capacity(cap)
+        , overflow(ov)
+    {
+    }
 };
 
 // 向线程池投递任务；池已停止时返回 false。
-inline bool enqueue(State& st, std::function<void()> task) {
+inline bool enqueue(State& st, std::function<void()> task)
+{
     {
         std::lock_guard<std::mutex> lk(st.q_mutex);
-        if (st.pool_stopped) return false;
+        if (st.pool_stopped) {
+            return false;
+        }
         st.queue.push_back(std::move(task));
     }
     st.q_cv.notify_one();
@@ -123,13 +139,16 @@ inline bool enqueue(State& st, std::function<void()> task) {
 }
 
 // 工作线程主循环：stop 后先排空队列再退出（drain 语义）。
-inline void worker_loop(State* st) {
+inline void worker_loop(State* st)
+{
     for (;;) {
         std::function<void()> task;
         {
             std::unique_lock<std::mutex> lk(st->q_mutex);
             st->q_cv.wait(lk, [st] { return st->pool_stopped || !st->queue.empty(); });
-            if (st->queue.empty()) return;  // 已停止且排空
+            if (st->queue.empty()) {
+                return;  // 已停止且排空
+            }
             task = std::move(st->queue.front());
             st->queue.pop_front();
         }
@@ -142,42 +161,55 @@ inline void worker_loop(State* st) {
 }
 
 // 从路由表注销一个订阅。
-inline void remove_entry(State& st, std::uint64_t id) {
+inline void remove_entry(State& st, std::uint64_t id)
+{
     std::unique_lock<std::shared_mutex> lk(st.route_mutex);
     auto it = st.id_to_topic.find(id);
-    if (it == st.id_to_topic.end()) return;
+    if (it == st.id_to_topic.end()) {
+        return;
+    }
     auto tit = st.topics.find(it->second);
     if (tit != st.topics.end()) {
         auto& v = tit->second;
-        v.erase(std::remove_if(v.begin(), v.end(),
-                               [id](const State::Entry& e) { return e.id == id; }),
-                v.end());
-        if (v.empty()) st.topics.erase(tit);
+        v.erase(
+            std::remove_if(v.begin(), v.end(), [id](const State::Entry& e) { return e.id == id; }),
+            v.end());
+        if (v.empty()) {
+            st.topics.erase(tit);
+        }
     }
     st.id_to_topic.erase(it);
 }
 
 // 类型化订阅实现：类型检查 + 入 strand + 调度 drain。
 template <class T>
-struct SubImpl : SubBase {
+struct SubImpl : SubBase
+{
     std::function<void(std::shared_ptr<const T>)> cb;
     std::weak_ptr<State> state;
 
-    void deliver(const Sample& s) override {
+    void deliver(const Sample& s) override
+    {
         if (s.type != std::type_index(typeid(T))) {
             mismatch.fetch_add(1, std::memory_order_relaxed);
-            if (auto st = state.lock()) st->type_mismatch.fetch_add(1, std::memory_order_relaxed);
+            if (auto st = state.lock()) {
+                st->type_mismatch.fetch_add(1, std::memory_order_relaxed);
+            }
             return;
         }
         auto st = state.lock();
-        if (!st) return;
+        if (!st) {
+            return;
+        }
         auto self = this->shared_from_this();
         bool need_schedule = false;
         {
             std::lock_guard<std::mutex> lk(this->strand_mutex);
             if (this->pending.size() >= st->capacity) {
                 st->dropped.fetch_add(1, std::memory_order_relaxed);
-                if (st->overflow == Overflow::DropNewest) return;
+                if (st->overflow == Overflow::DropNewest) {
+                    return;
+                }
                 this->pending.pop_front();  // DropOldest
             }
             this->pending.push_back(s);
@@ -185,7 +217,8 @@ struct SubImpl : SubBase {
             this->scheduled = true;
         }
         if (need_schedule) {
-            bool ok = enqueue(*st, [self, st] { static_cast<SubImpl<T>*>(self.get())->drain(*st); });
+            bool ok =
+                enqueue(*st, [self, st] { static_cast<SubImpl<T>*>(self.get())->drain(*st); });
             if (!ok) {
                 // 池已停止：复位调度标志，pending 中消息不再执行
                 std::lock_guard<std::mutex> lk(this->strand_mutex);
@@ -196,7 +229,8 @@ struct SubImpl : SubBase {
 
     // 串行排空本订阅的待处理消息；回调执行期间不持 strand 锁，
     // 因此回调内重入发布到同一 topic 也不会死锁。
-    void drain(State& st) {
+    void drain(State& st)
+    {
         for (;;) {
             Sample s;
             {
@@ -223,17 +257,23 @@ struct SubImpl : SubBase {
 
 // RAII 订阅句柄：析构或 reset() 即退订。可移动、不可复制。
 // 退订不等待在途回调：尚未执行的已入队消息会被跳过。
-class Subscription {
+class Subscription
+{
 public:
     Subscription() = default;
     Subscription(const Subscription&) = delete;
     Subscription& operator=(const Subscription&) = delete;
 
     Subscription(Subscription&& other) noexcept
-        : state_(std::move(other.state_)), impl_(std::move(other.impl_)), id_(other.id_) {
+        : state_(std::move(other.state_))
+        , impl_(std::move(other.impl_))
+        , id_(other.id_)
+    {
         other.id_ = 0;
     }
-    Subscription& operator=(Subscription&& other) noexcept {
+
+    Subscription& operator=(Subscription&& other) noexcept
+    {
         if (this != &other) {
             reset();
             state_ = std::move(other.state_);
@@ -243,28 +283,39 @@ public:
         }
         return *this;
     }
+
     ~Subscription() { reset(); }
 
-    void reset() {
+    void reset()
+    {
         if (impl_) {
             impl_->active.store(false, std::memory_order_release);
-            if (auto st = state_.lock()) detail::remove_entry(*st, id_);
+            if (auto st = state_.lock()) {
+                detail::remove_entry(*st, id_);
+            }
             impl_.reset();
         }
         state_.reset();
         id_ = 0;
     }
 
-    std::uint64_t mismatch_count() const {
+    std::uint64_t mismatch_count() const
+    {
         return impl_ ? impl_->mismatch.load(std::memory_order_relaxed) : 0;
     }
+
     explicit operator bool() const { return impl_ != nullptr; }
 
 private:
     friend class Bus;
+
     Subscription(std::weak_ptr<detail::State> st, std::shared_ptr<detail::SubBase> impl,
                  std::uint64_t id)
-        : state_(std::move(st)), impl_(std::move(impl)), id_(id) {}
+        : state_(std::move(st))
+        , impl_(std::move(impl))
+        , id_(id)
+    {
+    }
 
     std::weak_ptr<detail::State> state_;
     std::shared_ptr<detail::SubBase> impl_;
@@ -273,38 +324,48 @@ private:
 
 // 主对象：进程内 topic 路由器 + 内置工作线程池。
 // 所有公开方法线程安全、可重入。不可复制、不可移动。
-class Bus {
+class Bus
+{
 public:
-    struct Options {
-        std::size_t workers = 1;          // 工作线程数（0 按 1 处理）
+    struct Options
+    {
+        std::size_t workers = 1;            // 工作线程数（0 按 1 处理）
         std::size_t queue_capacity = 1024;  // 每订阅待处理消息上限
         Overflow overflow = Overflow::DropOldest;
     };
 
-    struct Stats {
-        std::uint64_t published = 0;      // 发布次数（close 后不计）
-        std::uint64_t delivered = 0;      // 投递次数（含类型不匹配与入队后被丢弃的）
-        std::uint64_t no_subscriber = 0;  // 无订阅者而丢弃的消息数
-        std::uint64_t type_mismatch = 0;  // 类型不匹配次数
+    struct Stats
+    {
+        std::uint64_t published = 0;        // 发布次数（close 后不计）
+        std::uint64_t delivered = 0;        // 投递次数（含类型不匹配与入队后被丢弃的）
+        std::uint64_t no_subscriber = 0;    // 无订阅者而丢弃的消息数
+        std::uint64_t type_mismatch = 0;    // 类型不匹配次数
         std::uint64_t callback_errors = 0;  // 回调抛异常次数
-        std::uint64_t dropped = 0;        // 队列满丢弃的消息数
+        std::uint64_t dropped = 0;          // 队列满丢弃的消息数
     };
 
     // 构造函数在类外定义：嵌套类 Options 的默认成员初始化器
     // 不允许出现在同一外围类内的默认实参中。
     Bus();
     explicit Bus(Options opts);
+
     ~Bus() { close(); }
+
     Bus(const Bus&) = delete;
     Bus& operator=(const Bus&) = delete;
 
     // 发布：data 为 shared_ptr<const T>，所有订阅者零拷贝共享。
     // 可在任意线程调用，包括订阅回调内部。
     template <class T>
-    void publish(const std::string& topic, std::shared_ptr<const T> data) {
-        if (!data) return;
+    void publish(const std::string& topic, std::shared_ptr<const T> data)
+    {
+        if (!data) {
+            return;
+        }
         auto st = state_;
-        if (st->routes_closed.load(std::memory_order_acquire)) return;
+        if (st->routes_closed.load(std::memory_order_acquire)) {
+            return;
+        }
 
         detail::Sample s;
         s.type = std::type_index(typeid(T));
@@ -323,7 +384,9 @@ public:
                 return;
             }
             targets.reserve(it->second.size());
-            for (const auto& e : it->second) targets.push_back(e.sub);
+            for (const auto& e : it->second) {
+                targets.push_back(e.sub);
+            }
         }
         for (auto& w : targets) {
             if (auto sub = w.lock()) {
@@ -337,7 +400,8 @@ public:
 
     // 就地构造消息并发布，等价于 publish(topic, make_shared<T>(args...))。
     template <class T, class... Args>
-    void emplace(const std::string& topic, Args&&... args) {
+    void emplace(const std::string& topic, Args&&... args)
+    {
         publish<T>(topic, std::make_shared<T>(std::forward<Args>(args)...));
     }
 
@@ -345,7 +409,8 @@ public:
     // Bus 已 close 时返回空句柄。
     template <class T>
     Subscription subscribe(const std::string& topic,
-                           std::function<void(std::shared_ptr<const T>)> cb) {
+                           std::function<void(std::shared_ptr<const T>)> cb)
+    {
         auto st = state_;
         auto impl = std::make_shared<detail::SubImpl<T>>();
         impl->cb = std::move(cb);
@@ -359,23 +424,31 @@ public:
                 st->id_to_topic[id] = topic;
             }
         }
-        if (id == 0) return {};
+        if (id == 0) {
+            return {};
+        }
         return Subscription(st, std::move(impl), id);
     }
 
-    std::size_t subscriber_count(const std::string& topic) const {
+    std::size_t subscriber_count(const std::string& topic) const
+    {
         auto st = state_;
         std::shared_lock<std::shared_mutex> lk(st->route_mutex);
         auto it = st->topics.find(topic);
-        if (it == st->topics.end()) return 0;
+        if (it == st->topics.end()) {
+            return 0;
+        }
         std::size_t n = 0;
         for (const auto& e : it->second) {
-            if (!e.sub.expired()) ++n;
+            if (!e.sub.expired()) {
+                ++n;
+            }
         }
         return n;
     }
 
-    Stats stats() const {
+    Stats stats() const
+    {
         auto st = state_;
         Stats s;
         s.published = st->published.load(std::memory_order_relaxed);
@@ -389,17 +462,22 @@ public:
 
     // 停止：拒绝新发布/新订阅，排空在途任务后 join 工作线程。幂等。
     // 不可在工作线程的回调内调用。
-    void close() {
+    void close()
+    {
         auto st = state_;
         st->routes_closed.store(true, std::memory_order_release);
         {
             std::lock_guard<std::mutex> lk(st->q_mutex);
-            if (st->pool_stopped) return;
+            if (st->pool_stopped) {
+                return;
+            }
             st->pool_stopped = true;
         }
         st->q_cv.notify_all();
         for (auto& w : st->workers) {
-            if (w.joinable()) w.join();
+            if (w.joinable()) {
+                w.join();
+            }
         }
         st->workers.clear();
         std::unique_lock<std::shared_mutex> lk(st->route_mutex);
@@ -411,11 +489,17 @@ private:
     std::shared_ptr<detail::State> state_;
 };
 
-inline Bus::Bus() : Bus(Options{}) {}
+inline Bus::Bus()
+    : Bus(Options{})
+{
+}
 
 inline Bus::Bus(Options opts)
-    : state_(std::make_shared<detail::State>(opts.queue_capacity, opts.overflow)) {
-    if (opts.workers == 0) opts.workers = 1;
+    : state_(std::make_shared<detail::State>(opts.queue_capacity, opts.overflow))
+{
+    if (opts.workers == 0) {
+        opts.workers = 1;
+    }
     state_->workers.reserve(opts.workers);
     for (std::size_t i = 0; i < opts.workers; ++i) {
         state_->workers.emplace_back([st = state_.get()] { detail::worker_loop(st); });

@@ -1,8 +1,10 @@
 #include <iostream>
 #include <string>
+
 #include "yy/struct_out_str.h"
 
-struct Person {
+struct Person
+{
     int id;
     std::string name;
     float score;
@@ -11,7 +13,8 @@ struct Person {
 
 XPACK_EXT_STR(Person, id, name, score, active);
 
-struct Department {
+struct Department
+{
     int dept_id;
     std::string dept_name;
     Person manager;
@@ -19,7 +22,8 @@ struct Department {
 
 XPACK_EXT_STR(Department, dept_id, dept_name, manager);
 
-struct Company {
+struct Company
+{
     std::string name;
     int employee_count;
     Department departments[2];
@@ -33,7 +37,7 @@ int main()
 
     // 测试1: 简单结构体
     std::cout << "[Test 1] Simple struct" << std::endl;
-    Person p = { 1, "John Doe", 95.5f, true };
+    Person p = {1, "John Doe", 95.5f, true};
     std::string str1;
     STR_STRU(p, str1);
     std::cout << str1 << std::endl;
@@ -42,9 +46,7 @@ int main()
     // 测试2: 嵌套结构体
     std::cout << "[Test 2] Nested struct" << std::endl;
     Department dept = {
-        101,
-        "Engineering",
-        { 1001, "Jane Smith", 98.0f, true }
+        101, "Engineering", {1001, "Jane Smith", 98.0f, true}
     };
     std::string str2;
     STR_STRU(dept, str2);
@@ -56,10 +58,8 @@ int main()
     Company company = {
         "Tech Corp",
         500,
-        {
-            { 1, "R&D", { 101, "Dr. Alan", 99.0f, true } },
-            { 2, "Marketing", { 102, "Ms. Lisa", 92.5f, false } }
-        }
+        {{1, "R&D", {101, "Dr. Alan", 99.0f, true}},
+          {2, "Marketing", {102, "Ms. Lisa", 92.5f, false}}}
     };
     std::string str3;
     STR_STRU(company, str3);

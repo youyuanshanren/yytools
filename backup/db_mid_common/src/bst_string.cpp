@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -21,24 +21,18 @@
 
 namespace db {
 
-size_t StringSplit(StringList& tokens, const std::string& self,
-                   const std::string& delimiters)
+size_t StringSplit(StringList& tokens, const std::string& self, const std::string& delimiters)
 {
     std::string str;
     tokens.clear();
-    for (const auto& ch : self)
-    {
-        if (delimiters.find_first_of(ch) != std::string::npos)
-        {
-            if (!str.empty())
-            {
+    for (const auto& ch : self) {
+        if (delimiters.find_first_of(ch) != std::string::npos) {
+            if (!str.empty()) {
                 tokens.emplace_back(std::move(str));
                 str = "";
             }
             tokens.emplace_back(std::string() + ch);
-        }
-        else
-        {
+        } else {
             str += ch;
         }
     }
@@ -50,10 +44,8 @@ size_t StringSplitChar(StringList& tokens, const std::string& self, char delim)
     tokens.clear();
     std::istringstream iss(self);
     std::string tmp;
-    while (getline(iss, tmp, delim))
-    {
-        if (!tmp.empty())
-        {
+    while (getline(iss, tmp, delim)) {
+        if (!tmp.empty()) {
             tokens.emplace_back(std::move(tmp));
         }
     }
@@ -72,8 +64,7 @@ std::string GetSelfProcessName()
 {
     const uint32_t size = 1024;
     char strProcessPath[size] = {0};
-    if (readlink("/proc/self/exe", strProcessPath, size) <= 0)
-    {
+    if (readlink("/proc/self/exe", strProcessPath, size) <= 0) {
         return {};
     }
 

@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -42,8 +42,7 @@ BST_API size_t StringSplit(StringList& tokens, const std::string& self,
  * **********************************************************************
  * @remarks
  ************************************************************************/
-BST_API size_t StringSplitChar(StringList& tokens, const std::string& self,
-                               char delim);
+BST_API size_t StringSplitChar(StringList& tokens, const std::string& self, char delim);
 
 /************************************************************************
  * @brief   获取不含路径的文件名

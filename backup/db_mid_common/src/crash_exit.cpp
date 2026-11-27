@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -31,8 +31,7 @@ db::CrashExit::~CrashExit() = default;
 
 void db::CrashExit::doWork(int32_t id)
 {
-    for (auto& it : _listTask)
-    {
+    for (auto& it : _listTask) {
         it.second(id);
     }
     _listTask.clear();
@@ -77,8 +76,7 @@ db::CrashExit::CrashExit()
 
     };
 
-    for (auto i : exit_group)
-    {
+    for (auto i : exit_group) {
         ::signal(i, abnormalExit);
     }
 }

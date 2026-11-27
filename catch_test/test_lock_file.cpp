@@ -143,7 +143,7 @@ TEST_CASE("lock file stale takeover")
             f.write(std::to_string(os::pid()) + " 1000000000\n");
         }
         yy::LockFile thief(path);
-        thief.set_stale_timeout(1000);  // 1 秒心跳超时
+        thief.set_stale_timeout(1000);     // 1 秒心跳超时
         CHECK(thief.try_lock() == false);  // 心跳未过期且进程存活
         std::this_thread::sleep_for(std::chrono::milliseconds(1100));
         CHECK(thief.try_lock() == true);  // 心跳超时后抢占成功

@@ -12,7 +12,8 @@
 
 namespace ipb {
 
-class SubscriptionBase {
+class SubscriptionBase
+{
 public:
     virtual ~SubscriptionBase() = default;
     virtual void deliver(const Sample& sample) = 0;
@@ -22,9 +23,11 @@ public:
 // 进程内通用 topic 路由器：任何组件（算法模块、监控、日志、界面等）都可
 // 直接通过 Publisher/Subscriber 接入，不依赖 Module。
 // 生命周期必须长于所有 publisher/subscriber/module。
-class Bus {
+class Bus
+{
 public:
-    struct Stats {
+    struct Stats
+    {
         std::uint64_t published = 0;
         std::uint64_t delivered = 0;
         std::uint64_t no_subscriber = 0;
@@ -43,14 +46,14 @@ public:
     std::size_t subscriber_count(const std::string& topic) const;
     Stats stats() const;
 
-    std::uint64_t add_subscription(const std::string& topic,
-                                   std::shared_ptr<SubscriptionBase> sub);
+    std::uint64_t add_subscription(const std::string& topic, std::shared_ptr<SubscriptionBase> sub);
     void remove_subscription(std::uint64_t id);
     void note_type_mismatch();
     void note_callback_error();
 
 private:
-    struct Entry {
+    struct Entry
+    {
         std::uint64_t id;
         std::weak_ptr<SubscriptionBase> sub;
     };

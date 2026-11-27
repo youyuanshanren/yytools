@@ -76,174 +76,91 @@ int test()
 // 用 YY_HAS_CXX20 隔离整个实现，C++17 下 STR_STRU 退化为 no-op。
 // 库特性宏（如 __cpp_lib_format）只有在包含对应标准库头文件（或 <version>）之后
 // 才会被定义，因此先引入 <version> 再做探测，否则探测恒为假。
-#if defined( __has_include )
-#if __has_include( <version> )
-#include <version>
-#endif
+#if defined(__has_include)
+#    if __has_include(<version> )
+#        include <version>
+#    endif
 #endif
 
-#if defined( __cpp_concepts ) && __cpp_concepts >= 201907L \
-    && defined( __cpp_lib_format ) && __cpp_lib_format >= 201907L
-#define YY_HAS_CXX20 1
+#if defined(__cpp_concepts) && __cpp_concepts >= 201907L && defined(__cpp_lib_format) && \
+    __cpp_lib_format >= 201907L
+#    define YY_HAS_CXX20 1
 #endif
 
 #ifndef YY_HAS_CXX20
 
-#include <string>
+#    include <string>
 
 // C++17 fallback：编译通过但不产出结构化字符串（本头在工程中无实际使用）。
-#define STR_STRU( A, B ) ( (void)sizeof( A ), (B).clear() )
+#    define STR_STRU(A, B) ((void)sizeof(A), (B).clear())
 // 字段声明在本模式下退化为空操作，保证误用本头的 C++17 翻译单元仍能编译。
-#define XPACK_EXT_STR( StructName, ... )
+#    define XPACK_EXT_STR(StructName, ...)
 
 #else  // YY_HAS_CXX20
 
-#include <concepts>
-#include <format>
-#include <iomanip>
-#include <sstream>
-#include <tuple>
-#include <type_traits>
+#    include <concepts>
+#    include <format>
+#    include <iomanip>
+#    include <sstream>
+#    include <tuple>
+#    include <type_traits>
 
 // 宏展开辅助
 // 基础宏
-#define EXPAND( ... )            __VA_ARGS__
-#define FOR_EACH_1( What, T, X ) What( T, X )
-#define FOR_EACH_2( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_1( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_3( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_2( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_4( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_3( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_5( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_4( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_6( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_5( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_7( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_6( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_8( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_7( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_9( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_8( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_10( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_9( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_11( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_10( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_12( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_11( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_13( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_12( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_14( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_13( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_15( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_14( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_16( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_15( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_17( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_16( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_18( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_17( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_19( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_18( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_20( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_19( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_21( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_20( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_22( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_21( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_23( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_22( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_24( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_23( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_25( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_24( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_26( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_25( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_27( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_26( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_28( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_27( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_29( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_28( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_30( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_29( What, T, __VA_ARGS__ ) )
+#    define EXPAND(...) __VA_ARGS__
+#    define FOR_EACH_1(What, T, X) What(T, X)
+#    define FOR_EACH_2(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_1(What, T, __VA_ARGS__))
+#    define FOR_EACH_3(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_2(What, T, __VA_ARGS__))
+#    define FOR_EACH_4(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_3(What, T, __VA_ARGS__))
+#    define FOR_EACH_5(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_4(What, T, __VA_ARGS__))
+#    define FOR_EACH_6(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_5(What, T, __VA_ARGS__))
+#    define FOR_EACH_7(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_6(What, T, __VA_ARGS__))
+#    define FOR_EACH_8(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_7(What, T, __VA_ARGS__))
+#    define FOR_EACH_9(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_8(What, T, __VA_ARGS__))
+#    define FOR_EACH_10(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_9(What, T, __VA_ARGS__))
+#    define FOR_EACH_11(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_10(What, T, __VA_ARGS__))
+#    define FOR_EACH_12(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_11(What, T, __VA_ARGS__))
+#    define FOR_EACH_13(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_12(What, T, __VA_ARGS__))
+#    define FOR_EACH_14(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_13(What, T, __VA_ARGS__))
+#    define FOR_EACH_15(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_14(What, T, __VA_ARGS__))
+#    define FOR_EACH_16(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_15(What, T, __VA_ARGS__))
+#    define FOR_EACH_17(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_16(What, T, __VA_ARGS__))
+#    define FOR_EACH_18(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_17(What, T, __VA_ARGS__))
+#    define FOR_EACH_19(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_18(What, T, __VA_ARGS__))
+#    define FOR_EACH_20(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_19(What, T, __VA_ARGS__))
+#    define FOR_EACH_21(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_20(What, T, __VA_ARGS__))
+#    define FOR_EACH_22(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_21(What, T, __VA_ARGS__))
+#    define FOR_EACH_23(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_22(What, T, __VA_ARGS__))
+#    define FOR_EACH_24(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_23(What, T, __VA_ARGS__))
+#    define FOR_EACH_25(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_24(What, T, __VA_ARGS__))
+#    define FOR_EACH_26(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_25(What, T, __VA_ARGS__))
+#    define FOR_EACH_27(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_26(What, T, __VA_ARGS__))
+#    define FOR_EACH_28(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_27(What, T, __VA_ARGS__))
+#    define FOR_EACH_29(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_28(What, T, __VA_ARGS__))
+#    define FOR_EACH_30(What, T, X, ...) What(T, X), EXPAND(FOR_EACH_29(What, T, __VA_ARGS__))
 
 // 参数选择器宏
-#define GET_MACRO( _1,   \
-                   _2,   \
-                   _3,   \
-                   _4,   \
-                   _5,   \
-                   _6,   \
-                   _7,   \
-                   _8,   \
-                   _9,   \
-                   _10,  \
-                   _11,  \
-                   _12,  \
-                   _13,  \
-                   _14,  \
-                   _15,  \
-                   _16,  \
-                   _17,  \
-                   _18,  \
-                   _19,  \
-                   _20,  \
-                   _21,  \
-                   _22,  \
-                   _23,  \
-                   _24,  \
-                   _25,  \
-                   _26,  \
-                   _27,  \
-                   _28,  \
-                   _29,  \
-                   _30,  \
-                   NAME, \
-                   ... ) \
-    NAME
+#    define GET_MACRO(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, \
+                      _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, NAME, ...) \
+        NAME
 
 // 主入口宏
-#define FOR_EACH( What, T, ... )    \
-    EXPAND( GET_MACRO( __VA_ARGS__, \
-                       FOR_EACH_30, \
-                       FOR_EACH_29, \
-                       FOR_EACH_28, \
-                       FOR_EACH_27, \
-                       FOR_EACH_26, \
-                       FOR_EACH_25, \
-                       FOR_EACH_24, \
-                       FOR_EACH_23, \
-                       FOR_EACH_22, \
-                       FOR_EACH_21, \
-                       FOR_EACH_20, \
-                       FOR_EACH_19, \
-                       FOR_EACH_18, \
-                       FOR_EACH_17, \
-                       FOR_EACH_16, \
-                       FOR_EACH_15, \
-                       FOR_EACH_14, \
-                       FOR_EACH_13, \
-                       FOR_EACH_12, \
-                       FOR_EACH_11, \
-                       FOR_EACH_10, \
-                       FOR_EACH_9,  \
-                       FOR_EACH_8,  \
-                       FOR_EACH_7,  \
-                       FOR_EACH_6,  \
-                       FOR_EACH_5,  \
-                       FOR_EACH_4,  \
-                       FOR_EACH_3,  \
-                       FOR_EACH_2,  \
-                       FOR_EACH_1 )( What, T, __VA_ARGS__ ) )
+#    define FOR_EACH(What, T, ...)                                                                 \
+        EXPAND(GET_MACRO(__VA_ARGS__, FOR_EACH_30, FOR_EACH_29, FOR_EACH_28, FOR_EACH_27,          \
+                         FOR_EACH_26, FOR_EACH_25, FOR_EACH_24, FOR_EACH_23, FOR_EACH_22,          \
+                         FOR_EACH_21, FOR_EACH_20, FOR_EACH_19, FOR_EACH_18, FOR_EACH_17,          \
+                         FOR_EACH_16, FOR_EACH_15, FOR_EACH_14, FOR_EACH_13, FOR_EACH_12,          \
+                         FOR_EACH_11, FOR_EACH_10, FOR_EACH_9, FOR_EACH_8, FOR_EACH_7, FOR_EACH_6, \
+                         FOR_EACH_5, FOR_EACH_4, FOR_EACH_3, FOR_EACH_2,                           \
+                         FOR_EACH_1)(What, T, __VA_ARGS__))
 
-#define XPACK_MAKE_PAIR( T, X ) std::make_pair( #X, &T::X )
+#    define XPACK_MAKE_PAIR(T, X) std::make_pair(#X, &T::X)
 
 // 元数据存储模板
 template <typename T>
 struct XPackTraits
 {
-    static constexpr auto fields()             = delete;
+    static constexpr auto fields() = delete;
     static constexpr const char* struct_name() = delete;
 };
 
@@ -251,42 +168,33 @@ struct XPackTraits
 template <typename T>
 concept XPackStruct = requires {
     { XPackTraits<T>::struct_name() } -> std::convertible_to<const char*>;
-    {
-        XPackTraits<T>::fields()
-    } -> std::same_as<decltype( XPackTraits<T>::fields() )>;
+    { XPackTraits<T>::fields() } -> std::same_as<decltype(XPackTraits<T>::fields())>;
 };
 
 // 外部声明宏
-#define XPACK_EXT_STR( StructName, ... )                                   \
-    template <>                                                            \
-    struct XPackTraits<StructName>                                         \
-    {                                                                      \
-        static constexpr auto fields()                                     \
-        {                                                                  \
-            using T = StructName;                                          \
-            return std::make_tuple(                                        \
-                FOR_EACH( XPACK_MAKE_PAIR, T, __VA_ARGS__ ) );             \
-        }                                                                  \
-        static constexpr const char* struct_name() { return #StructName; } \
-    };
+#    define XPACK_EXT_STR(StructName, ...)                                         \
+        template <>                                                                \
+        struct XPackTraits<StructName>                                             \
+        {                                                                          \
+            static constexpr auto fields()                                         \
+            {                                                                      \
+                using T = StructName;                                              \
+                return std::make_tuple(FOR_EACH(XPACK_MAKE_PAIR, T, __VA_ARGS__)); \
+            }                                                                      \
+            static constexpr const char* struct_name() { return #StructName; }     \
+        };
 
 namespace XPACK::txt {
 
 // 前向声明 code_impl
 template <typename T>
-void code_impl( const T& obj,
-                const char* name,
-                std::string& txt,
-                bool is_root,
-                int indent_level,
-                bool compact = false );
+void code_impl(const T& obj, const char* name, std::string& txt, bool is_root, int indent_level,
+               bool compact = false);
 
 // 类型特征：判断是否是数值类型（不包括字符串和结构体）
 template <typename T>
 struct is_numeric_element
-    : std::disjunction<std::is_arithmetic<T>,
-                       std::is_same<T, char>,
-                       std::is_same<T, signed char>,
+    : std::disjunction<std::is_arithmetic<T>, std::is_same<T, char>, std::is_same<T, signed char>,
                        std::is_same<T, unsigned char>>
 {
 };
@@ -294,224 +202,148 @@ struct is_numeric_element
 // 判断是否为最内层数值数组（元素类型不是数组）
 template <typename T>
 struct is_innermost_numeric_array
-    : std::conjunction<std::is_array<T>,
-                       is_numeric_element<std::remove_extent_t<T>>>
+    : std::conjunction<std::is_array<T>, is_numeric_element<std::remove_extent_t<T>>>
 {
 };
 
 // 递归序列化多维数组
 template <typename Array>
-void serialize_array( std::stringstream& ss,
-                      const Array& arr,
-                      int indent_level,
-                      bool compact )
+void serialize_array(std::stringstream& ss, const Array& arr, int indent_level, bool compact)
 {
-    using Element               = std::remove_extent_t<Array>;
-    constexpr size_t size       = std::extent_v<Array, 0>;
+    using Element = std::remove_extent_t<Array>;
+    constexpr size_t size = std::extent_v<Array, 0>;
     constexpr bool is_innermost = is_innermost_numeric_array<Array>::value;
 
-    const std::string indent( indent_level * 4, ' ' );
+    const std::string indent(indent_level * 4, ' ');
     // const bool is_numeric = is_numeric_element<Element>::value;
 
     // 外层数组：换行+缩进
-    if ( !is_innermost )
-    {
+    if (!is_innermost) {
         ss << "{\n";
-    }
-    else
-    {
+    } else {
         ss << "{ ";  // 最内层数组：紧凑模式
     }
 
-    for ( size_t i = 0; i < size; ++i )
-    {
+    for (size_t i = 0; i < size; ++i) {
         // 元素分隔符处理
-        if ( i != 0 )
-        {
-            if ( is_innermost )
-            {
+        if (i != 0) {
+            if (is_innermost) {
                 ss << ", ";
-            }
-            else
-            {
+            } else {
                 ss << ",\n";
             }
         }
 
         // 非最内层数组元素缩进
-        if ( !is_innermost )
-        {
+        if (!is_innermost) {
             ss << indent << "    ";
         }
 
         // 递归处理元素
-        const auto& elem = arr[ i ];
-        if constexpr ( std::is_array_v<Element> )
-        {
-            serialize_array( ss,
-                             elem,
-                             is_innermost ? indent_level : indent_level + 1,
-                             compact );
-        }
-        else if constexpr ( XPackStruct<Element> )
-        {
+        const auto& elem = arr[i];
+        if constexpr (std::is_array_v<Element>) {
+            serialize_array(ss, elem, is_innermost ? indent_level : indent_level + 1, compact);
+        } else if constexpr (XPackStruct<Element>) {
             std::string nested_txt;
-            code_impl(
-                elem, nullptr, nested_txt, false, indent_level + 1, compact );
+            code_impl(elem, nullptr, nested_txt, false, indent_level + 1, compact);
             ss << nested_txt;
-        }
-        else
-        {
+        } else {
             // 基本类型处理
-            if constexpr ( std::is_same_v<Element, char>
-                           || std::is_same_v<Element, signed char>
-                           || std::is_same_v<Element, unsigned char> )
-            {
-                ss << static_cast<int>( elem );
-            }
-            else if constexpr ( std::is_same_v<Element, const char*>
-                                || std::is_same_v<Element, char*>
-                                || std::is_same_v<Element, std::string> )
-            {
-                ss << std::quoted( elem );
-            }
-            else
-            {
+            if constexpr (std::is_same_v<Element, char> || std::is_same_v<Element, signed char> ||
+                          std::is_same_v<Element, unsigned char>) {
+                ss << static_cast<int>(elem);
+            } else if constexpr (std::is_same_v<Element, const char*> ||
+                                 std::is_same_v<Element, char*> ||
+                                 std::is_same_v<Element, std::string>) {
+                ss << std::quoted(elem);
+            } else {
                 ss << elem;
             }
         }
     }
 
     // 数组闭合处理
-    if ( is_innermost )
-    {
+    if (is_innermost) {
         ss << " }";
-    }
-    else
-    {
+    } else {
         ss << "\n" << indent << "}";
     }
 }
 
 template <typename T>
-void code_impl( const T& obj,
-                const char* name,
-                std::string& txt,
-                bool is_root,
-                int indent_level,
-                bool compact )
+void code_impl(const T& obj, const char* name, std::string& txt, bool is_root, int indent_level,
+               bool compact)
 {
     std::stringstream ss;
-    const std::string indent( indent_level * 4, ' ' );
+    const std::string indent(indent_level * 4, ' ');
 
     // 结构体头
-    if ( is_root )
-    {
-        ss << indent << XPackTraits<T>::struct_name() << " " << name
-           << " = {\n";
-    }
-    else if ( !compact )
-    {
+    if (is_root) {
+        ss << indent << XPackTraits<T>::struct_name() << " " << name << " = {\n";
+    } else if (!compact) {
         ss << "{\n";
-    }
-    else
-    {
+    } else {
         ss << "{ ";  // 紧凑模式直接以 { 开头
     }
 
     // 处理字段
     constexpr auto fields = XPackTraits<T>::fields();
     std::apply(
-        [ & ]( const auto&... field )
-        {
-            ( (
-                  [ & ]<typename Field>( const Field& f )
-                  {
-                      const std::string field_indent( ( indent_level + 1 ) * 4,
-                                                      ' ' );
-                      ss << field_indent << "." << f.first << " = ";
+        [&](const auto&... field) {
+            (([&]<typename Field>(const Field& f) {
+                 const std::string field_indent((indent_level + 1) * 4, ' ');
+                 ss << field_indent << "." << f.first << " = ";
 
-                      // using MemberType =
-                      //     std::decay_t<decltype( obj.*( f.second ) )>;
+                 // using MemberType =
+                 //     std::decay_t<decltype( obj.*( f.second ) )>;
 
-                      using MemberType =
-                          std::remove_cvref_t<decltype( obj.*( f.second ) )>;
-                      if constexpr ( XPackStruct<MemberType> )
-                      {
-                          std::string nested_txt;
-                          code_impl( obj.*( f.second ),
-                                     nullptr,
-                                     nested_txt,
-                                     false,
-                                     indent_level + 1 );
-                          ss << nested_txt;
-                      }
-                      else if constexpr ( std::is_array_v<MemberType> )
-                      {
-                          serialize_array( ss,
-                                           obj.*( f.second ),
-                                           indent_level + 1,
-                                           compact );
-                      }
-                      else if constexpr ( std::is_floating_point_v<MemberType> )
-                      {
-                          ss << std::format( "{0:.4f}", obj.*( f.second ) );
-                      }
-                      else if constexpr ( std::is_same_v<MemberType,
-                                                         const char*>
-                                          || std::is_same_v<MemberType, char*>
-                                          || std::is_same_v<MemberType,
-                                                            std::string> )
-                      {
-                          // 字符串类型：添加引号
-                          ss << std::quoted( obj.*( f.second ) );
-                      }
-                      else if constexpr ( std::is_same_v<MemberType, char>
-                                          || std::is_same_v<MemberType,
-                                                            signed char>
-                                          || std::is_same_v<MemberType,
-                                                            unsigned char> )
-                      {
-                          ss << static_cast<int>( obj.*( f.second ) );
-                      }
-                      else
-                      {
-                          ss << obj.*( f.second );
-                      }
+                 using MemberType = std::remove_cvref_t<decltype(obj.*(f.second))>;
+                 if constexpr (XPackStruct<MemberType>) {
+                     std::string nested_txt;
+                     code_impl(obj.*(f.second), nullptr, nested_txt, false, indent_level + 1);
+                     ss << nested_txt;
+                 } else if constexpr (std::is_array_v<MemberType>) {
+                     serialize_array(ss, obj.*(f.second), indent_level + 1, compact);
+                 } else if constexpr (std::is_floating_point_v<MemberType>) {
+                     ss << std::format("{0:.4f}", obj.*(f.second));
+                 } else if constexpr (std::is_same_v<MemberType, const char*> ||
+                                      std::is_same_v<MemberType, char*> ||
+                                      std::is_same_v<MemberType, std::string>) {
+                     // 字符串类型：添加引号
+                     ss << std::quoted(obj.*(f.second));
+                 } else if constexpr (std::is_same_v<MemberType, char> ||
+                                      std::is_same_v<MemberType, signed char> ||
+                                      std::is_same_v<MemberType, unsigned char>) {
+                     ss << static_cast<int>(obj.*(f.second));
+                 } else {
+                     ss << obj.*(f.second);
+                 }
 
-                      if ( !compact )
-                      {
-                          ss << ",\n";
-                      }
-                      else
-                      {
-                          ss << ", ";  // 紧凑模式字段用逗号分隔
-                      }
-                  } )( field ),
-              ... );
+                 if (!compact) {
+                     ss << ",\n";
+                 } else {
+                     ss << ", ";  // 紧凑模式字段用逗号分隔
+                 }
+             })(field),
+             ...);
         },
-        fields );
+        fields);
 
     // 结构体尾
-    if ( compact )
-    {
+    if (compact) {
         // 移除最后一个 ", "
         std::string temp = ss.str();
-        if ( temp.size() >= 2 && temp.substr( temp.size() - 2 ) == ", " )
-        {
-            temp.resize( temp.size() - 2 );
+        if (temp.size() >= 2 && temp.substr(temp.size() - 2) == ", ") {
+            temp.resize(temp.size() - 2);
         }
-        ss.str( temp );
+        ss.str(temp);
         ss << " }";  // 紧凑模式闭合括号
-    }
-    else
-    {
-        const std::string closing_indent( indent_level * 4, ' ' );
+    } else {
+        const std::string closing_indent(indent_level * 4, ' ');
         ss << closing_indent << "}";
     }
 
-    if ( is_root )
-    {
+    if (is_root) {
         ss << ";";
     }
 
@@ -519,13 +351,13 @@ void code_impl( const T& obj,
 }
 
 template <typename T>
-void code( const T& obj, const char* name, std::string& txt )
+void code(const T& obj, const char* name, std::string& txt)
 {
-    code_impl( obj, name, txt, true, 0 );
+    code_impl(obj, name, txt, true, 0);
 }
 
 }  // namespace XPACK::txt
 
-#define STR_STRU( A, B ) XPACK::txt::code( A, #A, B )
+#    define STR_STRU(A, B) XPACK::txt::code(A, #A, B)
 
 #endif  // YY_HAS_CXX20

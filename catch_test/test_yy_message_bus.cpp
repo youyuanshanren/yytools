@@ -62,7 +62,11 @@ struct Img
     std::vector<int> buf;
     int id = 0;
 
-    void reset() { buf.clear(); id = 0; }
+    void reset()
+    {
+        buf.clear();
+        id = 0;
+    }
 };
 
 // 1. 基本收发：emplace 发布，lambda 回调在工作线程收到消息
@@ -407,7 +411,7 @@ TEST_CASE("message_bus pooled acquire")
     REQUIRE(wait_until([&] { return bus.pool_stats<Img>().in_use == 0; }));
 
     auto ps = bus.pool_stats<Img>();
-    REQUIRE(ps.slots == 1);      // 只开了一个槽位
+    REQUIRE(ps.slots == 1);  // 只开了一个槽位
     REQUIRE(ps.fallback == 0);
     REQUIRE(ps.recycled == 1);
     REQUIRE(bus.stats().type_mismatch == 0);
@@ -442,8 +446,8 @@ TEST_CASE("message_bus emplace uses pool and falls back")
     }));
 
     auto ps = bus.pool_stats<Img>();
-    REQUIRE(ps.slots == 2);      // 硬上限生效
-    REQUIRE(ps.fallback == 3);   // 超出部分走普通堆分配
+    REQUIRE(ps.slots == 2);     // 硬上限生效
+    REQUIRE(ps.fallback == 3);  // 超出部分走普通堆分配
     REQUIRE(bus.stats().pool_fallback == 3);
     REQUIRE(bus.stats().dropped == 0);
 
@@ -478,7 +482,7 @@ TEST_CASE("message_bus frame handle path")
     REQUIRE(last.load() == 9);  // 同一订阅串行 FIFO
     REQUIRE(wait_until([&] { return bus.pool_stats<Img>().recycled == 10; }));
     auto ps = bus.pool_stats<Img>();
-    REQUIRE(ps.in_use == 0);   // 全部归池
+    REQUIRE(ps.in_use == 0);    // 全部归池
     REQUIRE(ps.fallback == 0);  // 未超容量
     REQUIRE(bus.stats().type_mismatch == 0);
 }

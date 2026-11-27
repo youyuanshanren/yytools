@@ -23,11 +23,9 @@
 
 TEST_CASE("alloc returns properly aligned memory")
 {
-    const size_t aligns[] = { 16, 32, 64, 128, 256 };
-    for (size_t align : aligns)
-    {
-        for (size_t size : { size_t(1), size_t(64), size_t(1000), size_t(65536) })
-        {
+    const size_t aligns[] = {16, 32, 64, 128, 256};
+    for (size_t align : aligns) {
+        for (size_t size : {size_t(1), size_t(64), size_t(1000), size_t(65536)}) {
             void* p = yy::alloc(size, align);
             REQUIRE(p != nullptr);
             INFO("size=" << size << ", align=" << align);
@@ -55,11 +53,11 @@ TEST_CASE("alloc default align works")
 
 TEST_CASE("alloc rejects invalid parameters")
 {
-    CHECK(yy::alloc(0, 16) == nullptr);      // n == 0
-    CHECK(yy::alloc(100, 0) == nullptr);     // align == 0
-    CHECK(yy::alloc(100, 24) == nullptr);    // 非 2 的幂
-    CHECK(yy::alloc(100, 512) == nullptr);   // 超过 256 上限
-    CHECK(yy::alloc(100, 3) == nullptr);     // 非 2 的幂
+    CHECK(yy::alloc(0, 16) == nullptr);     // n == 0
+    CHECK(yy::alloc(100, 0) == nullptr);    // align == 0
+    CHECK(yy::alloc(100, 24) == nullptr);   // 非 2 的幂
+    CHECK(yy::alloc(100, 512) == nullptr);  // 超过 256 上限
+    CHECK(yy::alloc(100, 3) == nullptr);    // 非 2 的幂
 
     // nullptr 释放安全
     yy::free(nullptr, 0);
@@ -72,8 +70,7 @@ TEST_CASE("zalloc returns zeroed memory")
     REQUIRE(p != nullptr);
     CHECK(reinterpret_cast<uintptr_t>(p) % 64 == 0);
     bool all_zero = true;
-    for (size_t i = 0; i < 4096; ++i)
-    {
+    for (size_t i = 0; i < 4096; ++i) {
         all_zero = all_zero && (p[i] == 0);
     }
     CHECK(all_zero);
@@ -87,8 +84,7 @@ TEST_CASE("realloc keeps old data")
 {
     uint8_t* p = static_cast<uint8_t*>(yy::alloc(100));
     REQUIRE(p != nullptr);
-    for (int i = 0; i < 100; ++i)
-    {
+    for (int i = 0; i < 100; ++i) {
         p[i] = static_cast<uint8_t>(i * 3 + 1);
     }
 
@@ -96,8 +92,7 @@ TEST_CASE("realloc keeps old data")
     uint8_t* q = static_cast<uint8_t*>(yy::realloc(p, 100, 4096));
     REQUIRE(q != nullptr);
     bool keep = true;
-    for (int i = 0; i < 100; ++i)
-    {
+    for (int i = 0; i < 100; ++i) {
         keep = keep && (q[i] == static_cast<uint8_t>(i * 3 + 1));
     }
     CHECK(keep);
@@ -107,8 +102,7 @@ TEST_CASE("realloc keeps old data")
     q = static_cast<uint8_t*>(yy::realloc(q, 4096, 50));
     REQUIRE(q != nullptr);
     keep = true;
-    for (int i = 0; i < 50; ++i)
-    {
+    for (int i = 0; i < 50; ++i) {
         keep = keep && (q[i] == static_cast<uint8_t>(i * 3 + 1));
     }
     CHECK(keep);
@@ -129,16 +123,14 @@ TEST_CASE("alloc free stress pairing")
 {
     // 配对分配/释放 1000 次，验证无崩溃与复用正常
     std::vector<void*> ptrs;
-    for (int i = 0; i < 1000; ++i)
-    {
+    for (int i = 0; i < 1000; ++i) {
         size_t size = static_cast<size_t>(1 + (i % 512));
         void* p = yy::alloc(size, 16);
         REQUIRE(p != nullptr);
         memset(p, static_cast<int>(i & 0xFF), size);
         ptrs.push_back(p);
     }
-    for (size_t i = 0; i < ptrs.size(); ++i)
-    {
+    for (size_t i = 0; i < ptrs.size(); ++i) {
         yy::free(ptrs[i], static_cast<size_t>(1 + (static_cast<int>(i) % 512)));
     }
     SUCCEED("alloc/free stress pairing OK");
@@ -149,8 +141,7 @@ TEST_CASE("stl_allocator with vector")
     yy::yy_vector<int> vec;
     REQUIRE(vec.get_allocator() == yy::stl_allocator<int>());
 
-    for (int i = 0; i < 10000; ++i)
-    {
+    for (int i = 0; i < 10000; ++i) {
         vec.push_back((i * 7919) % 10000);
     }
     CHECK(vec.size() == 10000);
@@ -193,8 +184,7 @@ TEST_CASE("stl_allocator with associative containers")
     CHECK(*s.begin() == "a");
 
     yy::yy_unordered_map<int, int> um;
-    for (int i = 0; i < 100; ++i)
-    {
+    for (int i = 0; i < 100; ++i) {
         um[i] = i * i;
     }
     CHECK(um.size() == 100);

@@ -23,8 +23,7 @@ void init()
 
 void wirtelog()
 {
-    for (auto i = 0; i < 1000; ++i)
-    {
+    for (auto i = 0; i < 1000; ++i) {
         bstFatal("bFatal:%s %d", "ssss", 12334);
         bstCritica("bCritica");
         bstError("bError");

@@ -1,31 +1,34 @@
-#include <ipb/ipb.hpp>
-
-#include "module.hpp"  // 示例级 Module 封装（examples/），仅 test_module_chain 用到
-
 #include <atomic>
 #include <future>
 #include <iostream>
+#include <ipb/ipb.hpp>
 #include <memory>
 #include <thread>
 #include <typeindex>
 
-struct Msg {
+#include "module.hpp"  // 示例级 Module 封装（examples/），仅 test_module_chain 用到
+
+struct Msg
+{
     int v;
 };
-struct Other {
+
+struct Other
+{
     double x;
 };
 
 static int failures = 0;
-#define CHECK(cond)                                                          \
-    do {                                                                     \
-        if (!(cond)) {                                                       \
-            std::cerr << "FAIL line " << __LINE__ << ": " #cond "\n";        \
-            ++failures;                                                      \
-        }                                                                    \
+#define CHECK(cond)                                                   \
+    do {                                                              \
+        if (!(cond)) {                                                \
+            std::cerr << "FAIL line " << __LINE__ << ": " #cond "\n"; \
+            ++failures;                                               \
+        }                                                             \
     } while (0)
 
-static void test_sample() {
+static void test_sample()
+{
     auto p = std::make_shared<const Msg>(Msg{42});
     auto s = ipb::Sample::wrap<Msg>(p);
     CHECK(static_cast<bool>(s));
@@ -37,7 +40,8 @@ static void test_sample() {
     CHECK(s.raw() == p.get());
 }
 
-static void test_inline_pubsub() {
+static void test_inline_pubsub()
+{
     ipb::Bus bus;
     std::shared_ptr<const Msg> got;
     ipb::Subscriber<Msg> sub(bus, "t", [&](std::shared_ptr<const Msg> m) { got = m; });
@@ -48,7 +52,8 @@ static void test_inline_pubsub() {
     CHECK(bus.subscriber_count("t") == 1);
 }
 
-static void test_fanout_zerocopy() {
+static void test_fanout_zerocopy()
+{
     ipb::Bus bus;
     std::shared_ptr<const Msg> a, b;
     ipb::Subscriber<Msg> s1(bus, "f", [&](std::shared_ptr<const Msg> m) { a = m; });
@@ -61,7 +66,8 @@ static void test_fanout_zerocopy() {
     CHECK(p.use_count() >= 3);
 }
 
-static void test_queued_cross_thread() {
+static void test_queued_cross_thread()
+{
     ipb::Bus bus;
     ipb::Executor exec("test", 16);
     exec.start();
@@ -82,7 +88,8 @@ static void test_queued_cross_thread() {
     exec.stop();
 }
 
-static void test_type_mismatch() {
+static void test_type_mismatch()
+{
     ipb::Bus bus;
     int calls = 0;
     ipb::Subscriber<Msg> sub(bus, "m", [&](std::shared_ptr<const Msg>) { ++calls; });
@@ -93,7 +100,8 @@ static void test_type_mismatch() {
     CHECK(bus.stats().type_mismatch == 1);
 }
 
-static void test_unsubscribe() {
+static void test_unsubscribe()
+{
     ipb::Bus bus;
     int calls = 0;
     {
@@ -108,7 +116,8 @@ static void test_unsubscribe() {
     CHECK(bus.subscriber_count("u") == 0);
 }
 
-static void test_overflow_drop_oldest() {
+static void test_overflow_drop_oldest()
+{
     ipb::Executor exec("ov", 2, ipb::Overflow::DropOldest);
     std::atomic<int> sum{0};
     CHECK(exec.post([&] { sum += 1; }));
@@ -120,21 +129,37 @@ static void test_overflow_drop_oldest() {
     CHECK(sum.load() == 6);
 }
 
-static void test_module_chain() {
+static void test_module_chain()
+{
     ipb::Bus bus;
-    struct Src : ipb::Module {
+
+    struct Src : ipb::Module
+    {
         ipb::Publisher<Msg> out;
-        explicit Src(ipb::Bus& b) : Module(b, "src"), out(output<Msg>("a")) {}
-        void onStart() override {
+
+        explicit Src(ipb::Bus& b)
+            : Module(b, "src")
+            , out(output<Msg>("a"))
+        {
+        }
+
+        void onStart() override
+        {
             executor().post([this] { out.publish(std::make_shared<const Msg>(Msg{5})); });
         }
     };
-    struct Dst : ipb::Module {
+
+    struct Dst : ipb::Module
+    {
         std::promise<int> done;
-        explicit Dst(ipb::Bus& b) : Module(b, "dst") {
+
+        explicit Dst(ipb::Bus& b)
+            : Module(b, "dst")
+        {
             input<Msg>("a", [this](std::shared_ptr<const Msg> m) { done.set_value(m->v * 2); });
         }
     };
+
     Src src(bus);
     Dst dst(bus);
     auto f = dst.done.get_future();
@@ -145,7 +170,8 @@ static void test_module_chain() {
     dst.stop();
 }
 
-int main() {
+int main()
+{
     test_sample();
     test_inline_pubsub();
     test_fanout_zerocopy();

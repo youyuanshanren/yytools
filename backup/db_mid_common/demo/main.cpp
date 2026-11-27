@@ -1,5 +1,5 @@
 /**
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * @brief
  * @file main.cpp

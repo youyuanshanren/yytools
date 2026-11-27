@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief 解析命令行参数
@@ -47,15 +47,13 @@ inline T as(const std::string& self)
     T temp;
     return (std::istringstream(self) >> temp)
                ? temp
-               : static_cast<T>(!self.empty() && (self != "0") &&
-                                (self != "false"));
+               : static_cast<T>(!self.empty() && (self != "0") && (self != "false"));
 }
 
 template <>
 inline char as(const std::string& self)
 {
-    return self.size() == 1 ? static_cast<char>(self[0])
-                            : static_cast<char>(as<int>(self));
+    return self.size() == 1 ? static_cast<char>(self[0]) : static_cast<char>(as<int>(self));
 }
 
 template <>

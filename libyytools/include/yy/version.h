@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -29,8 +29,7 @@ namespace yy {
 class YY_API Version
 {
 public:
-    enum class FormatType : unsigned char
-    {
+    enum class FormatType : unsigned char {
         MAJ_MIN,
         // 例如 1.1
         MAJ_MIN_PAT,
@@ -73,8 +72,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit Version(int32_t major, int32_t minor, int32_t patch,
-                     int32_t build);
+    explicit Version(int32_t major, int32_t minor, int32_t patch, int32_t build);
 
     /************************************************************************
      * @brief   设置版本号
@@ -120,8 +118,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    bool setVersion(const std::string& major, const std::string& minor,
-                    const std::string& patch);
+    bool setVersion(const std::string& major, const std::string& minor, const std::string& patch);
 
     /************************************************************************
      * @brief   设置版本号
@@ -186,7 +183,7 @@ public:
      * @remarks
      * 按 major/minor/patch/build 顺序逐段比较。
      ************************************************************************/
-    static int compare( const Version& a, const Version& b );
+    static int compare(const Version& a, const Version& b);
 
     /************************************************************************
      * @brief   比较两个版本字符串
@@ -199,7 +196,7 @@ public:
      * 内部构造 Version 后比较；缺段按 0 处理，例如
      * compare( "1.2.3", "1.10.0" ) < 0、compare( "1.2", "1.2.0" ) == 0。
      ************************************************************************/
-    static int compare( const std::string& a, const std::string& b );
+    static int compare(const std::string& a, const std::string& b);
 
     /************************************************************************
      * @brief

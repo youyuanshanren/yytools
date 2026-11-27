@@ -17,8 +17,8 @@
  ************************************************************************/
 #pragma once
 
-#include <cstdio>
 #include <cstdint>
+#include <cstdio>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -61,7 +61,7 @@ struct StatInfo
  ************************************************************************/
 class YY_API file
 {
-    DELETE_COPY( file )
+    DELETE_COPY(file)
 
 public:
     file() = default;
@@ -527,7 +527,7 @@ YY_API std::string temp_dir(const std::string& parent, const std::string& prefix
  ************************************************************************/
 class TempDir
 {
-    DELETE_COPY( TempDir )
+    DELETE_COPY(TempDir)
 
 public:
     TempDir() = default;
@@ -539,8 +539,7 @@ public:
 
     ~TempDir()
     {
-        if (!_path.empty())
-        {
+        if (!_path.empty()) {
             rm_r(_path);
         }
     }
@@ -561,20 +560,16 @@ private:
  ************************************************************************/
 class TempFile
 {
-    DELETE_COPY( TempFile )
+    DELETE_COPY(TempFile)
 
 public:
     TempFile() = default;
 
-    TempFile(const std::string& dir, const std::string& prefix)
-    {
-        _path = temp_file(dir, prefix);
-    }
+    TempFile(const std::string& dir, const std::string& prefix) { _path = temp_file(dir, prefix); }
 
     ~TempFile()
     {
-        if (!_path.empty())
-        {
+        if (!_path.empty()) {
             remove_file(_path);
         }
     }
@@ -592,12 +587,10 @@ namespace detail {
 // path_join 内部实现：非空片段之间插入 '/' 分隔符
 inline void path_append(std::string& out, const char* part)
 {
-    if (part == nullptr || part[0] == '\0')
-    {
+    if (part == nullptr || part[0] == '\0') {
         return;
     }
-    if (!out.empty() && out.back() != '/')
-    {
+    if (!out.empty() && out.back() != '/') {
         out += '/';
     }
     out += part;
@@ -605,12 +598,10 @@ inline void path_append(std::string& out, const char* part)
 
 inline void path_append(std::string& out, const std::string& part)
 {
-    if (part.empty())
-    {
+    if (part.empty()) {
         return;
     }
-    if (!out.empty() && out.back() != '/')
-    {
+    if (!out.empty() && out.back() != '/') {
         out += '/';
     }
     out += part;
@@ -621,9 +612,8 @@ inline void path_join_impl(std::string&)
     // 递归终止
 }
 
-template<typename First, typename... Rest>
-inline void path_join_impl(std::string& out, const First& first,
-                           const Rest&... rest)
+template <typename First, typename... Rest>
+inline void path_join_impl(std::string& out, const First& first, const Rest&... rest)
 {
     path_append(out, first);
     path_join_impl(out, rest...);
@@ -639,7 +629,7 @@ inline void path_join_impl(std::string& out, const First& first,
  * **********************************************************************
  * @remarks 头文件内联模板实现
  ************************************************************************/
-template<typename... Args>
+template <typename... Args>
 inline std::string path_join(const Args&... args)
 {
     std::string out;

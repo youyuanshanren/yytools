@@ -21,9 +21,9 @@
 #include "yy/hash.h"
 
 #ifdef _WIN32
-#include <windows.h>
+#    include <windows.h>
 #else
-#include <sys/types.h>
+#    include <sys/types.h>
 #endif
 
 namespace yy {
@@ -37,32 +37,31 @@ namespace {
 class XorStreamCipher : public StreamCipher
 {
 public:
-    explicit XorStreamCipher(const std::string& key) : _key(key) {}
+    explicit XorStreamCipher(const std::string& key)
+        : _key(key)
+    {
+    }
 
     void transform(uint8_t* buf, size_t len, uint64_t seq) override
     {
         // 种子：key || 段序号（u64 小端显式字节组装）
         std::string seed = _key;
         uint8_t seqbuf[8];
-        for ( int i = 0; i < 8; ++i )
-        {
-            seqbuf[i] = static_cast<uint8_t>( ( seq >> ( 8 * i ) ) & 0xFF );
+        for (int i = 0; i < 8; ++i) {
+            seqbuf[i] = static_cast<uint8_t>((seq >> (8 * i)) & 0xFF);
         }
-        seed.append( reinterpret_cast<const char*>( seqbuf ), sizeof( seqbuf ) );
-        std::string ks = Sha256::digest( seed.data(), seed.size() );
+        seed.append(reinterpret_cast<const char*>(seqbuf), sizeof(seqbuf));
+        std::string ks = Sha256::digest(seed.data(), seed.size());
         size_t off = 0;
-        while ( off < len )
-        {
-            size_t n = ( ks.size() < len - off ) ? ks.size() : ( len - off );
-            for ( size_t i = 0; i < n; ++i )
-            {
-                buf[off + i] ^= static_cast<uint8_t>( ks[i] );
+        while (off < len) {
+            size_t n = (ks.size() < len - off) ? ks.size() : (len - off);
+            for (size_t i = 0; i < n; ++i) {
+                buf[off + i] ^= static_cast<uint8_t>(ks[i]);
             }
             off += n;
-            if ( off < len )
-            {
+            if (off < len) {
                 // 迭代生成后续 keystream 块
-                ks = Sha256::digest( ks.data(), ks.size() );
+                ks = Sha256::digest(ks.data(), ks.size());
             }
         }
     }
@@ -74,18 +73,16 @@ private:
 /// u32 小端写入（显式字节拆解，不依赖主机字节序）
 void put_u32le(uint8_t* p, uint32_t v)
 {
-    for ( int i = 0; i < 4; ++i )
-    {
-        p[i] = static_cast<uint8_t>( ( v >> ( 8 * i ) ) & 0xFF );
+    for (int i = 0; i < 4; ++i) {
+        p[i] = static_cast<uint8_t>((v >> (8 * i)) & 0xFF);
     }
 }
 
 /// u64 小端写入
 void put_u64le(uint8_t* p, uint64_t v)
 {
-    for ( int i = 0; i < 8; ++i )
-    {
-        p[i] = static_cast<uint8_t>( ( v >> ( 8 * i ) ) & 0xFF );
+    for (int i = 0; i < 8; ++i) {
+        p[i] = static_cast<uint8_t>((v >> (8 * i)) & 0xFF);
     }
 }
 
@@ -93,9 +90,8 @@ void put_u64le(uint8_t* p, uint64_t v)
 uint32_t get_u32le(const uint8_t* p)
 {
     uint32_t v = 0;
-    for ( int i = 0; i < 4; ++i )
-    {
-        v |= static_cast<uint32_t>( p[i] ) << ( 8 * i );
+    for (int i = 0; i < 4; ++i) {
+        v |= static_cast<uint32_t>(p[i]) << (8 * i);
     }
     return v;
 }
@@ -104,9 +100,8 @@ uint32_t get_u32le(const uint8_t* p)
 uint64_t get_u64le(const uint8_t* p)
 {
     uint64_t v = 0;
-    for ( int i = 0; i < 8; ++i )
-    {
-        v |= static_cast<uint64_t>( p[i] ) << ( 8 * i );
+    for (int i = 0; i < 8; ++i) {
+        v |= static_cast<uint64_t>(p[i]) << (8 * i);
     }
     return v;
 }
@@ -114,81 +109,74 @@ uint64_t get_u64le(const uint8_t* p)
 /// 跨平台文件定位（Windows 用 64 位接口，POSIX 用 fseeko）
 #ifdef _WIN32
 typedef long long yy_file_off_t;
+
 int file_seek(FILE* fp, yy_file_off_t off, int whence)
 {
-    return _fseeki64( fp, off, whence );
+    return _fseeki64(fp, off, whence);
 }
+
 yy_file_off_t file_tell(FILE* fp)
 {
-    return _ftelli64( fp );
+    return _ftelli64(fp);
 }
 #else
 typedef off_t yy_file_off_t;
+
 int file_seek(FILE* fp, yy_file_off_t off, int whence)
 {
-    return fseeko( fp, off, whence );
+    return fseeko(fp, off, whence);
 }
+
 yy_file_off_t file_tell(FILE* fp)
 {
-    return ftello( fp );
+    return ftello(fp);
 }
 #endif
 
 /// 获取文件大小（定位到 SEEK_END 后 ftell），失败返回 -1
 yy_file_off_t file_size(FILE* fp)
 {
-    if ( file_seek( fp, 0, SEEK_END ) != 0 )
-    {
+    if (file_seek(fp, 0, SEEK_END) != 0) {
         return -1;
     }
-    yy_file_off_t end = file_tell( fp );
-    if ( end < 0 || file_seek( fp, 0, SEEK_SET ) != 0 )
-    {
+    yy_file_off_t end = file_tell(fp);
+    if (end < 0 || file_seek(fp, 0, SEEK_SET) != 0) {
         return -1;
     }
     return end;
 }
 
 /// 分段加密主循环（不含文件开关与头回填）
-bool encrypt_segments(FILE* in, FILE* out, uint64_t plain_len,
-                      const FileCipherOptions& options, StreamCipher* cipher,
-                      Sha256& sha, std::string* err)
+bool encrypt_segments(FILE* in, FILE* out, uint64_t plain_len, const FileCipherOptions& options,
+                      StreamCipher* cipher, Sha256& sha, std::string* err)
 {
-    std::vector<uint8_t> buf( options.segment_size );
+    std::vector<uint8_t> buf(options.segment_size);
     uint64_t seq = 0;
     uint64_t done = 0;
-    while ( done < plain_len )
-    {
+    while (done < plain_len) {
         uint64_t remain = plain_len - done;
         size_t chunk = options.segment_size;
-        if ( chunk > remain )
-        {
-            chunk = static_cast<size_t>( remain );
+        if (chunk > remain) {
+            chunk = static_cast<size_t>(remain);
         }
-        if ( std::fread( buf.data(), 1, chunk, in ) != chunk )
-        {
-            if ( err )
-            {
+        if (std::fread(buf.data(), 1, chunk, in) != chunk) {
+            if (err) {
                 *err = "FileCipher: 读取输入文件失败";
             }
             return false;
         }
-        sha.update( buf.data(), chunk );
-        cipher->transform( buf.data(), chunk, seq++ );
-        if ( std::fwrite( buf.data(), 1, chunk, out ) != chunk )
-        {
-            if ( err )
-            {
+        sha.update(buf.data(), chunk);
+        cipher->transform(buf.data(), chunk, seq++);
+        if (std::fwrite(buf.data(), 1, chunk, out) != chunk) {
+            if (err) {
                 *err = "FileCipher: 写出密文失败";
             }
             return false;
         }
         done += chunk;
-        if ( options.progress && !options.progress( static_cast<size_t>( done ),
-                                                    static_cast<size_t>( plain_len ) ) )
-        {
-            if ( err )
-            {
+        if (options.progress &&
+            !options.progress(static_cast<size_t>(done), static_cast<size_t>(plain_len))) {
+            if (err) {
                 *err = "FileCipher: 加密被进度回调中止";
             }
             return false;
@@ -199,44 +187,36 @@ bool encrypt_segments(FILE* in, FILE* out, uint64_t plain_len,
 
 /// 分段解密主循环（不含文件开关与头解析、SHA 校验）
 bool decrypt_segments(FILE* in, FILE* out, uint64_t plain_len, uint32_t segment_size,
-                      const FileCipherOptions& options, StreamCipher* cipher,
-                      Sha256& sha, std::string* err)
+                      const FileCipherOptions& options, StreamCipher* cipher, Sha256& sha,
+                      std::string* err)
 {
-    std::vector<uint8_t> buf( segment_size );
+    std::vector<uint8_t> buf(segment_size);
     uint64_t seq = 0;
     uint64_t done = 0;
-    while ( done < plain_len )
-    {
+    while (done < plain_len) {
         uint64_t remain = plain_len - done;
         size_t chunk = segment_size;
-        if ( chunk > remain )
-        {
-            chunk = static_cast<size_t>( remain );
+        if (chunk > remain) {
+            chunk = static_cast<size_t>(remain);
         }
-        if ( std::fread( buf.data(), 1, chunk, in ) != chunk )
-        {
-            if ( err )
-            {
+        if (std::fread(buf.data(), 1, chunk, in) != chunk) {
+            if (err) {
                 *err = "FileCipher: 读取密文失败";
             }
             return false;
         }
-        cipher->transform( buf.data(), chunk, seq++ );
-        sha.update( buf.data(), chunk );
-        if ( std::fwrite( buf.data(), 1, chunk, out ) != chunk )
-        {
-            if ( err )
-            {
+        cipher->transform(buf.data(), chunk, seq++);
+        sha.update(buf.data(), chunk);
+        if (std::fwrite(buf.data(), 1, chunk, out) != chunk) {
+            if (err) {
                 *err = "FileCipher: 写出明文失败";
             }
             return false;
         }
         done += chunk;
-        if ( options.progress && !options.progress( static_cast<size_t>( done ),
-                                                    static_cast<size_t>( plain_len ) ) )
-        {
-            if ( err )
-            {
+        if (options.progress &&
+            !options.progress(static_cast<size_t>(done), static_cast<size_t>(plain_len))) {
+            if (err) {
                 *err = "FileCipher: 解密被进度回调中止";
             }
             return false;
@@ -250,72 +230,63 @@ bool decrypt_segments(FILE* in, FILE* out, uint64_t plain_len, uint32_t segment_
 bool FileCipher::encrypt(const std::string& in_path, const std::string& out_path,
                          const FileCipherOptions& options, std::string* err)
 {
-    auto fail = [err]( const std::string& msg ) {
-        if ( err != nullptr )
-        {
+    auto fail = [err](const std::string& msg) {
+        if (err != nullptr) {
             *err = msg;
         }
         return false;
     };
 
-    if ( options.segment_size == 0 || options.segment_size > kMaxSegmentSize )
-    {
-        return fail( "FileCipher: segment_size 非法（须满足 0 < size <= 64MB）" );
+    if (options.segment_size == 0 || options.segment_size > kMaxSegmentSize) {
+        return fail("FileCipher: segment_size 非法（须满足 0 < size <= 64MB）");
     }
 
-    FILE* in = std::fopen( in_path.c_str(), "rb" );
-    if ( in == nullptr )
-    {
-        return fail( "FileCipher: 打开输入文件失败: " + in_path );
+    FILE* in = std::fopen(in_path.c_str(), "rb");
+    if (in == nullptr) {
+        return fail("FileCipher: 打开输入文件失败: " + in_path);
     }
 
-    yy_file_off_t fsize = file_size( in );
-    if ( fsize < 0 )
-    {
-        std::fclose( in );
-        return fail( "FileCipher: 获取输入文件大小失败: " + in_path );
+    yy_file_off_t fsize = file_size(in);
+    if (fsize < 0) {
+        std::fclose(in);
+        return fail("FileCipher: 获取输入文件大小失败: " + in_path);
     }
 
-    FILE* out = std::fopen( out_path.c_str(), "wb" );
-    if ( out == nullptr )
-    {
-        std::fclose( in );
-        return fail( "FileCipher: 打开输出文件失败: " + out_path );
+    FILE* out = std::fopen(out_path.c_str(), "wb");
+    if (out == nullptr) {
+        std::fclose(in);
+        return fail("FileCipher: 打开输出文件失败: " + out_path);
     }
 
-    XorStreamCipher builtin( options.key );
-    StreamCipher* cipher = ( options.cipher != nullptr ) ? options.cipher : &builtin;
+    XorStreamCipher builtin(options.key);
+    StreamCipher* cipher = (options.cipher != nullptr) ? options.cipher : &builtin;
 
     // 写文件头（SHA256 字段先占位，最后回填）
     uint8_t header[kHeaderSize];
-    memset( header, 0, sizeof( header ) );
-    memcpy( header, kMagic, 6 );
-    put_u32le( header + 6, static_cast<uint32_t>( options.segment_size ) );
-    put_u64le( header + 10, static_cast<uint64_t>( fsize ) );
+    memset(header, 0, sizeof(header));
+    memcpy(header, kMagic, 6);
+    put_u32le(header + 6, static_cast<uint32_t>(options.segment_size));
+    put_u64le(header + 10, static_cast<uint64_t>(fsize));
 
     Sha256 sha;
-    bool ok = ( std::fwrite( header, 1, kHeaderSize, out ) == kHeaderSize ) &&
-              encrypt_segments( in, out, static_cast<uint64_t>( fsize ),
-                                options, cipher, sha, err );
-    if ( ok )
-    {
+    bool ok = (std::fwrite(header, 1, kHeaderSize, out) == kHeaderSize) &&
+              encrypt_segments(in, out, static_cast<uint64_t>(fsize), options, cipher, sha, err);
+    if (ok) {
         // 回填原始内容 SHA256（单次顺序写完成后 seek 回头部 18 字节处）
         std::string digest = sha.final();
-        ok = ( file_seek( out, 18, SEEK_SET ) == 0 ) &&
-             ( std::fwrite( digest.data(), 1, digest.size(), out ) == digest.size() ) &&
-             ( std::fflush( out ) == 0 );
-        if ( !ok && err != nullptr && err->empty() )
-        {
+        ok = (file_seek(out, 18, SEEK_SET) == 0) &&
+             (std::fwrite(digest.data(), 1, digest.size(), out) == digest.size()) &&
+             (std::fflush(out) == 0);
+        if (!ok && err != nullptr && err->empty()) {
             *err = "FileCipher: 回填 SHA256 校验字段失败";
         }
     }
 
-    std::fclose( in );
-    std::fclose( out );
-    if ( !ok )
-    {
+    std::fclose(in);
+    std::fclose(out);
+    if (!ok) {
         // 失败清理：删除半成品输出文件
-        std::remove( out_path.c_str() );
+        std::remove(out_path.c_str());
     }
     return ok;
 }
@@ -323,86 +294,73 @@ bool FileCipher::encrypt(const std::string& in_path, const std::string& out_path
 bool FileCipher::decrypt(const std::string& in_path, const std::string& out_path,
                          const FileCipherOptions& options, std::string* err)
 {
-    auto fail = [err]( const std::string& msg ) {
-        if ( err != nullptr )
-        {
+    auto fail = [err](const std::string& msg) {
+        if (err != nullptr) {
             *err = msg;
         }
         return false;
     };
 
-    FILE* in = std::fopen( in_path.c_str(), "rb" );
-    if ( in == nullptr )
-    {
-        return fail( "FileCipher: 打开输入文件失败: " + in_path );
+    FILE* in = std::fopen(in_path.c_str(), "rb");
+    if (in == nullptr) {
+        return fail("FileCipher: 打开输入文件失败: " + in_path);
     }
 
     uint8_t header[kHeaderSize];
-    if ( std::fread( header, 1, kHeaderSize, in ) != kHeaderSize ||
-         memcmp( header, kMagic, 6 ) != 0 )
-    {
-        std::fclose( in );
-        return fail( "FileCipher: 文件格式错误（magic 不匹配或头不完整）: " + in_path );
+    if (std::fread(header, 1, kHeaderSize, in) != kHeaderSize || memcmp(header, kMagic, 6) != 0) {
+        std::fclose(in);
+        return fail("FileCipher: 文件格式错误（magic 不匹配或头不完整）: " + in_path);
     }
 
-    const uint32_t segment_size = get_u32le( header + 6 );
-    const uint64_t orig_len = get_u64le( header + 10 );
+    const uint32_t segment_size = get_u32le(header + 6);
+    const uint64_t orig_len = get_u64le(header + 10);
     uint8_t expect_sha[32];
-    memcpy( expect_sha, header + 18, 32 );
+    memcpy(expect_sha, header + 18, 32);
 
-    if ( segment_size == 0 || segment_size > kMaxSegmentSize )
-    {
-        std::fclose( in );
-        return fail( "FileCipher: 头部分段大小非法" );
+    if (segment_size == 0 || segment_size > kMaxSegmentSize) {
+        std::fclose(in);
+        return fail("FileCipher: 头部分段大小非法");
     }
 
-    yy_file_off_t fsize = file_size( in );
-    if ( fsize < 0 )
-    {
-        std::fclose( in );
-        return fail( "FileCipher: 获取输入文件大小失败: " + in_path );
+    yy_file_off_t fsize = file_size(in);
+    if (fsize < 0) {
+        std::fclose(in);
+        return fail("FileCipher: 获取输入文件大小失败: " + in_path);
     }
     // 流式加密密文与明文等长，长度不符视为格式错误
-    if ( static_cast<uint64_t>( fsize ) - kHeaderSize != orig_len )
-    {
-        std::fclose( in );
-        return fail( "FileCipher: 文件长度与头部记录不符（文件可能被截断）" );
+    if (static_cast<uint64_t>(fsize) - kHeaderSize != orig_len) {
+        std::fclose(in);
+        return fail("FileCipher: 文件长度与头部记录不符（文件可能被截断）");
     }
     // file_size() 内部定位会重置读写位置，此处需重新定位到密文体起始处
-    file_seek( in, static_cast<yy_file_off_t>( kHeaderSize ), SEEK_SET );
+    file_seek(in, static_cast<yy_file_off_t>(kHeaderSize), SEEK_SET);
 
-    FILE* out = std::fopen( out_path.c_str(), "wb" );
-    if ( out == nullptr )
-    {
-        std::fclose( in );
-        return fail( "FileCipher: 打开输出文件失败: " + out_path );
+    FILE* out = std::fopen(out_path.c_str(), "wb");
+    if (out == nullptr) {
+        std::fclose(in);
+        return fail("FileCipher: 打开输出文件失败: " + out_path);
     }
 
-    XorStreamCipher builtin( options.key );
-    StreamCipher* cipher = ( options.cipher != nullptr ) ? options.cipher : &builtin;
+    XorStreamCipher builtin(options.key);
+    StreamCipher* cipher = (options.cipher != nullptr) ? options.cipher : &builtin;
 
     Sha256 sha;
-    bool ok = decrypt_segments( in, out, orig_len, segment_size,
-                                options, cipher, sha, err );
-    if ( ok )
-    {
+    bool ok = decrypt_segments(in, out, orig_len, segment_size, options, cipher, sha, err);
+    if (ok) {
         // 完成后校验 SHA256：不一致即数据损坏或密钥错误
         std::string digest = sha.final();
-        if ( digest.size() != 32 || memcmp( digest.data(), expect_sha, 32 ) != 0 )
-        {
+        if (digest.size() != 32 || memcmp(digest.data(), expect_sha, 32) != 0) {
             ok = false;
-            if ( err != nullptr )
-            {
+            if (err != nullptr) {
                 *err = "FileCipher: SHA256 校验失败，数据已损坏或密钥错误";
             }
         }
     }
 
-    std::fclose( in );
-    std::fclose( out );
-    if ( !ok )
-    {
-        std::remove( out_path.c_str() );
+    std::fclose(in);
+    std::fclose(out);
+    if (!ok) {
+        std::remove(out_path.c_str());
     }
     return ok;
 }

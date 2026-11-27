@@ -1,10 +1,10 @@
 ﻿#include <thread>
 
-#include "yy/task_thread_pool.h"
 #include "yy/debug_log.h"
+#include "yy/task_thread_pool.h"
 
 #ifdef DEFINE_MOD_NAME
-#undef DEFINE_MOD_NAME  // 头文件已给过默认值 "M"，这里覆盖为本模块名
+#    undef DEFINE_MOD_NAME  // 头文件已给过默认值 "M"，这里覆盖为本模块名
 #endif
 #define DEFINE_MOD_NAME "test_thread_pool"
 #define CATCH_CONFIG_MAIN
@@ -18,8 +18,7 @@ using namespace Matchers;
 void fun1(int slp)
 {
     printf("  hello, fun1 !  \n");
-    if (slp > 0)
-    {
+    if (slp > 0) {
         printf(" ======= fun1 sleep %d  =========  \n", slp);
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
@@ -45,8 +44,7 @@ public:
 
     static std::string Bfun(int n, std::string str, char c)
     {
-        std::cout << n << "  hello, Bfun !  " << str.c_str() << "  " << (int)c
-                  << "  " << std::endl;
+        std::cout << n << "  hello, Bfun !  " << str.c_str() << "  " << (int)c << "  " << std::endl;
         return str;
     }
 
@@ -73,8 +71,7 @@ TEST_CASE("case 1")
     pool.pushBack([]() { fun1(200); });
     pool.pushBack(f1);
 
-    for (char i = 0; i < 10; i++)
-    {
+    for (char i = 0; i < 10; i++) {
         test[i] = i;
         pool.pushBack([=]() {
             this_thread::sleep_for(chrono::microseconds(1));
@@ -87,8 +84,7 @@ TEST_CASE("case 1")
     auto ff = pool.commit(gfun{}, 0);
     auto gg = pool.commit(&A::Cfun);
 
-    for (int i = 0; i < 50; i++)
-    {
+    for (int i = 0; i < 50; i++) {
         pool.pushBack([=]() { fun1(i * 100); });
     }
 

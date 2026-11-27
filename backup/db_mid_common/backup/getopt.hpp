@@ -60,6 +60,7 @@
 #    include <stdio.h>
 #    include <stdlib.h>
 #    include <unistd.h>
+
 #    include <fstream>
 #    include <sstream>
 #endif
@@ -70,7 +71,7 @@ namespace getopt_utils {
 // string conversion
 
 template <typename T>
-inline T as(const std::string &self)
+inline T as(const std::string& self)
 {
     T t;
     return (std::istringstream(self) >> t) ? t
@@ -78,45 +79,51 @@ inline T as(const std::string &self)
 }
 
 template <>
-inline char as(const std::string &self)
+inline char as(const std::string& self)
 {
     return self.size() == 1 ? (char)(self[0]) : (char)(as<int>(self));
 }
+
 template <>
-inline signed char as(const std::string &self)
+inline signed char as(const std::string& self)
 {
     return self.size() == 1 ? (signed char)(self[0]) : (signed char)(as<int>(self));
 }
+
 template <>
-inline unsigned char as(const std::string &self)
+inline unsigned char as(const std::string& self)
 {
     return self.size() == 1 ? (unsigned char)(self[0]) : (unsigned char)(as<int>(self));
 }
 
 template <>
-inline const char *as(const std::string &self)
+inline const char* as(const std::string& self)
 {
     return self.c_str();
 }
+
 template <>
-inline std::string as(const std::string &self)
+inline std::string as(const std::string& self)
 {
     return self;
 }
 
 // token split
 
-inline size_t split(std::vector<std::string> &tokens, const std::string &self,
-                    const std::string &delimiters)
+inline size_t split(std::vector<std::string>& tokens, const std::string& self,
+                    const std::string& delimiters)
 {
     std::string str;
     tokens.clear();
-    for (auto &ch : self) {
+    for (auto& ch : self) {
         if (delimiters.find_first_of(ch) != std::string::npos) {
-            if (str.size()) tokens.push_back(str), str = "";
+            if (str.size()) {
+                tokens.push_back(str), str = "";
+            }
             tokens.push_back(std::string() + ch);
-        } else
+        } else {
             str += ch;
+        }
     }
     return str.empty() ? tokens.size() : (tokens.push_back(str), tokens.size());
 };
@@ -129,7 +136,7 @@ inline std::vector<std::string> cmdline()
     std::string arg;
 #ifdef _WIN32
     int argv;
-    auto *list = CommandLineToArgvW(GetCommandLineW(), &argv);
+    auto* list = CommandLineToArgvW(GetCommandLineW(), &argv);
     if (list) {
         for (int i = 0; i < argv; ++i) {
             std::wstring ws(list[i]);
@@ -150,7 +157,9 @@ inline std::vector<std::string> cmdline()
     }
     for (auto end = arg.size(), i = end - end; i < end; ++i) {
         auto st = i;
-        while (i < arg.size() && arg[i] != '\0') ++i;
+        while (i < arg.size() && arg[i] != '\0') {
+            ++i;
+        }
         args.push_back(arg.substr(st, i - st));
     }
 #endif
@@ -164,7 +173,7 @@ struct getopt : public std::map<std::string, std::string>
 {
     using super = std::map<std::string, std::string>;
 
-    getopt(int argc, const char **argv)
+    getopt(int argc, const char** argv)
         : super()
     {
         // reconstruct vector
@@ -173,16 +182,17 @@ struct getopt : public std::map<std::string, std::string>
             args[i] = argv[i];
         }
         // create key=value and key= args as well
-        for (auto &it : args) {
+        for (auto& it : args) {
             std::vector<std::string> tokens;
             auto size = getopt_utils::split(tokens, it, "=");
 
-            if (size == 3 && tokens[1] == "=")
+            if (size == 3 && tokens[1] == "=") {
                 (*this)[tokens[0]] = tokens[2];
-            else if (size == 2 && tokens[1] == "=")
+            } else if (size == 2 && tokens[1] == "=") {
                 (*this)[tokens[0]] = true;
-            else if (size == 1 && tokens[0] != argv[0])
+            } else if (size == 1 && tokens[0] != argv[0]) {
                 (*this)[tokens[0]] = true;
+            }
         }
         // recreate args
         while (argc--) {
@@ -190,11 +200,11 @@ struct getopt : public std::map<std::string, std::string>
         }
     }
 
-    getopt(const std::vector<std::string> &args)
+    getopt(const std::vector<std::string>& args)
         : super()
     {
-        std::vector<const char *> argv;
-        for (auto &it : args) {
+        std::vector<const char*> argv;
+        for (auto& it : args) {
             argv.push_back(it.c_str());
         }
         *this = getopt(argv.size(), argv.data());
@@ -203,17 +213,19 @@ struct getopt : public std::map<std::string, std::string>
     size_t size() const
     {
         unsigned i = 0;
-        while (has(std::to_string(i))) ++i;
+        while (has(std::to_string(i))) {
+            ++i;
+        }
         return i;
     }
 
-    bool has(const std::string &op) const { return this->find(op) != this->end(); }
+    bool has(const std::string& op) const { return this->find(op) != this->end(); }
 
     std::string str() const
     {
         std::stringstream ss;
         std::string sep;
-        for (auto &it : *this) {
+        for (auto& it : *this) {
             ss << sep << it.first << "=" << it.second;
             sep = ',';
         }
@@ -236,29 +248,28 @@ struct getopt : public std::map<std::string, std::string>
 // variadic syntax sugars {
 
 template <typename T>
-inline T getarg(const T &defaults, const char *argv)
+inline T getarg(const T& defaults, const char* argv)
 {
     static struct getopt map(getopt_utils::cmdline());
     return map.has(argv) ? getopt_utils::as<T>(map[argv]) : defaults;
 }
 
 template <typename T, typename... Args>
-inline T getarg(const T &defaults, const char *arg0, Args... argv)
+inline T getarg(const T& defaults, const char* arg0, Args... argv)
 {
     T t = getarg<T>(defaults, arg0);
     return t == defaults ? getarg<T>(defaults, argv...) : t;
 }
 
-inline const char *getarg(const char *defaults, const char *argv)
+inline const char* getarg(const char* defaults, const char* argv)
 {
     static struct getopt map(getopt_utils::cmdline());
-    return map.has(argv) ? getopt_utils::as<const char *>(map[argv]) : defaults;
+    return map.has(argv) ? getopt_utils::as<const char*>(map[argv]) : defaults;
 }
 
 template <typename... Args>
-inline const char *getarg(const char *defaults, const char *arg0, Args... argv)
+inline const char* getarg(const char* defaults, const char* arg0, Args... argv)
 {
-    const char *t = getarg(defaults, arg0);
+    const char* t = getarg(defaults, arg0);
     return t == defaults ? getarg(defaults, argv...) : t;
 }
-

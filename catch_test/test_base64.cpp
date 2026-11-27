@@ -19,11 +19,9 @@
 
 TEST_CASE("base64 encode RFC 4648 test vectors (with padding)")
 {
-    const char* plain[] = { "", "f", "fo", "foo", "foob", "fooba", "foobar" };
-    const char* expect[] = { "", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==",
-                             "Zm9vYmE=", "Zm9vYmFy" };
-    for (int i = 0; i < 7; ++i)
-    {
+    const char* plain[] = {"", "f", "fo", "foo", "foob", "fooba", "foobar"};
+    const char* expect[] = {"", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"};
+    for (int i = 0; i < 7; ++i) {
         std::string enc = yy::base64_encode(plain[i], std::string(plain[i]).size());
         INFO("plain=\"" << plain[i] << "\"");
         CHECK(enc == expect[i]);
@@ -32,13 +30,10 @@ TEST_CASE("base64 encode RFC 4648 test vectors (with padding)")
 
 TEST_CASE("base64 encode without padding")
 {
-    const char* plain[] = { "", "f", "fo", "foo", "foob", "fooba", "foobar" };
-    const char* expect[] = { "", "Zg", "Zm8", "Zm9v", "Zm9vYg",
-                             "Zm9vYmE", "Zm9vYmFy" };
-    for (int i = 0; i < 7; ++i)
-    {
-        std::string enc = yy::base64_encode(plain[i],
-                                            std::string(plain[i]).size(), false);
+    const char* plain[] = {"", "f", "fo", "foo", "foob", "fooba", "foobar"};
+    const char* expect[] = {"", "Zg", "Zm8", "Zm9v", "Zm9vYg", "Zm9vYmE", "Zm9vYmFy"};
+    for (int i = 0; i < 7; ++i) {
+        std::string enc = yy::base64_encode(plain[i], std::string(plain[i]).size(), false);
         INFO("plain=\"" << plain[i] << "\"");
         CHECK(enc == expect[i]);
     }
@@ -46,11 +41,9 @@ TEST_CASE("base64 encode without padding")
 
 TEST_CASE("base64 decode padded vectors")
 {
-    const char* encoded[] = { "", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==",
-                              "Zm9vYmE=", "Zm9vYmFy" };
-    const char* plain[] = { "", "f", "fo", "foo", "foob", "fooba", "foobar" };
-    for (int i = 0; i < 7; ++i)
-    {
+    const char* encoded[] = {"", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"};
+    const char* plain[] = {"", "f", "fo", "foo", "foob", "fooba", "foobar"};
+    for (int i = 0; i < 7; ++i) {
         std::string out;
         bool ok = yy::base64_decode(encoded[i], out);
         INFO("encoded=\"" << encoded[i] << "\"");
@@ -62,11 +55,9 @@ TEST_CASE("base64 decode padded vectors")
 TEST_CASE("base64 decode unpadded input accepted")
 {
     // 不带填充的合法输入（末组 2/3 字符）同样可解
-    const char* encoded[] = { "Zg", "Zm8", "Zm9v", "Zm9vYg",
-                              "Zm9vYmE", "Zm9vYmFy" };
-    const char* plain[] = { "f", "fo", "foo", "foob", "fooba", "foobar" };
-    for (int i = 0; i < 6; ++i)
-    {
+    const char* encoded[] = {"Zg", "Zm8", "Zm9v", "Zm9vYg", "Zm9vYmE", "Zm9vYmFy"};
+    const char* plain[] = {"f", "fo", "foo", "foob", "fooba", "foobar"};
+    for (int i = 0; i < 6; ++i) {
         std::string out;
         bool ok = yy::base64_decode(encoded[i], out);
         INFO("encoded=\"" << encoded[i] << "\"");
@@ -78,24 +69,22 @@ TEST_CASE("base64 decode unpadded input accepted")
 TEST_CASE("base64 decode rejects illegal input")
 {
     const char* bad[] = {
-        "A",        // 长度 %4 == 1
-        "Zm9vY",    // 不带填充且长度 %4 == 1
-        "A=",       // 带填充但总长非 4 的倍数
-        "A===",     // 填充超过 2 个
+        "A",      // 长度 %4 == 1
+        "Zm9vY",  // 不带填充且长度 %4 == 1
+        "A=",     // 带填充但总长非 4 的倍数
+        "A===",   // 填充超过 2 个
         "====",
-        "=",        // 仅填充
-        "AB=C",     // '=' 出现在中部
-        "Zg==x",    // '=' 非末尾
-        "A B",      // 空格
-        "AB\tCD",   // 制表符
-        "AB\nCD",   // 换行符
-        "AB*CD",    // 字母表外字符
-        "AB~CD",
-        "AB-CD",
-        "Zm9v!",    // '!'
+        "=",       // 仅填充
+        "AB=C",    // '=' 出现在中部
+        "Zg==x",   // '=' 非末尾
+        "A B",     // 空格
+        "AB\tCD",  // 制表符
+        "AB\nCD",  // 换行符
+        "AB*CD",   // 字母表外字符
+        "AB~CD",  "AB-CD",
+        "Zm9v!",  // '!'
     };
-    for (const char* s : bad)
-    {
+    for (const char* s : bad) {
         std::string out = "sentinel";
         bool ok = yy::base64_decode(s, out);
         INFO("input=\"" << s << "\"");
@@ -112,10 +101,8 @@ TEST_CASE("base64 decode empty and binary roundtrip")
 
     // 全 0..255 字节值两轮往返
     std::string binary;
-    for (int round = 0; round < 2; ++round)
-    {
-        for (int i = 0; i < 256; ++i)
-        {
+    for (int round = 0; round < 2; ++round) {
+        for (int i = 0; i < 256; ++i) {
             binary.push_back(static_cast<char>(i));
         }
     }

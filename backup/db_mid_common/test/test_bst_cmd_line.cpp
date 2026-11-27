@@ -10,8 +10,8 @@ using namespace db;
 using namespace Catch;
 using namespace Matchers;
 
-vector<string> cmd_line_group = {"/home/test.exe", "--help", "--verison",
-                                 "--depth=100", "--testversion=1.1.1"};
+vector<string> cmd_line_group = {"/home/test.exe", "--help", "--verison", "--depth=100",
+                                 "--testversion=1.1.1"};
 
 CmdLineParser parser(cmd_line_group);
 

@@ -35,7 +35,7 @@ namespace yy {
  ************************************************************************/
 class YY_API IniSettings
 {
-    DELETE_COPY( IniSettings )
+    DELETE_COPY(IniSettings)
 
 public:
     IniSettings() = default;
@@ -79,8 +79,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    std::string get_string(const std::string& key,
-                           const std::string& default_value = {}) const;
+    std::string get_string(const std::string& key, const std::string& default_value = {}) const;
 
     /************************************************************************
      * @brief   读取整数
@@ -201,8 +200,7 @@ private:
     using SectionMap = std::map<std::string, std::map<std::string, std::string>>;
 
     // "section.key" → (section, key)；无 '.' 时 section 为空（默认节）
-    static bool split_key(const std::string& key, std::string& section,
-                          std::string& name);
+    static bool split_key(const std::string& key, std::string& section, std::string& name);
 
     // 查找键值，不存在返回 nullptr
     const std::string* find_value(const std::string& key) const;

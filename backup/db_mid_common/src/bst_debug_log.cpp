@@ -51,8 +51,7 @@ constexpr char levelStr(uint32_t level)
         'T',  // Trace,
     };
 
-    if (level < Level_All)
-    {
+    if (level < Level_All) {
         return strmap[level];
     }
 
@@ -86,8 +85,7 @@ std::string_view getFileName(const char* file)
 
 void colorPrint(uint32_t level, const char* str)
 {
-    switch (level)
-    {
+    switch (level) {
         case Level_Fatal:
             printf(BOLDYELLOW "%s" RESET, str);
             break;
@@ -127,8 +125,7 @@ void colorPrint(uint32_t level, const char* str)
 
 void MessageLogger::output(const char* format, ...) const
 {
-    if (_context.level >= g_level)
-    {
+    if (_context.level >= g_level) {
         return;
     }
 
@@ -147,34 +144,28 @@ void MessageLogger::output(const char* format, ...) const
 
     // work in another thread
     auto pf = [data]() {
-        if (g_outtype != Out_User)
-        {
+        if (g_outtype != Out_User) {
             const size_t buff_size = 1024;
             thread_local char buff_local[buff_size] = {0};
-            auto len = sprintf(buff_local, " [%s][%s][%s][%c][%ld][%s:%u][%s]:",
-                               GetTimestamp(data->time_point, E_DayTimeUs),
-                               g_category.c_str(), data->context.model,
-                               levelStr(data->context.level), data->tid,
-                               getFileName(data->context.file).data(),
-                               data->context.line, data->context.function);
+            auto len = sprintf(
+                buff_local,
+                " [%s][%s][%s][%c][%ld][%s:%u][%s]:", GetTimestamp(data->time_point, E_DayTimeUs),
+                g_category.c_str(), data->context.model, levelStr(data->context.level), data->tid,
+                getFileName(data->context.file).data(), data->context.line, data->context.function);
 
-            if ((g_outtype & Out_Console) != 0)
-            {
+            if ((g_outtype & Out_Console) != 0) {
                 colorPrint(data->context.level, buff_local);
                 std::cout << data->user_str;
             }
 
-            if ((g_outtype & Out_File) != 0)
-            {
-                memcpy(buff_local + len, data->user_str.data(),
-                       data->user_str.size());
+            if ((g_outtype & Out_File) != 0) {
+                memcpy(buff_local + len, data->user_str.data(), data->user_str.size());
 
                 g_ctrl.saveMessage(buff_local, len + data->user_str.size());
             }
         }
 
-        if ((g_handle != nullptr) && ((g_outtype & Out_User) != 0))
-        {
+        if ((g_handle != nullptr) && ((g_outtype & Out_User) != 0)) {
             g_handle(data);
         }
     };
@@ -184,8 +175,7 @@ void MessageLogger::output(const char* format, ...) const
 
 void MessageLoggerCtrl::setGlobalCategory(const char* category)
 {
-    if (std::strlen(category) > 1)
-    {
+    if (std::strlen(category) > 1) {
         g_category = category;
     }
 }
@@ -203,15 +193,10 @@ void MessageLoggerCtrl::setUserMessageHandler(UserMessageHandler handle)
 void MessageLoggerCtrl::setOutType(OutType type)
 {
     g_outtype = type;
-    if ((g_outtype & Out_File) != 0)
-    {
-        auto log_exit = [](int32_t id) {
-            bstFatal("get signal %d, eixt!", id);
-        };
+    if ((g_outtype & Out_File) != 0) {
+        auto log_exit = [](int32_t id) { bstFatal("get signal %d, eixt!", id); };
         CrashExit::getCrashExit().regeditSigalWork(&g_outtype, log_exit);
-    }
-    else
-    {
+    } else {
         flush();
         CrashExit::getCrashExit().removeSigaWork(&g_outtype);
     }

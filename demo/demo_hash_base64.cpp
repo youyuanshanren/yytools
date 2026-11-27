@@ -44,18 +44,12 @@ int main()
     // 测试1: 标准测试向量（一次性静态方法）
     // ---------------------------------------------------------------
     std::cout << "\n[Test 1] One-shot standard test vectors" << std::endl;
-    std::cout << "  MD5(\"\")                = "
-              << yy::Md5::hex("", 0) << std::endl;
-    std::cout << "  MD5(\"abc\")             = "
-              << yy::Md5::hex("abc", 3) << std::endl;
-    std::cout << "  SHA1(\"\")               = "
-              << yy::Sha1::hex("", 0) << std::endl;
-    std::cout << "  SHA1(\"abc\")            = "
-              << yy::Sha1::hex("abc", 3) << std::endl;
-    std::cout << "  SHA256(\"\")             = "
-              << yy::Sha256::hex("", 0) << std::endl;
-    std::cout << "  SHA256(\"abc\")          = "
-              << yy::Sha256::hex("abc", 3) << std::endl;
+    std::cout << "  MD5(\"\")                = " << yy::Md5::hex("", 0) << std::endl;
+    std::cout << "  MD5(\"abc\")             = " << yy::Md5::hex("abc", 3) << std::endl;
+    std::cout << "  SHA1(\"\")               = " << yy::Sha1::hex("", 0) << std::endl;
+    std::cout << "  SHA1(\"abc\")            = " << yy::Sha1::hex("abc", 3) << std::endl;
+    std::cout << "  SHA256(\"\")             = " << yy::Sha256::hex("", 0) << std::endl;
+    std::cout << "  SHA256(\"abc\")          = " << yy::Sha256::hex("abc", 3) << std::endl;
 
     // ---------------------------------------------------------------
     // 测试2: 流式分段 update 与一次性结果一致
@@ -65,43 +59,35 @@ int main()
     size_t msg_len = strlen(msg);
 
     yy::Md5 md5;
-    for (size_t i = 0; i < msg_len; ++i)
-    {
+    for (size_t i = 0; i < msg_len; ++i) {
         md5.update(msg + i, 1);  // 逐字节灌入
     }
     std::cout << "  MD5 byte-by-byte  = " << md5.hex() << std::endl;
-    std::cout << "  MD5 one-shot      = "
-              << yy::Md5::hex(msg, msg_len) << std::endl;
+    std::cout << "  MD5 one-shot      = " << yy::Md5::hex(msg, msg_len) << std::endl;
 
     yy::Sha256 sha;
     size_t pos = 0;
-    while (pos < msg_len)
-    {
+    while (pos < msg_len) {
         size_t chunk = (msg_len - pos < 5) ? (msg_len - pos) : 5;  // 5 字节分段
         sha.update(msg + pos, chunk);
         pos += chunk;
     }
     std::cout << "  SHA256 chunked(5) = " << sha.hex() << std::endl;
-    std::cout << "  SHA256 one-shot   = "
-              << yy::Sha256::hex(msg, msg_len) << std::endl;
+    std::cout << "  SHA256 one-shot   = " << yy::Sha256::hex(msg, msg_len) << std::endl;
 
     // ---------------------------------------------------------------
     // 测试3: Base64 RFC 4648 标准向量
     // ---------------------------------------------------------------
     std::cout << "\n[Test 3] Base64 RFC 4648 test vectors" << std::endl;
-    const char* b64_plain[] = { "", "f", "fo", "foo", "foob", "fooba", "foobar" };
-    const char* b64_expect[] = { "", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==",
-                                 "Zm9vYmE=", "Zm9vYmFy" };
-    for (size_t i = 0; i < sizeof(b64_plain) / sizeof(b64_plain[0]); ++i)
-    {
+    const char* b64_plain[] = {"", "f", "fo", "foo", "foob", "fooba", "foobar"};
+    const char* b64_expect[] = {"", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"};
+    for (size_t i = 0; i < sizeof(b64_plain) / sizeof(b64_plain[0]); ++i) {
         std::string enc = yy::base64_encode(b64_plain[i], strlen(b64_plain[i]));
         std::string dec;
         bool ok = yy::base64_decode(enc, dec);
         std::cout << "  \"" << b64_plain[i] << "\" -> \"" << enc << "\""
-                  << " (decode " << (ok && dec == b64_plain[i] ? "OK" : "FAIL")
-                  << ")" << std::endl;
-        if (enc != b64_expect[i])
-        {
+                  << " (decode " << (ok && dec == b64_plain[i] ? "OK" : "FAIL") << ")" << std::endl;
+        if (enc != b64_expect[i]) {
             std::cout << "  !! expect \"" << b64_expect[i] << "\"" << std::endl;
         }
     }
@@ -119,22 +105,16 @@ int main()
     bool gen_ok = true;
     {
         FILE* fp = fopen(plain_path, "wb");
-        if (fp == nullptr)
-        {
+        if (fp == nullptr) {
             gen_ok = false;
-        }
-        else
-        {
+        } else {
             std::vector<uint8_t> buf(64 * 1024);
             uint32_t seed = 20261126u;
             size_t written = 0;
-            while (written < kFileSize)
-            {
-                size_t chunk = (kFileSize - written < buf.size())
-                                   ? (kFileSize - written)
-                                   : buf.size();
-                for (size_t i = 0; i < chunk; ++i)
-                {
+            while (written < kFileSize) {
+                size_t chunk =
+                    (kFileSize - written < buf.size()) ? (kFileSize - written) : buf.size();
+                for (size_t i = 0; i < chunk; ++i) {
                     buf[i] = static_cast<uint8_t>(next_rand(seed) >> 16);
                 }
                 gen_ok = gen_ok && fwrite(buf.data(), 1, chunk, fp) == chunk;
@@ -143,11 +123,9 @@ int main()
             fclose(fp);
         }
     }
-    std::cout << "  generate plain file(10MB): " << (gen_ok ? "OK" : "FAIL")
-              << std::endl;
+    std::cout << "  generate plain file(10MB): " << (gen_ok ? "OK" : "FAIL") << std::endl;
 
-    if (gen_ok)
-    {
+    if (gen_ok) {
         yy::FileCipherOptions opt;
         opt.key = "yytools-demo-key";
         opt.segment_size = 64 * 1024;
@@ -164,14 +142,13 @@ int main()
 
         std::string err;
         bool enc_ok = yy::FileCipher::encrypt(plain_path, cipher_path, opt, &err);
-        std::cout << "  encrypt: " << (enc_ok ? "OK" : "FAIL")
-                  << (enc_ok ? "" : (" err=" + err)) << std::endl;
+        std::cout << "  encrypt: " << (enc_ok ? "OK" : "FAIL") << (enc_ok ? "" : (" err=" + err))
+                  << std::endl;
 
         err.clear();
-        bool dec_ok = enc_ok && yy::FileCipher::decrypt(cipher_path, decrypt_path,
-                                                        opt, &err);
-        std::cout << "  decrypt: " << (dec_ok ? "OK" : "FAIL")
-                  << (dec_ok ? "" : (" err=" + err)) << std::endl;
+        bool dec_ok = enc_ok && yy::FileCipher::decrypt(cipher_path, decrypt_path, opt, &err);
+        std::cout << "  decrypt: " << (dec_ok ? "OK" : "FAIL") << (dec_ok ? "" : (" err=" + err))
+                  << std::endl;
 
         // 往返一致性：明文 SHA256 == 解密结果 SHA256
         std::string sha_plain;
@@ -181,12 +158,10 @@ int main()
             yy::Sha256 sp;
             std::vector<uint8_t> buf(64 * 1024);
             size_t n;
-            while (fp && (n = fread(buf.data(), 1, buf.size(), fp)) > 0)
-            {
+            while (fp && (n = fread(buf.data(), 1, buf.size(), fp)) > 0) {
                 sp.update(buf.data(), n);
             }
-            if (fp)
-            {
+            if (fp) {
                 fclose(fp);
             }
             sha_plain = sp.hex();
@@ -197,20 +172,18 @@ int main()
             yy::Sha256 sd;
             std::vector<uint8_t> buf(64 * 1024);
             size_t n;
-            while (fp && (n = fread(buf.data(), 1, buf.size(), fp)) > 0)
-            {
+            while (fp && (n = fread(buf.data(), 1, buf.size(), fp)) > 0) {
                 sd.update(buf.data(), n);
             }
-            if (fp)
-            {
+            if (fp) {
                 fclose(fp);
             }
             sha_dec = sd.hex();
         }
         std::cout << "  plain   sha256 = " << sha_plain << std::endl;
         std::cout << "  decrypt sha256 = " << sha_dec << std::endl;
-        std::cout << "  roundtrip: "
-                  << (dec_ok && sha_plain == sha_dec ? "OK" : "FAIL") << std::endl;
+        std::cout << "  roundtrip: " << (dec_ok && sha_plain == sha_dec ? "OK" : "FAIL")
+                  << std::endl;
     }
 
     // 清理临时文件
@@ -218,7 +191,6 @@ int main()
     remove(cipher_path);
     remove(decrypt_path);
 
-    std::cout << "\n=== Hash / Base64 / FileCipher demo completed! ==="
-              << std::endl;
+    std::cout << "\n=== Hash / Base64 / FileCipher demo completed! ===" << std::endl;
     return 0;
 }

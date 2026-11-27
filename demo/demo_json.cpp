@@ -33,8 +33,8 @@ int main()
     std::string name = yy::json_value(config, "device.name", std::string("unknown"));
     int baudrate = yy::json_value(config, "device.baudrate", 115200);
     bool enableLog = yy::json_value(config, "enable_log", false);
-    double gain = yy::json_value(config, "device.gain", 0.5);      // 路径不存在 -> 默认值
-    int nameAsInt = yy::json_value(config, "device.name", 0);      // 类型不符 -> 默认值
+    double gain = yy::json_value(config, "device.gain", 0.5);  // 路径不存在 -> 默认值
+    int nameAsInt = yy::json_value(config, "device.name", 0);  // 类型不符 -> 默认值
     std::cout << "  device.name: " << name << std::endl;
     std::cout << "  device.baudrate: " << baudrate << std::endl;
     std::cout << "  enable_log: " << enableLog << std::endl;
@@ -61,7 +61,8 @@ int main()
     bool badOk = yy::json_parse("{ \"device\": }", bad, &badErr);
     std::cout << "  parse ok: " << badOk << std::endl;
     std::cout << "  err: " << badErr << std::endl;
-    std::cout << "  invalid json rejected: " << std::boolalpha << !badOk << std::noboolalpha << std::endl;
+    std::cout << "  invalid json rejected: " << std::boolalpha << !badOk << std::noboolalpha
+              << std::endl;
     std::cout << std::endl;
 
     std::cout << "=== Json Utilities demo completed! ===" << std::endl;

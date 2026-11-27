@@ -19,11 +19,10 @@ int main()
         int order = 0;
         {
             yy::ScopeGuard g1([&order] {
-                std::cout << "  g1 run at scope exit, order=" << ++order
-                          << std::endl;
+                std::cout << "  g1 run at scope exit, order=" << ++order << std::endl;
             });
-            auto g2 = yy::defer(
-                [&order] { std::cout << "  g2 run, order=" << ++order << std::endl; });
+            auto g2 =
+                yy::defer([&order] { std::cout << "  g2 run, order=" << ++order << std::endl; });
             std::cout << "  both guards registered" << std::endl;
             g2.dismiss();
             std::cout << "  g2 dismissed (will not run)" << std::endl;
@@ -39,19 +38,16 @@ int main()
         rng.seed(42);
         const uint64_t first = rng.next_u64();
         rng.seed(42);
-        std::cout << "  seed(42) reproducible: "
-                  << (rng.next_u64() == first ? "yes" : "no") << std::endl;
+        std::cout << "  seed(42) reproducible: " << (rng.next_u64() == first ? "yes" : "no")
+                  << std::endl;
         std::cout << "  rand_u32() = " << yy::rand_u32() << std::endl;
         std::cout << "  rand_range(1, 6) x8:";
-        for (int i = 0; i < 8; ++i)
-        {
+        for (int i = 0; i < 8; ++i) {
             std::cout << " " << yy::rand_range(1, 6);
         }
         std::cout << std::endl;
-        std::cout << "  rand_double(0.0, 1.0) = " << yy::rand_double(0.0, 1.0)
-                  << std::endl;
-        std::cout << "  rand_bool() = " << ( yy::rand_bool() ? "true" : "false" )
-                  << std::endl;
+        std::cout << "  rand_double(0.0, 1.0) = " << yy::rand_double(0.0, 1.0) << std::endl;
+        std::cout << "  rand_bool() = " << (yy::rand_bool() ? "true" : "false") << std::endl;
     }
     std::cout << std::endl;
 
@@ -59,30 +55,29 @@ int main()
     std::cout << "[Test 3] UUID v4" << std::endl;
     {
         std::set<std::string> uniq;
-        for (int i = 0; i < 3; ++i)
-        {
+        for (int i = 0; i < 3; ++i) {
             const std::string u = yy::uuid_generate();
-            uniq.insert( u );
-            std::cout << "  uuid = " << u << " (valid: "
-                      << ( yy::is_uuid( u ) ? "yes" : "no" ) << ")" << std::endl;
+            uniq.insert(u);
+            std::cout << "  uuid = " << u << " (valid: " << (yy::is_uuid(u) ? "yes" : "no") << ")"
+                      << std::endl;
         }
         std::cout << "  uniqueness: " << uniq.size() << "/3" << std::endl;
-        std::cout << "  is_uuid(\"not-a-uuid\") = "
-                  << ( yy::is_uuid( "not-a-uuid" ) ? "yes" : "no" ) << std::endl;
+        std::cout << "  is_uuid(\"not-a-uuid\") = " << (yy::is_uuid("not-a-uuid") ? "yes" : "no")
+                  << std::endl;
     }
     std::cout << std::endl;
 
     // 测试4: BitArray 位图
     std::cout << "[Test 4] BitArray" << std::endl;
     {
-        yy::BitArray bits( 70 );
-        bits.set( 0 );
-        bits.set( 3 );
-        bits.set( 69 );
+        yy::BitArray bits(70);
+        bits.set(0);
+        bits.set(3);
+        bits.set(69);
         std::cout << "  size=" << bits.size() << " count=" << bits.count()
-                  << " test(3)=" << ( bits.test( 3 ) ? "1" : "0" )
-                  << " [64]=" << ( bits[ 64 ] ? "1" : "0" ) << std::endl;
-        bits.set( 3, false );
+                  << " test(3)=" << (bits.test(3) ? "1" : "0") << " [64]=" << (bits[64] ? "1" : "0")
+                  << std::endl;
+        bits.set(3, false);
         std::cout << "  after clear bit3: count=" << bits.count() << std::endl;
         bits.set_all();
         std::cout << "  set_all: count=" << bits.count() << std::endl;
@@ -95,14 +90,14 @@ int main()
     std::cout << "[Test 5] Version compare" << std::endl;
     {
         std::cout << "  compare(\"1.2.3\", \"1.10.0\") = "
-                  << yy::Version::compare( "1.2.3", "1.10.0" )
-                  << "  (缺段/逐段数值比较)" << std::endl;
-        std::cout << "  compare(\"1.2\", \"1.2.0\") = "
-                  << yy::Version::compare( "1.2", "1.2.0" ) << std::endl;
-        std::cout << "  compare(\"2.0\", \"1.9.9\") = "
-                  << yy::Version::compare( "2.0", "1.9.9" ) << std::endl;
-        std::cout << "  compare(\"5\", \"0.9\") = "
-                  << yy::Version::compare( "5", "0.9" ) << std::endl;
+                  << yy::Version::compare("1.2.3", "1.10.0") << "  (缺段/逐段数值比较)"
+                  << std::endl;
+        std::cout << "  compare(\"1.2\", \"1.2.0\") = " << yy::Version::compare("1.2", "1.2.0")
+                  << std::endl;
+        std::cout << "  compare(\"2.0\", \"1.9.9\") = " << yy::Version::compare("2.0", "1.9.9")
+                  << std::endl;
+        std::cout << "  compare(\"5\", \"0.9\") = " << yy::Version::compare("5", "0.9")
+                  << std::endl;
     }
     std::cout << std::endl;
 

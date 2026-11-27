@@ -20,7 +20,8 @@ namespace ipb {
 // 因此模块内部状态无需加锁。
 // 请在派生类对象仍存活时显式调用 stop()；析构函数只丢弃未执行任务
 // 而不排空（此时派生类成员已经析构，再跑回调就是悬垂访问）。
-class Module {
+class Module
+{
 public:
     Module(Bus& bus, std::string name, std::size_t queueCapacity = 1024);
     virtual ~Module();
@@ -29,25 +30,29 @@ public:
 
     void start();
     void stop();
+
     const std::string& name() const { return name_; }
 
 protected:
     template <class T>
-    void input(const std::string& topic,
-               std::function<void(std::shared_ptr<const T>)> cb) {
+    void input(const std::string& topic, std::function<void(std::shared_ptr<const T>)> cb)
+    {
         auto sub = std::make_shared<Subscriber<T>>(bus_, topic, std::move(cb), executor_);
         subs_.push_back(std::static_pointer_cast<void>(sub));
     }
 
     template <class T>
-    Publisher<T> output(const std::string& topic) {
+    Publisher<T> output(const std::string& topic)
+    {
         return Publisher<T>(bus_, topic);
     }
 
     virtual void onStart() {}
+
     virtual void onStop() {}
 
     Executor& executor() { return executor_; }
+
     Bus& bus() { return bus_; }
 
 private:

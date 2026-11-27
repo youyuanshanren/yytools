@@ -11,9 +11,9 @@
  * **********************************************************************
  * @remarks
  ************************************************************************/
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -29,12 +29,10 @@ namespace {
 bool write_file(const char* path, const std::string& content)
 {
     FILE* fp = fopen(path, "wb");
-    if (fp == nullptr)
-    {
+    if (fp == nullptr) {
         return false;
     }
-    bool ok = content.empty() ||
-              fwrite(content.data(), 1, content.size(), fp) == content.size();
+    bool ok = content.empty() || fwrite(content.data(), 1, content.size(), fp) == content.size();
     fclose(fp);
     return ok;
 }
@@ -43,10 +41,8 @@ bool write_file(const char* path, const std::string& content)
 std::string read_file(const char* path, bool* ok = nullptr)
 {
     FILE* fp = fopen(path, "rb");
-    if (fp == nullptr)
-    {
-        if (ok != nullptr)
-        {
+    if (fp == nullptr) {
+        if (ok != nullptr) {
             *ok = false;
         }
         return "";
@@ -54,13 +50,11 @@ std::string read_file(const char* path, bool* ok = nullptr)
     std::string out;
     char buf[4096];
     size_t n;
-    while ((n = fread(buf, 1, sizeof(buf), fp)) > 0)
-    {
+    while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) {
         out.append(buf, n);
     }
     fclose(fp);
-    if (ok != nullptr)
-    {
+    if (ok != nullptr) {
         *ok = true;
     }
     return out;
@@ -72,8 +66,7 @@ std::string make_pseudo_random(size_t len)
     std::string out;
     out.reserve(len);
     uint32_t seed = 1234567u;
-    while (out.size() < len)
-    {
+    while (out.size() < len) {
         seed = seed * 1664525u + 1013904223u;
         out.push_back(static_cast<char>((seed >> 16) & 0xFF));
     }
@@ -90,9 +83,8 @@ const char* kDecrypt = "yy_test_decrypt.bin";
 TEST_CASE("file cipher roundtrip with various sizes")
 {
     // 覆盖：空文件、1 字节、单段、恰好一段、一段余一字节、跨多段
-    const size_t sizes[] = { 0, 1, 100, 4096, 4097, 4096 * 3 + 123 };
-    for (size_t size : sizes)
-    {
+    const size_t sizes[] = {0, 1, 100, 4096, 4097, 4096 * 3 + 123};
+    for (size_t size : sizes) {
         std::string content = (size == 0) ? "" : make_pseudo_random(size);
         REQUIRE(write_file(kPlain, content));
 
@@ -110,10 +102,8 @@ TEST_CASE("file cipher roundtrip with various sizes")
         REQUIRE(cipher.size() == yy::FileCipher::kHeaderSize + size);
         CHECK(memcmp(cipher.data(), yy::FileCipher::kMagic, 6) == 0);
         // 密文体 != 明文（非平凡加密）
-        if (size > 0)
-        {
-            CHECK(memcmp(cipher.data() + yy::FileCipher::kHeaderSize,
-                         content.data(), size) != 0);
+        if (size > 0) {
+            CHECK(memcmp(cipher.data() + yy::FileCipher::kHeaderSize, content.data(), size) != 0);
         }
 
         err.clear();
@@ -256,8 +246,7 @@ public:
     void transform(uint8_t* buf, size_t len, uint64_t seq) override
     {
         (void)seq;
-        for (size_t i = 0; i < len; ++i)
-        {
+        for (size_t i = 0; i < len; ++i) {
             buf[i] ^= 0x5A;
         }
     }
@@ -285,12 +274,11 @@ TEST_CASE("file cipher with custom StreamCipher injection")
     REQUIRE(ok);
     std::string expect_cipher;
     expect_cipher.reserve(content.size());
-    for (char c : content)
-    {
+    for (char c : content) {
         expect_cipher.push_back(static_cast<char>(static_cast<uint8_t>(c) ^ 0x5A));
     }
-    CHECK(memcmp(cipher_data.data() + yy::FileCipher::kHeaderSize,
-                 expect_cipher.data(), content.size()) == 0);
+    CHECK(memcmp(cipher_data.data() + yy::FileCipher::kHeaderSize, expect_cipher.data(),
+                 content.size()) == 0);
 
     // 同一注入实现解密往返
     yy::FileCipherOptions dec_opt;
@@ -312,12 +300,10 @@ TEST_CASE("file cipher invalid inputs")
 
     // 输入文件不存在
     std::string err;
-    CHECK_FALSE(yy::FileCipher::encrypt("yy_test_no_such_file.bin", kCipher,
-                                        opt, &err));
+    CHECK_FALSE(yy::FileCipher::encrypt("yy_test_no_such_file.bin", kCipher, opt, &err));
     CHECK_FALSE(err.empty());
     err.clear();
-    CHECK_FALSE(yy::FileCipher::decrypt("yy_test_no_such_file.bin", kDecrypt,
-                                        opt, &err));
+    CHECK_FALSE(yy::FileCipher::decrypt("yy_test_no_such_file.bin", kDecrypt, opt, &err));
     CHECK_FALSE(err.empty());
 
     // 非法 segment_size

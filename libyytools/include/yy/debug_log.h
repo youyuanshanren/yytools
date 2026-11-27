@@ -22,17 +22,17 @@
 #include "yy/global_macro.h"
 
 #ifdef _MSC_VER
-#define CHECK_PRINT( A, B )
+#    define CHECK_PRINT(A, B)
 #else
-#define CHECK_PRINT( A, B ) __attribute__( ( format( printf, ( A ), ( B ) ) ) )
+#    define CHECK_PRINT(A, B) __attribute__((format(printf, (A), (B))))
 #endif
 
 #ifndef FILE_BASE_NAME_
-#define FILE_BASE_NAME_ __FILE__
+#    define FILE_BASE_NAME_ __FILE__
 #endif
 
 #ifndef DEFINE_MOD_NAME
-#define DEFINE_MOD_NAME "M"
+#    define DEFINE_MOD_NAME "M"
 #endif
 
 namespace yy {
@@ -40,8 +40,7 @@ namespace yy {
 /************************************************************************
  * @enum MsgLevel
  ************************************************************************/
-enum MsgLevel : uint8_t
-{
+enum MsgLevel : uint8_t {
     Level_None = 0,  // Level_Emergency 未使用
 
     Level_Fatal,
@@ -59,20 +58,18 @@ enum MsgLevel : uint8_t
 /************************************************************************
  * @enum
  ************************************************************************/
-enum OutType : uint8_t
-{
-    Out_Console        = 0x01,
-    Out_File           = 0x02,
-    Out_User           = 0x04,
+enum OutType : uint8_t {
+    Out_Console = 0x01,
+    Out_File = 0x02,
+    Out_User = 0x04,
     Out_ConsoleAndFile = Out_Console | Out_File,
-    Out_All            = Out_Console | Out_File | Out_User,
+    Out_All = Out_Console | Out_File | Out_User,
 };
 
 /************************************************************************
  * @enum
  ************************************************************************/
-enum NameType : uint8_t
-{
+enum NameType : uint8_t {
     Name_Fixed,      /*!< 例如 install.log，文件大小无限制 */
     Name_FixedOrder, /*!< 例如 install_0.log install_1.log */
     Name_Date,       /*!< 例如 pes_20221124.log，文件大小无限制*/
@@ -81,23 +78,22 @@ enum NameType : uint8_t
 
 struct MsgLogCfg
 {
-    std::string file_path;        /*!< 日志文件路径 */
-    std::string file_name_prefix; /*!< 文件名前缀字符串 */
-    NameType name_type =
-        Name_DateTime;          /*!< 若类型 == Name_Fixed，
-                                 * setChangeFileType,setMaxFileSize,setMaxFilesNum
-                                 * 不生效 */
-    uint64_t max_file_size = 0; /*!< 日志文件最大大小，字节*/
-    uint32_t max_files_num = 1; /*!< 日志文件最大数量 */
+    std::string file_path;              /*!< 日志文件路径 */
+    std::string file_name_prefix;       /*!< 文件名前缀字符串 */
+    NameType name_type = Name_DateTime; /*!< 若类型 == Name_Fixed，
+                                         * setChangeFileType,setMaxFileSize,setMaxFilesNum
+                                         * 不生效 */
+    uint64_t max_file_size = 0;         /*!< 日志文件最大大小，字节*/
+    uint32_t max_files_num = 1;         /*!< 日志文件最大数量 */
 };
 
 struct MessageLogContext
 {
-    const char* model    = nullptr;
-    const char* file     = nullptr;
+    const char* model = nullptr;
+    const char* file = nullptr;
     const char* function = nullptr;
-    uint32_t level       = 0;
-    uint32_t line        = 0;
+    uint32_t level = 0;
+    uint32_t line = 0;
 };
 
 struct OutputData
@@ -114,7 +110,7 @@ using OutputDataPtr = std::shared_ptr<OutputData>;
 /************************************************************************
  * @brief   用户自定义打印重定向
  ************************************************************************/
-using UserMessageHandler = void ( * )( OutputDataPtr ptr );
+using UserMessageHandler = void (*)(OutputDataPtr ptr);
 
 /************************************************************************
  * @brief   MessageLoggerCtrl
@@ -132,7 +128,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static void setOutType( OutType type );
+    static void setOutType(OutType type);
 
     /************************************************************************
      * @brief   设置全局类别
@@ -141,7 +137,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static void setGlobalCategory( const char* category );
+    static void setGlobalCategory(const char* category);
 
     /************************************************************************
      * @brief   设置日志级别
@@ -150,7 +146,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static void setLevel( MsgLevel level );
+    static void setLevel(MsgLevel level);
 
     /************************************************************************
      * @brief   设置日志配置
@@ -159,7 +155,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static void setMsgLogCfg( MsgLogCfg& cfg );
+    static void setMsgLogCfg(MsgLogCfg& cfg);
 
     /************************************************************************
      * @brief
@@ -184,7 +180,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static void setUserMessageHandler( UserMessageHandler handle );
+    static void setUserMessageHandler(UserMessageHandler handle);
 };
 
 /************************************************************************
@@ -192,20 +188,17 @@ public:
  ************************************************************************/
 class YY_API MessageLogger
 {
-    DELETE_COPY_MOVE( MessageLogger )
+    DELETE_COPY_MOVE(MessageLogger)
 
 public:
     constexpr MessageLogger()
-        : _context( {} )
+        : _context({})
     {
     }
 
-    constexpr MessageLogger( uint32_t level,
-                             const char* file,
-                             uint32_t line,
-                             const char* function,
-                             const char* name )
-        : _context( { name, file, function, level, line } )
+    constexpr MessageLogger(uint32_t level, const char* file, uint32_t line, const char* function,
+                            const char* name)
+        : _context({name, file, function, level, line})
     {
     }
 
@@ -217,11 +210,11 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void output( const char* format, ... ) const CHECK_PRINT( 2, 3 );
+    void output(const char* format, ...) const CHECK_PRINT(2, 3);
 
     // void output(const std::iostream& fs);
 
-    void noDebug( const char* /*unused*/, ... ) const CHECK_PRINT( 2, 3 ) {}
+    void noDebug(const char* /*unused*/, ...) const CHECK_PRINT(2, 3) {}
 
 private:
     MessageLogContext _context;
@@ -229,118 +222,86 @@ private:
 
 }  // namespace yy
 
-#define yyLogLevel   yy::MessageLoggerCtrl::setLevel
+#define yyLogLevel yy::MessageLoggerCtrl::setLevel
 
 #define yyUserHandle yy::MessageLoggerCtrl::setUserMessageHandler
 
-#define yyFatal                          \
-    yy::MessageLogger( yy::Level_Fatal,  \
-                       FILE_BASE_NAME_,  \
-                       __LINE__,         \
-                       __FUNCTION__,     \
-                       DEFINE_MOD_NAME ) \
+#define yyFatal                                                                                  \
+    yy::MessageLogger(yy::Level_Fatal, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define yyCritica                         \
-    yy::MessageLogger( yy::Level_Critica, \
-                       FILE_BASE_NAME_,   \
-                       __LINE__,          \
-                       __FUNCTION__,      \
-                       DEFINE_MOD_NAME )  \
+#define yyCritica                                                                                  \
+    yy::MessageLogger(yy::Level_Critica, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define yyError                          \
-    yy::MessageLogger( yy::Level_Error,  \
-                       FILE_BASE_NAME_,  \
-                       __LINE__,         \
-                       __FUNCTION__,     \
-                       DEFINE_MOD_NAME ) \
+#define yyError                                                                                  \
+    yy::MessageLogger(yy::Level_Error, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define yyWarning                         \
-    yy::MessageLogger( yy::Level_Warning, \
-                       FILE_BASE_NAME_,   \
-                       __LINE__,          \
-                       __FUNCTION__,      \
-                       DEFINE_MOD_NAME )  \
+#define yyWarning                                                                                  \
+    yy::MessageLogger(yy::Level_Warning, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define yyNotice                         \
-    yy::MessageLogger( yy::Level_Notice, \
-                       FILE_BASE_NAME_,  \
-                       __LINE__,         \
-                       __FUNCTION__,     \
-                       DEFINE_MOD_NAME ) \
+#define yyNotice                                                                                  \
+    yy::MessageLogger(yy::Level_Notice, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define yyInfo                           \
-    yy::MessageLogger( yy::Level_Info,   \
-                       FILE_BASE_NAME_,  \
-                       __LINE__,         \
-                       __FUNCTION__,     \
-                       DEFINE_MOD_NAME ) \
+#define yyInfo                                                                                  \
+    yy::MessageLogger(yy::Level_Info, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define yyDebug                          \
-    yy::MessageLogger( yy::Level_Debug,  \
-                       FILE_BASE_NAME_,  \
-                       __LINE__,         \
-                       __FUNCTION__,     \
-                       DEFINE_MOD_NAME ) \
+#define yyDebug                                                                                  \
+    yy::MessageLogger(yy::Level_Debug, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define yyTrace                          \
-    yy::MessageLogger( yy::Level_Trace,  \
-                       FILE_BASE_NAME_,  \
-                       __LINE__,         \
-                       __FUNCTION__,     \
-                       DEFINE_MOD_NAME ) \
+#define yyTrace                                                                                  \
+    yy::MessageLogger(yy::Level_Trace, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
 
 #define No_DEBUG_MACRO \
-    while ( false )    \
+    while (false)      \
     yy::MessageLogger().noDebug
 
-#if defined( No_Any_Output )
-#define No_Fatal_Output
-#define No_Critica_Output
-#define No_Error_Output
-#define No_Warning_Output
-#define No_Notice_Output
-#define No_Info_Output
-#define No_Debug_Output
-#define No_Trace_Output
+#if defined(No_Any_Output)
+#    define No_Fatal_Output
+#    define No_Critica_Output
+#    define No_Error_Output
+#    define No_Warning_Output
+#    define No_Notice_Output
+#    define No_Info_Output
+#    define No_Debug_Output
+#    define No_Trace_Output
 #endif
 
-#if defined( No_Fatal_Output )
-#undef yyFatal
-#define yyFatal No_DEBUG_MACRO
+#if defined(No_Fatal_Output)
+#    undef yyFatal
+#    define yyFatal No_DEBUG_MACRO
 #endif
 
-#if defined( No_Critica_Output )
-#undef yyCritica
-#define yyCritica No_DEBUG_MACRO
+#if defined(No_Critica_Output)
+#    undef yyCritica
+#    define yyCritica No_DEBUG_MACRO
 #endif
 
-#if defined( No_Error_Output )
-#undef yyError
-#define yyError No_DEBUG_MACRO
+#if defined(No_Error_Output)
+#    undef yyError
+#    define yyError No_DEBUG_MACRO
 #endif
 
-#if defined( No_Warning_Output )
-#undef yyWarning
-#define yyWarning No_DEBUG_MACRO
+#if defined(No_Warning_Output)
+#    undef yyWarning
+#    define yyWarning No_DEBUG_MACRO
 #endif
 
-#if defined( No_Notice_Output )
-#undef yyNotice
-#define yyNotice No_DEBUG_MACRO
+#if defined(No_Notice_Output)
+#    undef yyNotice
+#    define yyNotice No_DEBUG_MACRO
 #endif
 
-#if defined( No_Info_Output )
-#undef yyInfo
-#define yyInfo No_DEBUG_MACRO
+#if defined(No_Info_Output)
+#    undef yyInfo
+#    define yyInfo No_DEBUG_MACRO
 #endif
 
-#if defined( No_Debug_Output ) || !defined( DEBUG )
-#undef yyDebug
-#define yyDebug No_DEBUG_MACRO
+#if defined(No_Debug_Output) || !defined(DEBUG)
+#    undef yyDebug
+#    define yyDebug No_DEBUG_MACRO
 #endif
 
-#if defined( No_Trace_Output )
-#undef yyTrace
-#define yyTrace No_DEBUG_MACRO
+#if defined(No_Trace_Output)
+#    undef yyTrace
+#    define yyTrace No_DEBUG_MACRO
 #endif

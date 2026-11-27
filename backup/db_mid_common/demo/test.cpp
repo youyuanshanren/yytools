@@ -9,6 +9,8 @@
  * \date   2020-10-15
  *******************************************************************************/
 
+#include "test.h"
+
 #include <sys/syscall.h>
 #include <unistd.h>
 
@@ -16,7 +18,6 @@
 #include <random>
 
 #include "bst_debug_message.h"
-#include "test.h"
 
 using namespace db;
 using namespace std;
@@ -88,39 +89,33 @@ int CShareMemoryTest()
     int err = 0;
     CShareMemory shareM;
     auto shmptr = shareM.Init(MEM_KEY, SIZE);
-    if (shmptr == nullptr)
-    {
+    if (shmptr == nullptr) {
         return -1;
     }
 
-    printf("parent:pid is %d,share memory from %lx to %lx \n", getpid(),
-           (unsigned long)shmptr, (unsigned long)((char*)shmptr + SIZE));
+    printf("parent:pid is %d,share memory from %lx to %lx \n", getpid(), (unsigned long)shmptr,
+           (unsigned long)((char*)shmptr + SIZE));
 
     int a = 0;
-    if (shareM.IsCreate())
-    {
+    if (shareM.IsCreate()) {
         printf("father write:");
         std::cin >> err;
         TestData* pDate = (TestData*)(shmptr);
 
         printf("father write begin:=========\n");
-        while (a < 50000)
-        {
+        while (a < 50000) {
             static bool b = true;
             //            a++;
             //            pDate->a += 1;
             //            pDate->b -= 1;
             //            pDate->c += 100.111222;
 
-            if (b)
-            {
+            if (b) {
                 pDate->d1.b = 0xaaaabbbbcccdddd;
                 pDate->d2.b = 0xaaaabbbbcccdddd;
                 pDate->d3.b = 0xaaaabbbbcccdddd;
                 pDate->d4.b = 0xaaaabbbbcccdddd;
-            }
-            else
-            {
+            } else {
                 pDate->d1.b = 0;
                 pDate->d2.b = 0;
                 pDate->d3.b = 0;
@@ -132,40 +127,32 @@ int CShareMemoryTest()
             // pDate->a, pDate->b, pDate->c );
             // usleep( 10 );
         }
-    }
-    else
-    {
+    } else {
         printf("child read:\n");
         std::cin >> err;
-        if (err < 100)
-        {
+        if (err < 100) {
             TestData* pDate = (TestData*)(shmptr);
             printf("child read begin:=========\n");
-            while (a < 500000)
-            {
+            while (a < 500000) {
                 // a++;
 
                 auto d1 = pDate->d1.b;
-                if ((d1 != 0) && (d1 != 0xaaaabbbbcccdddd))
-                {
+                if ((d1 != 0) && (d1 != 0xaaaabbbbcccdddd)) {
                     printf("b1:0x%llx\n", d1);
                 }
 
                 auto d2 = pDate->d2.b;
-                if ((d2 != 0) && (d2 != 0xaaaabbbbcccdddd))
-                {
+                if ((d2 != 0) && (d2 != 0xaaaabbbbcccdddd)) {
                     printf("b2:0x%llx\n", d2);
                 }
 
                 auto d3 = pDate->d3.b;
-                if ((d3 != 0) && (d3 != 0xaaaabbbbcccdddd))
-                {
+                if ((d3 != 0) && (d3 != 0xaaaabbbbcccdddd)) {
                     printf("b3:0x%llx\n", d3);
                 }
 
                 auto d4 = pDate->d4.b;
-                if ((d4 != 0) && (d4 != 0xaaaabbbbcccdddd))
-                {
+                if ((d4 != 0) && (d4 != 0xaaaabbbbcccdddd)) {
                     printf("b:0x%llx\n", d4);
                 }
 
@@ -188,10 +175,8 @@ int CShareMemoryTest()
 void fun1(int slp)
 {
     printf("  hello, fun1 !  %ld\n", syscall(SYS_gettid));
-    if (slp > 0)
-    {
-        printf(" ======= fun1 sleep %d  =========  %ld\n", slp,
-               syscall(SYS_gettid));
+    if (slp > 0) {
+        printf(" ======= fun1 sleep %d  =========  %ld\n", slp, syscall(SYS_gettid));
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 }
@@ -210,15 +195,14 @@ class A
 public:
     static int Afun(int n = 0)
     {
-        std::cout << n << "  hello, Afun !  " << syscall(SYS_gettid)
-                  << std::endl;
+        std::cout << n << "  hello, Afun !  " << syscall(SYS_gettid) << std::endl;
         return n;
     }
 
     static std::string Bfun(int n, std::string str, char c)
     {
-        std::cout << n << "  hello, Bfun !  " << str.c_str() << "  " << (int)c
-                  << "  " << syscall(SYS_gettid) << std::endl;
+        std::cout << n << "  hello, Bfun !  " << str.c_str() << "  " << (int)c << "  "
+                  << syscall(SYS_gettid) << std::endl;
         return str;
     }
 
@@ -252,14 +236,12 @@ int TaskThreadPoolTest()
     pool.PushBack([]() { fun1(200); });
     pool.PushBack(f1);
 
-    for (char i = 0; i < 10; i++)
-    {
+    for (char i = 0; i < 10; i++) {
         test[i] = i;
         pool.PushBack([=]() {
             this_thread::sleep_for(chrono::microseconds(1));
             auto str = to_string(i);
-            cout << "\n tid:" << syscall(SYS_gettid) << " " << str << " "
-                 << test << endl;
+            cout << "\n tid:" << syscall(SYS_gettid) << " " << str << " " << test << endl;
         });
     }
     this_thread::sleep_for(chrono::microseconds(100));
@@ -267,8 +249,7 @@ int TaskThreadPoolTest()
     auto ff = pool.commit(gfun{}, 0);
     auto gg = pool.commit(&A::Cfun);
 
-    for (int i = 0; i < 50; i++)
-    {
+    for (int i = 0; i < 50; i++) {
         pool.PushBack([=]() { fun1(i * 100); });
     }
 
@@ -300,8 +281,7 @@ int QueueTimerTest()
         time++;
         auto nowtime = GetNowMs();
         MSG_OUT("time1 timeout time:[%d],[%ld]", time, nowtime);
-        if (time > 10)
-        {
+        if (time > 10) {
             t1.Stop();
             bwait = false;
         }
@@ -320,8 +300,7 @@ int QueueTimerTest()
         num += 55;
         static long last = 0;
         auto now1 = GetNowMs();
-        MSG_OUT("time3 timeout :%ld, timernum:[%d], [%ld]", now1, num * 1000,
-                now1 - last);
+        MSG_OUT("time3 timeout :%ld, timernum:[%d], [%ld]", now1, num * 1000, now1 - last);
         last = now1;
         t1.Restart();
         t3.Start(num);
@@ -337,24 +316,21 @@ int QueueTimerTest()
 
 int CmdLineParserTest()
 {
-    vector<string> cmd_line_group = {"/home/test.exe", "--help", "--verison",
-                                     "--depth=100", "--testversion=1.1.1"};
+    vector<string> cmd_line_group = {"/home/test.exe", "--help", "--verison", "--depth=100",
+                                     "--testversion=1.1.1"};
 
     CmdLineParser parser(cmd_line_group);
 
-    if (parser.has("--help"))
-    {
+    if (parser.has("--help")) {
         MSG_OUT("has --help");
     }
 
-    if (parser.has("--depth"))
-    {
+    if (parser.has("--depth")) {
         int depth = atoi(parser["--depth"].c_str());
         MSG_OUT("has depth:%d", depth);
     }
 
-    if (parser.has("--testversion"))
-    {
+    if (parser.has("--testversion")) {
         auto& str = parser["--testversion"];
         MSG_OUT("has testversion:%s", str.c_str());
     }

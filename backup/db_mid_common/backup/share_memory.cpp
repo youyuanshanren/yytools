@@ -1,5 +1,4 @@
 #include "share_memory.h"
-#include "debug_message.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -12,7 +11,9 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-//#include <pthread.h>
+
+#include "debug_message.h"
+// #include <pthread.h>
 
 struct ShareMemoryLockInfo
 {
@@ -20,32 +21,31 @@ struct ShareMemoryLockInfo
     pthread_mutexattr_t lock_attr;
 };
 
-CShareMemory::~CShareMemory() { Release(); }
+CShareMemory::~CShareMemory()
+{
+    Release();
+}
 
-void* CShareMemory::Init( const char* name, size_t size )
+void* CShareMemory::Init(const char* name, size_t size)
 {
     _buffSize = size;
     _name = name;
 
     // check file exist
-    if ( ( _fd = shm_open( name, O_CREAT | O_RDWR | O_EXCL, 0666 ) ) < 0 )
-    {
-        MSG_OUT( "shm_open error:%s\n", strerror( errno ) );
+    if ((_fd = shm_open(name, O_CREAT | O_RDWR | O_EXCL, 0666)) < 0) {
+        MSG_OUT("shm_open error:%s\n", strerror(errno));
         _bCreate = false;
 
-        if ( ( _fd = shm_open( name, O_CREAT | O_RDWR, 0666 ) ) < 0 )
-        {
-            MSG_OUT( "shmget error:%s\n", strerror( errno ) );
+        if ((_fd = shm_open(name, O_CREAT | O_RDWR, 0666)) < 0) {
+            MSG_OUT("shmget error:%s\n", strerror(errno));
             return nullptr;
         }
     }
 
-    ftruncate( _fd, _buffSize );
-    if ( ( _shmptr = mmap( nullptr, _buffSize, PROT_READ | PROT_WRITE,
-               MAP_SHARED, _fd, 0 ) )
-         < (void*) 0 )
-    {
-        MSG_OUT( "mmap error:%s\n", strerror( errno ) );
+    ftruncate(_fd, _buffSize);
+    if ((_shmptr = mmap(nullptr, _buffSize, PROT_READ | PROT_WRITE, MAP_SHARED, _fd, 0)) <
+        (void*)0) {
+        MSG_OUT("mmap error:%s\n", strerror(errno));
         return nullptr;
     }
 
@@ -72,13 +72,12 @@ bool CShareMemory::Release()
     //        pthread_mutexattr_destroy( &_lock->lock_attr );
     //    }
 
-    if ( ( munmap( _shmptr, _buffSize ) < 0 ) )
-    {
-        MSG_OUT( "munmap error:%s\n", strerror( errno ) );
+    if ((munmap(_shmptr, _buffSize) < 0)) {
+        MSG_OUT("munmap error:%s\n", strerror(errno));
         return false;
     }
 
     // delete sharememory
-    shm_unlink( _name.c_str() );
+    shm_unlink(_name.c_str());
     return true;
 }

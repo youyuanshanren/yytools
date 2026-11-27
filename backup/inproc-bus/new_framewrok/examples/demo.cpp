@@ -4,13 +4,12 @@
 //   创建 Bus（配置工作线程数）→ subscribe 写回调 → 多线程 publish →
 //   回调内重入发布 → 类型不匹配 → 退订 → 统计 → close。
 
-#include <nbus/nbus.hpp>
-
 #include <atomic>
 #include <chrono>
 #include <future>
 #include <iostream>
 #include <memory>
+#include <nbus/nbus.hpp>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -20,11 +19,15 @@ using namespace std::chrono_literals;
 
 // 轮询等待异步条件成立（演示用，生产代码可用 promise/条件变量）
 template <class Pred>
-static void wait_until(Pred pred) {
-    while (!pred()) std::this_thread::sleep_for(1ms);
+static void wait_until(Pred pred)
+{
+    while (!pred()) {
+        std::this_thread::sleep_for(1ms);
+    }
 }
 
-int main() {
+int main()
+{
     // ------------------------------------------------------------------
     // 1. 创建主对象：4 个工作线程，每订阅最多缓存 1024 条待处理消息。
     //    之后所有操作都只针对 bus 这一个对象。
@@ -46,7 +49,9 @@ int main() {
     // ------------------------------------------------------------------
     auto sub = bus.subscribe<int>("sensor", [&](std::shared_ptr<const int> v) {
         (void)v;
-        if (received.fetch_add(1) + 1 == kTotal) done.set_value();
+        if (received.fetch_add(1) + 1 == kTotal) {
+            done.set_value();
+        }
     });
 
     // ------------------------------------------------------------------
@@ -71,7 +76,9 @@ int main() {
             }
         });
     }
-    for (auto& th : pubs) th.join();
+    for (auto& th : pubs) {
+        th.join();
+    }
     done_f.wait();
     std::cout << "sensor 收到 " << received.load() << "/" << kTotal << " 条\n";
 
@@ -115,9 +122,8 @@ int main() {
     // ------------------------------------------------------------------
     // 9. 回调抛异常：总线截获并计入 callback_errors，不影响其他订阅。
     // ------------------------------------------------------------------
-    auto boom_sub = bus.subscribe<int>("boom", [](std::shared_ptr<const int>) {
-        throw std::runtime_error("callback error");
-    });
+    auto boom_sub = bus.subscribe<int>(
+        "boom", [](std::shared_ptr<const int>) { throw std::runtime_error("callback error"); });
     bus.emplace<int>("boom", 0);
 
     // 等待所有异步回调落定，再读取统计

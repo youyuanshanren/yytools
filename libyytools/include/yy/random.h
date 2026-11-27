@@ -39,10 +39,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    Random()
-    {
-        seed();
-    }
+    Random() { seed(); }
 
     /************************************************************************
      * @brief   重新播种
@@ -52,17 +49,14 @@ public:
      * @remarks
      * 指定相同 s 可获得可复现的随机序列，便于测试与仿真回放。
      ************************************************************************/
-    void seed( uint64_t s = 0 )
+    void seed(uint64_t s = 0)
     {
-        if ( s == 0 )
-        {
+        if (s == 0) {
             std::random_device rd;
-            s = ( static_cast<uint64_t>( rd() ) << 32 )
-                ^ static_cast<uint64_t>( rd() )
-                ^ static_cast<uint64_t>(
-                    std::chrono::steady_clock::now().time_since_epoch().count() );
+            s = (static_cast<uint64_t>(rd()) << 32) ^ static_cast<uint64_t>(rd()) ^
+                static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
         }
-        _engine.seed( s );
+        _engine.seed(s);
     }
 
     /************************************************************************
@@ -73,10 +67,7 @@ public:
      * @remarks
      * 取 64 位输出的高 32 位（mt19937_64 高位质量更好）。
      ************************************************************************/
-    uint32_t next_u32()
-    {
-        return static_cast<uint32_t>( _engine() >> 32 );
-    }
+    uint32_t next_u32() { return static_cast<uint32_t>(_engine() >> 32); }
 
     /************************************************************************
      * @brief   生成 64 位无符号随机数
@@ -85,10 +76,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    uint64_t next_u64()
-    {
-        return _engine();
-    }
+    uint64_t next_u64() { return _engine(); }
 
     /************************************************************************
      * @brief   生成区间内均匀分布的随机数
@@ -103,35 +91,29 @@ public:
      * 整型/浮点重载之间的二义性（如 uniform(3, 3)）。
      ************************************************************************/
     template <typename A, typename B>
-    auto uniform( A min_v, B max_v ) -> std::conditional_t<
-        std::is_floating_point<A>::value || std::is_floating_point<B>::value,
-        double, int64_t>
+    auto uniform(A min_v, B max_v)
+        -> std::conditional_t<std::is_floating_point<A>::value || std::is_floating_point<B>::value,
+                              double, int64_t>
     {
-        static_assert( std::is_arithmetic<A>::value
-                           && std::is_arithmetic<B>::value,
-                       "uniform() requires arithmetic arguments" );
-        using return_t = std::conditional_t<
-            std::is_floating_point<A>::value || std::is_floating_point<B>::value,
-            double, int64_t>;
-        return_t lo = static_cast<return_t>( min_v );
-        return_t hi = static_cast<return_t>( max_v );
-        if ( lo > hi )
-        {
-            std::swap( lo, hi );
+        static_assert(std::is_arithmetic<A>::value && std::is_arithmetic<B>::value,
+                      "uniform() requires arithmetic arguments");
+        using return_t =
+            std::conditional_t<std::is_floating_point<A>::value || std::is_floating_point<B>::value,
+                               double, int64_t>;
+        return_t lo = static_cast<return_t>(min_v);
+        return_t hi = static_cast<return_t>(max_v);
+        if (lo > hi) {
+            std::swap(lo, hi);
         }
-        if constexpr ( std::is_floating_point<return_t>::value )
-        {
-            std::uniform_real_distribution<double> dist( lo, hi );
-            return dist( _engine );
-        }
-        else
-        {
-            if ( lo == hi )
-            {
+        if constexpr (std::is_floating_point<return_t>::value) {
+            std::uniform_real_distribution<double> dist(lo, hi);
+            return dist(_engine);
+        } else {
+            if (lo == hi) {
                 return lo;
             }
-            std::uniform_int_distribution<int64_t> dist( lo, hi );
-            return dist( _engine );
+            std::uniform_int_distribution<int64_t> dist(lo, hi);
+            return dist(_engine);
         }
     }
 
@@ -144,8 +126,8 @@ public:
      ************************************************************************/
     bool boolean()
     {
-        std::uniform_int_distribution<int> dist( 0, 1 );
-        return dist( _engine ) != 0;
+        std::uniform_int_distribution<int> dist(0, 1);
+        return dist(_engine) != 0;
     }
 
 private:
@@ -198,9 +180,9 @@ inline uint64_t rand_u64()
  * **********************************************************************
  * @remarks
  ************************************************************************/
-inline int64_t rand_range( int64_t min_v, int64_t max_v )
+inline int64_t rand_range(int64_t min_v, int64_t max_v)
 {
-    return thread_random().uniform( min_v, max_v );
+    return thread_random().uniform(min_v, max_v);
 }
 
 /************************************************************************
@@ -212,9 +194,9 @@ inline int64_t rand_range( int64_t min_v, int64_t max_v )
  * **********************************************************************
  * @remarks
  ************************************************************************/
-inline double rand_double( double min_v, double max_v )
+inline double rand_double(double min_v, double max_v)
 {
-    return thread_random().uniform( min_v, max_v );
+    return thread_random().uniform(min_v, max_v);
 }
 
 /************************************************************************

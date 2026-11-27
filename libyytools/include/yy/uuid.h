@@ -35,27 +35,25 @@ namespace yy {
  ************************************************************************/
 inline std::string uuid_generate()
 {
-    uint8_t bytes[ 16 ];
+    uint8_t bytes[16];
     const uint64_t r1 = rand_u64();
     const uint64_t r2 = rand_u64();
-    std::memcpy( bytes, &r1, sizeof( r1 ) );
-    std::memcpy( bytes + 8, &r2, sizeof( r2 ) );
+    std::memcpy(bytes, &r1, sizeof(r1));
+    std::memcpy(bytes + 8, &r2, sizeof(r2));
 
     // 置位 version = 4、variant = 10xx（RFC 4122）
-    bytes[ 6 ] = static_cast<uint8_t>( ( bytes[ 6 ] & 0x0F ) | 0x40 );
-    bytes[ 8 ] = static_cast<uint8_t>( ( bytes[ 8 ] & 0x3F ) | 0x80 );
+    bytes[6] = static_cast<uint8_t>((bytes[6] & 0x0F) | 0x40);
+    bytes[8] = static_cast<uint8_t>((bytes[8] & 0x3F) | 0x80);
 
     static const char* hex_digits = "0123456789abcdef";
     std::string out;
-    out.reserve( 36 );
-    for ( int i = 0; i < 16; ++i )
-    {
-        if ( i == 4 || i == 6 || i == 8 || i == 10 )
-        {
-            out.push_back( '-' );
+    out.reserve(36);
+    for (int i = 0; i < 16; ++i) {
+        if (i == 4 || i == 6 || i == 8 || i == 10) {
+            out.push_back('-');
         }
-        out.push_back( hex_digits[ bytes[ i ] >> 4 ] );
-        out.push_back( hex_digits[ bytes[ i ] & 0x0F ] );
+        out.push_back(hex_digits[bytes[i] >> 4]);
+        out.push_back(hex_digits[bytes[i] & 0x0F]);
     }
     return out;
 }
@@ -69,25 +67,18 @@ inline std::string uuid_generate()
  * **********************************************************************
  * @remarks
  ************************************************************************/
-inline bool is_uuid( std::string_view str )
+inline bool is_uuid(std::string_view str)
 {
-    if ( str.size() != 36 )
-    {
+    if (str.size() != 36) {
         return false;
     }
-    for ( size_t i = 0; i < str.size(); ++i )
-    {
-        const char c = str[ i ];
-        if ( i == 8 || i == 13 || i == 18 || i == 23 )
-        {
-            if ( c != '-' )
-            {
+    for (size_t i = 0; i < str.size(); ++i) {
+        const char c = str[i];
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (c != '-') {
                 return false;
             }
-        }
-        else if ( !( ( c >= '0' && c <= '9' ) || ( c >= 'a' && c <= 'f' )
-                     || ( c >= 'A' && c <= 'F' ) ) )
-        {
+        } else if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
             return false;
         }
     }

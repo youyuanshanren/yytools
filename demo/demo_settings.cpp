@@ -14,8 +14,7 @@ int main()
 
     // RAII 临时目录隔离演示区
     fs::TempDir work(".", "yy_demo_cfg_");
-    if (!work.ok())
-    {
+    if (!work.ok()) {
         std::cout << "create temp dir failed" << std::endl;
         return 1;
     }
@@ -56,8 +55,7 @@ int main()
         std::cout << "  save to deep dir: " << cfg.save() << std::endl;
         std::cout << "  contains addr: " << cfg.contains("addr") << std::endl;
         cfg.remove_key("addr");
-        std::cout << "  after remove contains(0): " << cfg.contains("addr")
-                  << std::endl;
+        std::cout << "  after remove contains(0): " << cfg.contains("addr") << std::endl;
     }
 
     // 测试3: SaveFile 原子事务写入
@@ -70,16 +68,14 @@ int main()
         sf.open(target);
         sf.write("v1-content");
         std::cout << "  commit v1: " << sf.commit() << std::endl;
-        std::cout << "  content: '" << fs::file(target, 'r').read_all()
-                  << "'" << std::endl;
+        std::cout << "  content: '" << fs::file(target, 'r').read_all() << "'" << std::endl;
 
         // 覆盖写入 v2：rename 原子替换
         SaveFile sf2;
         sf2.open(target);
         sf2.write("v2-content-updated");
         std::cout << "  commit v2: " << sf2.commit() << std::endl;
-        std::cout << "  content: '" << fs::file(target, 'r').read_all()
-                  << "'" << std::endl;
+        std::cout << "  content: '" << fs::file(target, 'r').read_all() << "'" << std::endl;
 
         // 不 commit 直接析构：目标文件保持 v2 原样
         {
@@ -87,8 +83,8 @@ int main()
             sf3.open(target);
             sf3.write("broken-content");
         }  // sf3 析构自动 cancel
-        std::cout << "  no-commit destroy, content still: '"
-                  << fs::file(target, 'r').read_all() << "'" << std::endl;
+        std::cout << "  no-commit destroy, content still: '" << fs::file(target, 'r').read_all()
+                  << "'" << std::endl;
     }
 
     // 测试4: LockFile 防重复启动
@@ -100,12 +96,10 @@ int main()
         std::cout << "  first try_lock: " << lock1.try_lock() << std::endl;
 
         LockFile lock2(lock_path);
-        std::cout << "  second try_lock (should be 0): " << lock2.try_lock()
-                  << std::endl;
+        std::cout << "  second try_lock (should be 0): " << lock2.try_lock() << std::endl;
 
         lock1.unlock();
-        std::cout << "  after unlock, third try_lock: " << lock2.try_lock()
-                  << std::endl;
+        std::cout << "  after unlock, third try_lock: " << lock2.try_lock() << std::endl;
         lock2.unlock();
 
         // 陈旧锁抢占：伪造一个已退出进程（pid 不存在）持有的锁
@@ -114,8 +108,7 @@ int main()
             f.write("999999999 1000000000\n");
         }
         LockFile lock3(lock_path);
-        std::cout << "  steal stale lock (dead pid): " << lock3.try_lock()
-                  << std::endl;
+        std::cout << "  steal stale lock (dead pid): " << lock3.try_lock() << std::endl;
         lock3.unlock();
     }
 

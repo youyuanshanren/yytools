@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -60,31 +60,26 @@ struct PosixShareMemoryData
 
         // check file exist
         _fd = shm_open(name, O_CREAT | O_RDWR | O_EXCL, gReadWriteFlag);
-        if (_fd < 0)
-        {
+        if (_fd < 0) {
             bstWarning("shm_open error:%s", strerror(errno));
             _bCreate = false;
 
             _fd = shm_open(name, O_CREAT | O_RDWR, gReadWriteFlag);
-            if (_fd < 0)
-            {
+            if (_fd < 0) {
                 bstError("shmget error:%s", strerror(errno));
                 return nullptr;
             }
         }
 
         ftruncate(_fd, TO_ULONG(_buffSize));
-        _shmptr = mmap(nullptr, _buffSize, PROT_READ | PROT_WRITE, MAP_SHARED,
-                       _fd, 0);
+        _shmptr = mmap(nullptr, _buffSize, PROT_READ | PROT_WRITE, MAP_SHARED, _fd, 0);
 
-        if (_shmptr == MAP_FAILED)
-        {
+        if (_shmptr == MAP_FAILED) {
             bstError("mmap error:%s", strerror(errno));
             return nullptr;
         }
 
-        if (_shmptr != nullptr)
-        {
+        if (_shmptr != nullptr) {
             auto shm_exit = [this](int) { release(); };
             CrashExit::getCrashExit().regeditSigalWork(this, shm_exit);
         }
@@ -94,13 +89,11 @@ struct PosixShareMemoryData
 
     void release()
     {
-        if (_shmptr == nullptr)
-        {
+        if (_shmptr == nullptr) {
             return;
         }
 
-        if ((munmap(_shmptr, _buffSize) < 0))
-        {
+        if ((munmap(_shmptr, _buffSize) < 0)) {
             bstError("munmap error:%s", strerror(errno));
             return;
         }
@@ -133,7 +126,8 @@ std::mutex PosixShareMemoryData::mMutex;
 
 PosixShareMemory::PosixShareMemory()
     : DATA_NEW_UNIQUE(PosixShareMemory)
-{}
+{
+}
 
 PosixShareMemory::~PosixShareMemory() = default;
 
@@ -181,28 +175,24 @@ struct SysvShareMemoryData
         _shmid = shmget(key, _buffSize, gReadWriteFlag | IPC_CREAT | IPC_EXCL);
 
         // parent
-        if (_shmid < 0)
-        {
+        if (_shmid < 0) {
             bstError("shmget error:%s", strerror(errno));
             _bCreate = false;
             _shmid = shmget(key, _buffSize, gReadWriteFlag | IPC_CREAT);
 
-            if (_shmid < 0)
-            {
+            if (_shmid < 0) {
                 bstError("shmget error:%s", strerror(errno));
                 return nullptr;
             }
         }
         _shmptr = shmat(_shmid, nullptr, 0);
 
-        if (_shmptr == SHM_FAILED)
-        {
+        if (_shmptr == SHM_FAILED) {
             bstError("shmat error:%s", strerror(errno));
             return nullptr;
         }
 
-        if (_shmptr != nullptr)
-        {
+        if (_shmptr != nullptr) {
             auto shm_exit = [this](int) { release(); };
             CrashExit::getCrashExit().regeditSigalWork(this, shm_exit);
         }
@@ -212,13 +202,11 @@ struct SysvShareMemoryData
 
     void release()
     {
-        if (_shmptr == nullptr)
-        {
+        if (_shmptr == nullptr) {
             return;
         }
 
-        if ((shmctl(_shmid, IPC_RMID, nullptr) < 0))
-        {
+        if ((shmctl(_shmid, IPC_RMID, nullptr) < 0)) {
             bstError("shmctl error:%s", strerror(errno));
             // return;
         }
@@ -243,7 +231,8 @@ struct SysvShareMemoryData
 
 SysvShareMemory::SysvShareMemory()
     : DATA_NEW_UNIQUE(SysvShareMemory)
-{}
+{
+}
 
 SysvShareMemory::~SysvShareMemory() = default;
 

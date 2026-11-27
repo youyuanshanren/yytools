@@ -17,10 +17,8 @@ using namespace db;
 void fun1(int slp)
 {
     printf("  hello, fun1 !  %ld\n", syscall(SYS_gettid));
-    if (slp > 0)
-    {
-        printf(" ======= fun1 sleep %d  =========  %ld\n", slp,
-               syscall(SYS_gettid));
+    if (slp > 0) {
+        printf(" ======= fun1 sleep %d  =========  %ld\n", slp, syscall(SYS_gettid));
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 }
@@ -39,15 +37,14 @@ class A
 public:
     static int Afun(int n = 0)
     {
-        std::cout << n << "  hello, Afun !  " << syscall(SYS_gettid)
-                  << std::endl;
+        std::cout << n << "  hello, Afun !  " << syscall(SYS_gettid) << std::endl;
         return n;
     }
 
     static std::string Bfun(int n, std::string str, char c)
     {
-        std::cout << n << "  hello, Bfun !  " << str.c_str() << "  " << (int)c
-                  << "  " << syscall(SYS_gettid) << std::endl;
+        std::cout << n << "  hello, Bfun !  " << str.c_str() << "  " << (int)c << "  "
+                  << syscall(SYS_gettid) << std::endl;
         return str;
     }
 
@@ -76,8 +73,7 @@ TEST(thread, case1)
     pool.pushBack([]() { fun1(200); });
     pool.pushBack(f1);
 
-    for (char i = 0; i < 10; i++)
-    {
+    for (char i = 0; i < 10; i++) {
         test[i] = i;
         pool.pushBack([=]() {
             this_thread::sleep_for(chrono::microseconds(1));
@@ -90,8 +86,7 @@ TEST(thread, case1)
     auto ff = pool.commit(gfun{}, 0);
     auto gg = pool.commit(&A::Cfun);
 
-    for (int i = 0; i < 50; i++)
-    {
+    for (int i = 0; i < 50; i++) {
         pool.pushBack([=]() { fun1(i * 100); });
     }
 

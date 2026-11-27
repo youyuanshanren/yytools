@@ -1,8 +1,8 @@
 ﻿#include <atomic>
 #include <thread>
 
-#include "yy/timer.h"
 #include "yy/debug_simple.h"
+#include "yy/timer.h"
 
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"

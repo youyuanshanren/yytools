@@ -62,8 +62,7 @@ namespace yy {
  * **********************************************************************
  * @remarks
  ************************************************************************/
-enum class TextEncoding : unsigned char
-{
+enum class TextEncoding : unsigned char {
     Unknown,   ///< 未知/无法判定
     ASCII,     ///< 纯 ASCII（0x00~0x7F）
     UTF8,      ///< UTF-8（无 BOM）
@@ -82,7 +81,7 @@ enum class TextEncoding : unsigned char
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API const char* encoding_name( TextEncoding enc );
+YY_API const char* encoding_name(TextEncoding enc);
 
 /************************************************************************
  * @brief   检测内存数据的文本编码
@@ -95,7 +94,7 @@ YY_API const char* encoding_name( TextEncoding enc );
  * 纯启发式检测，无法 100% 准确（如短 GBK 文本与 UTF-8 存在字节级歧义），
  * 策略见文件头 remarks。
  ************************************************************************/
-YY_API TextEncoding detect( const char* data, size_t len );
+YY_API TextEncoding detect(const char* data, size_t len);
 
 /************************************************************************
  * @brief   检测文件头部（前 64KB）的文本编码
@@ -105,7 +104,7 @@ YY_API TextEncoding detect( const char* data, size_t len );
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API TextEncoding detect_file( const std::string& path );
+YY_API TextEncoding detect_file(const std::string& path);
 
 /************************************************************************
  * @brief   编码转换
@@ -122,8 +121,7 @@ YY_API TextEncoding detect_file( const std::string& path );
  * 支持组合：UTF8↔GBK、UTF8↔UTF16LE/BE、Latin1↔UTF8，以及各编码与
  * ASCII 的互转。Android 上仅支持 Latin1/ASCII↔UTF8 手工路径，其余返回 false。
  ************************************************************************/
-YY_API bool convert( const std::string& in, std::string& out,
-                     TextEncoding from, TextEncoding to,
-                     std::string* err = nullptr );
+YY_API bool convert(const std::string& in, std::string& out, TextEncoding from, TextEncoding to,
+                    std::string* err = nullptr);
 
 }  // namespace yy

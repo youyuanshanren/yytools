@@ -40,8 +40,7 @@ class CSignalSlot
 public:
     static CSignalSlot& GetSignalSlot();
 
-    void Connect(uint sigId, Task& task,
-                 TaskThreadPool* p = &GET_THREAD_POOL());
+    void Connect(uint sigId, Task& task, TaskThreadPool* p = &GET_THREAD_POOL());
     void Emit(uint sigid);
     void Emit(const SigalIdList& sigList);
 
@@ -73,8 +72,7 @@ public:
 
     void emit(Args&&... args)
     {
-        for (auto& slot : slots_)
-        {
+        for (auto& slot : slots_) {
             slot(std::forward<Args>(args)...);
         }
     }

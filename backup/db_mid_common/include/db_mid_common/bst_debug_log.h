@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -36,8 +36,7 @@ namespace db {
 /************************************************************************
  * @enum MsgLevel
  ************************************************************************/
-enum MsgLevel : uint8_t
-{
+enum MsgLevel : uint8_t {
     Level_None = 0,  // Level_Emergency no used
 
     Level_Fatal,
@@ -55,8 +54,7 @@ enum MsgLevel : uint8_t
 /************************************************************************
  * @enum
  ************************************************************************/
-enum OutType : uint8_t
-{
+enum OutType : uint8_t {
     Out_Console = 0x01,
     Out_File = 0x02,
     Out_User = 0x04,
@@ -67,8 +65,7 @@ enum OutType : uint8_t
 /************************************************************************
  * @enum
  ************************************************************************/
-enum NameType : uint8_t
-{
+enum NameType : uint8_t {
     Name_Fixed,      /*!< e.g install.log, Unlimited file size */
     Name_FixedOrder, /*!< e.g install_0.log install_1.log */
     Name_Date,       /*!< e.g pes_20221124.log, Unlimited file size*/
@@ -80,14 +77,13 @@ enum NameType : uint8_t
  ************************************************************************/
 struct MsgLogCfg
 {
-    std::string file_path;        /*!< log file path */
-    std::string file_name_prefix; /*!< file name prefix string */
-    NameType name_type =
-        Name_DateTime;            /*!< if type == Name_Fixed,
-                                   * setChangeFileType,setMaxFileSize,setMaxFilesNum
-                                   * don't work */
-    uint64_t max_file_size = 0;   /*!< log file max size, bytes*/
-    uint32_t max_files_num = 1;   /*!< log files max num */
+    std::string file_path;              /*!< log file path */
+    std::string file_name_prefix;       /*!< file name prefix string */
+    NameType name_type = Name_DateTime; /*!< if type == Name_Fixed,
+                                         * setChangeFileType,setMaxFileSize,setMaxFilesNum
+                                         * don't work */
+    uint64_t max_file_size = 0;         /*!< log file max size, bytes*/
+    uint32_t max_files_num = 1;         /*!< log files max num */
 };
 
 /************************************************************************
@@ -205,12 +201,14 @@ class BST_API MessageLogger
 public:
     constexpr MessageLogger()
         : _context({})
-    {}
+    {
+    }
 
-    constexpr MessageLogger(uint32_t level, const char* file, uint32_t line,
-                            const char* function, const char* name)
+    constexpr MessageLogger(uint32_t level, const char* file, uint32_t line, const char* function,
+                            const char* name)
         : _context({name, file, function, level, line})
-    {}
+    {
+    }
 
     ~MessageLogger() = default;
 
@@ -236,37 +234,29 @@ private:
 
 #define bstUserHandle db::MessageLoggerCtrl::setUserMessageHandler
 
-#define bstFatal                                                  \
-    db::MessageLogger(db::Level_Fatal, FILE_BASE_NAME_, __LINE__, \
-                      __FUNCTION__, DEFINE_MOD_NAME)              \
+#define bstFatal                                                                                 \
+    db::MessageLogger(db::Level_Fatal, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define bstCritica                                                  \
-    db::MessageLogger(db::Level_Critica, FILE_BASE_NAME_, __LINE__, \
-                      __FUNCTION__, DEFINE_MOD_NAME)                \
+#define bstCritica                                                                                 \
+    db::MessageLogger(db::Level_Critica, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define bstError                                                  \
-    db::MessageLogger(db::Level_Error, FILE_BASE_NAME_, __LINE__, \
-                      __FUNCTION__, DEFINE_MOD_NAME)              \
+#define bstError                                                                                 \
+    db::MessageLogger(db::Level_Error, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define bstWarning                                                  \
-    db::MessageLogger(db::Level_Warning, FILE_BASE_NAME_, __LINE__, \
-                      __FUNCTION__, DEFINE_MOD_NAME)                \
+#define bstWarning                                                                                 \
+    db::MessageLogger(db::Level_Warning, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define bstNotice                                                  \
-    db::MessageLogger(db::Level_Notice, FILE_BASE_NAME_, __LINE__, \
-                      __FUNCTION__, DEFINE_MOD_NAME)               \
+#define bstNotice                                                                                 \
+    db::MessageLogger(db::Level_Notice, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define bstInfo                                                                \
-    db::MessageLogger(db::Level_Info, FILE_BASE_NAME_, __LINE__, __FUNCTION__, \
-                      DEFINE_MOD_NAME)                                         \
+#define bstInfo                                                                                 \
+    db::MessageLogger(db::Level_Info, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define bstDebug                                                  \
-    db::MessageLogger(db::Level_Debug, FILE_BASE_NAME_, __LINE__, \
-                      __FUNCTION__, DEFINE_MOD_NAME)              \
+#define bstDebug                                                                                 \
+    db::MessageLogger(db::Level_Debug, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
-#define bstTrace                                                  \
-    db::MessageLogger(db::Level_Trace, FILE_BASE_NAME_, __LINE__, \
-                      __FUNCTION__, DEFINE_MOD_NAME)              \
+#define bstTrace                                                                                 \
+    db::MessageLogger(db::Level_Trace, FILE_BASE_NAME_, __LINE__, __FUNCTION__, DEFINE_MOD_NAME) \
         .output
 
 #define No_DEBUG_MACRO \

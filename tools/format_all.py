@@ -1,162 +1,114 @@
-﻿# encoding:utf-8
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""遍历仓库，对所有自有 C/C++ 源码执行 clang-format 原地格式化。
+
+用法:
+    python3 tools/format_all.py              # 格式化整个仓库的自有源码
+    python3 tools/format_all.py <dir|file>   # 只格式化指定目录或文件
+
+说明:
+    - clang-format 从 PATH 中查找（找不到时尝试 ~/.local/bin/clang-format），
+      不随仓库分发可执行文件；安装方式: pip install clang-format
+      或系统包管理器（apt install clang-format 等）。
+    - 格式配置使用仓库根目录的 .clang-format（clang-format 会自动向上查找）。
+    - 排除第三方库（third_party）与构建产物目录。
+"""
+
 import os
-from pickle import TRUE
-import string
+import shutil
+import subprocess
 import sys
-import re
-from datetime import datetime
-#import chardet
 
-#插入的声明
-statement ="""/*******************************************************************************
- * @copyright
- * Copyright (c)
- * *****************************************************************************
- * @brief
- * @file    #File#
- * @author  
- * @version 0.0.1
- * @date    #Date#
- * *****************************************************************************
- * @remarks
- ******************************************************************************/
- """
+# 不格式化的目录（第三方库、构建产物、工具/文档等）
+EXCLUDED_DIRS = {
+    ".git",
+    "third_party",   # nlohmann/json 等第三方源码
+    "build",
+    "output",
+    "tools",         # 本脚本所在目录
+    "docs",
+    ".vs",
+}
 
-current_py_path = sys.argv[0]
-currnt_path, py_name = os.path.split(current_py_path)
-#path = sys.path[0]
-clang_fomart_path = currnt_path + R'\clang-format.exe'
-clang_fomart_file = currnt_path + R'\.clang-format'
-clang_fomart_c_file = currnt_path + R'\c.clang-format'
-
-def add_copyright(path):  #扫描文件内容
-    try:
-        # utf-8-sig utf-8 BOM
-        with open(path, 'r+', encoding="utf-8-sig") as f:
-            f.seek(0,0)
-            content = f.read()
-            if content.count("* Copyright (c)") :
-                print("Copyright already exists."  + " ["+ path+"]")
-                return
-            else:
-                f.seek(0,0)
-                filename = os.path.basename(path)
-                versionstr = statement.replace("#File#",str(filename),1)
-                # 获取当前日期和时间
-                now = datetime.now()
-                # 将其格式化为字符串
-                date_string = now.strftime("%Y-%m-%d")
-                versionstr1 = versionstr.replace("#Date#",date_string,1)
-                f.write(versionstr1 + '\n' + content)
-                print("Copyright add ok."  + " ["+ path+"]")
-
-    except Exception as ex:
-        print("ERROR! exception:" + str(ex) + " ["+ path+"]")
-
-#不需要扫描的文件夹
-except_path = [".vs",
-               "cmake",
-               "3rd", 
-               "depend",
-               "qml",
-               "res",
-               "doc",
-               "scripts",
-               "target",
-               "tools",
-               "moc",
-               "uic",
-               "arg",
-               "3rdparty",
-               ".git",
-               ".github",
-               "build",
-               "common"] 
-
-def is_except(path: str):
-    tx1,path_name = os.path.split(path)
-    if path_name in except_path:
-        print(path_name + " in except_path, continue!")
-        return True
-    return False
-
-def ScanFolder(path,files): #扫描文件夹
-    mlist =[]
-    for file in files: #遍历文件夹
-        if file in except_path:
-            print(file + " in except_path, continue!")
-            continue
-        newpath = path+"\\"+file
-        if os.path.isdir(newpath): #如果是文件打开文件 深度优先遍历
-            mlist+=ScanFolder(newpath, os.listdir(newpath))
-        elif (os.path.splitext(newpath)[-1] in [".h",".hpp",".cpp",".c",".cc"]):
-            mlist.append(newpath)
-    return mlist
+FORMAT_EXTENSIONS = {".h", ".hpp", ".cpp", ".cc", ".c"}
 
 
-def code_file_scanf(work_dir):
-    files = os.listdir(work_dir)
-    list = ScanFolder(work_dir, files)
-    return list
+def find_clang_format() -> str:
+    exe = shutil.which("clang-format")
+    if exe:
+        return exe
+    fallback = os.path.expanduser("~/.local/bin/clang-format")
+    if os.access(fallback, os.X_OK):
+        return fallback
+    sys.exit(
+        "ERROR: 未找到 clang-format。请先安装:\n"
+        "  pip install --user clang-format    # 或\n"
+        "  sudo apt install clang-format"
+    )
 
-def get_file_extension(file_path):
-    # 分离文件名和扩展名
-    file_name, file_ext = os.path.splitext(file_path)
-    # 去除扩展名前的点（可选）
-    return file_ext.lstrip('.')
 
-def format_set_file(file):
-    if get_file_extension(file) == "c":
-        cmd = clang_fomart_path + " -style=file:" + clang_fomart_c_file + " -i " + file
-        err = os.system(cmd)
-        if err != 0 :
-            print("ERROR! clang-format:"+str(err) + ":" + cmd)
+def collect_source_files(root: str) -> list:
+    files = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in EXCLUDED_DIRS]
+        for name in filenames:
+            if os.path.splitext(name)[1] in FORMAT_EXTENSIONS:
+                files.append(os.path.join(dirpath, name))
+    return sorted(files)
+
+
+def format_file(clang_format: str, path: str) -> bool:
+    result = subprocess.run(
+        [clang_format, "-i", "--style=file", path],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if result.returncode != 0:
+        print("ERROR! clang-format [{}]: {}".format(path, result.stderr.decode(errors="replace").strip()))
+        return False
+    return True
+
+
+def format_targets(clang_format: str, targets: list) -> int:
+    ok = 0
+    failed = 0
+    for path in targets:
+        if not os.path.isdir(path):
+            if os.path.splitext(path)[1] not in FORMAT_EXTENSIONS:
+                print("skip（非源码文件）: " + path)
+                continue
+            candidates = [path]
         else:
-            print("OK! clang-format:[" + file + "]")
+            candidates = collect_source_files(path)
+        for f in candidates:
+            if format_file(clang_format, f):
+                ok += 1
+            else:
+                failed += 1
+    print("##################")
+    print("格式化完成: {} 成功, {} 失败".format(ok, failed))
+    print("##################")
+    return failed
+
+
+def main() -> int:
+    clang_format = find_clang_format()
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    print("clang-format : " + clang_format)
+    print("仓库根目录   : " + repo_root)
+
+    targets = sys.argv[1:]
+    if not targets:
+        targets = [repo_root]
     else:
-        # cmd = R".\clang-format.exe -style=file:.\.clang-format -i " + file
-        cmd = clang_fomart_path + " -style=file:" + clang_fomart_file + " -i " + file
-        err = os.system(cmd)
-        if err != 0 :
-            print("ERROR! clang-format:"+str(err) + ":" + cmd)
-        else:
-            print("OK! clang-format:[" + file + "]")
+        targets = [t if os.path.isabs(t) else os.path.join(repo_root, t) for t in targets]
+        for t in targets:
+            if not os.path.exists(t):
+                sys.exit("ERROR: 路径不存在: " + t)
 
-def format_set_path(path):
-    print(path)
-    file_list = code_file_scanf(path);
-    for file in file_list:
-        format_set_file(file)
-        add_copyright(file)
+    failed = format_targets(clang_format, targets)
+    return 1 if failed else 0
 
-def format_all_code():
-    path = currnt_path + "\\..\\code"  #代码目录
-    abs_path = os.path.abspath(path)
-    format_set_path(abs_path)
 
-if __name__=="__main__":
-    try:
-        print("##################")
-        print("format begin")
-        print("current path:" + currnt_path)
-        print("##################")
-        if len(sys.argv) == 1:
-            print("format all code file")
-            format_all_code()
-        else :
-            cmd = sys.argv[1]
-            print("format:"+ cmd)
-            if(os.path.isdir(cmd)):
-                format_set_path(cmd)
-            else:
-                if( os.path.splitext(cmd)[-1] in [".h",".hpp",".cpp",".c"]):
-                    format_set_file(cmd)
-                    add_copyright(cmd)
-                else:
-                    print("file:"+ cmd + "cant't format")
-        print("##################")
-        print("format finish!")
-        print("##################")
-        input('press any key exit')
-    except Exception as ex:
-        print("ERROR! exception:" + str(ex))
+if __name__ == "__main__":
+    sys.exit(main())

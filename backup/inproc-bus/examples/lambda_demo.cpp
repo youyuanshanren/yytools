@@ -8,16 +8,16 @@
 //   - 内联订阅（不传 Executor）：回调在“发布者线程”上同步执行；
 //   - 排队订阅（传入 Executor）：回调在“该 Executor 的工作线程”上异步执行。
 
-#include <ipb/ipb.hpp>
-
 #include <future>
 #include <iostream>
+#include <ipb/ipb.hpp>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
 
-int main() {
+int main()
+{
     // ------------------------------------------------------------------
     // 1. 创建总线：进程内的 topic 路由器。
     //    生命周期必须长于所有 Publisher / Subscriber / Executor。
@@ -56,7 +56,9 @@ int main() {
         [&done, kMessages](std::shared_ptr<const int> v) {
             std::cout << "[queued " << std::this_thread::get_id() << "] value=" << *v
                       << " ptr=" << v.get() << "  <- 零拷贝：与 inline 订阅共享同一份数据\n";
-            if (*v == kMessages - 1) done.set_value();  // 最后一条：通知主线程
+            if (*v == kMessages - 1) {
+                done.set_value();  // 最后一条：通知主线程
+            }
         },
         worker);
 
@@ -81,8 +83,8 @@ int main() {
 
     done_f.wait();  // 等排队订阅处理完最后一条（内联回调此时早已执行完）
 
-    std::cout << "类型不匹配次数: " << wrong_sub.mismatch_count()
-              << " (期望 " << kMessages << ")\n";
+    std::cout << "类型不匹配次数: " << wrong_sub.mismatch_count() << " (期望 " << kMessages
+              << ")\n";
 
     // ------------------------------------------------------------------
     // 7. 提前退订：reset() 立即注销订阅（析构时也会自动退订）。

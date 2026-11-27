@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -29,8 +29,7 @@ namespace db {
 class BST_API Version
 {
 public:
-    enum class FormatType : unsigned char
-    {
+    enum class FormatType : unsigned char {
         MAJ_MIN,
         // e.g 1.1
         MAJ_MIN_PAT,
@@ -73,8 +72,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit Version(int32_t major, int32_t minor, int32_t patch,
-                     int32_t build);
+    explicit Version(int32_t major, int32_t minor, int32_t patch, int32_t build);
 
     /************************************************************************
      * @brief   Set the Version object
@@ -120,8 +118,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    bool setVersion(const std::string& major, const std::string& minor,
-                    const std::string& patch);
+    bool setVersion(const std::string& major, const std::string& minor, const std::string& patch);
 
     /************************************************************************
      * @brief   Set the Version object

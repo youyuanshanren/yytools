@@ -4,8 +4,7 @@
 
 using namespace db;
 
-std::vector<std::string> cmd_line_group = {"/home/test.exe", "--help",
-                                           "--verison", "--depth=100",
+std::vector<std::string> cmd_line_group = {"/home/test.exe", "--help", "--verison", "--depth=100",
                                            "--testversion=1.1.1"};
 
 CmdLineParser parser(cmd_line_group);

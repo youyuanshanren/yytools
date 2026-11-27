@@ -1,7 +1,8 @@
-#include <iostream>
 #include <chrono>
-#include "yy/timer.h"
+#include <iostream>
+
 #include "yy/task_thread_pool.h"
+#include "yy/timer.h"
 
 int main()
 {
@@ -12,9 +13,8 @@ int main()
 
     // 测试1: 单次延迟任务
     std::cout << "[Test 1] One-time delayed task" << std::endl;
-    yy::QueueTimer::LaterWorkOnce([]() {
-        std::cout << "  One-time task executed!" << std::endl;
-    }, 500);
+    yy::QueueTimer::LaterWorkOnce([]() { std::cout << "  One-time task executed!" << std::endl; },
+                                  500);
     std::this_thread::sleep_for(std::chrono::milliseconds(600));
     std::cout << std::endl;
 
@@ -34,9 +34,7 @@ int main()
     std::cout << "[Test 3] Timer instance (repeating)" << std::endl;
     int counter = 0;
     auto timer2 = std::make_unique<yy::QueueTimer>(
-        [&counter]() { 
-            std::cout << "  Repeating timer fired! Count: " << ++counter << std::endl; 
-        },
+        [&counter]() { std::cout << "  Repeating timer fired! Count: " << ++counter << std::endl; },
         true  // 重复执行
     );
     timer2->start(200);
@@ -49,9 +47,8 @@ int main()
     // 测试4: 设置回调函数
     std::cout << "[Test 4] Set callback function" << std::endl;
     auto timer3 = std::make_unique<yy::QueueTimer>(500, false);
-    timer3->setCallBack([]() {
-        std::cout << "  Callback set via setCallBack() executed!" << std::endl;
-    });
+    timer3->setCallBack(
+        []() { std::cout << "  Callback set via setCallBack() executed!" << std::endl; });
     timer3->start();
     std::this_thread::sleep_for(std::chrono::milliseconds(600));
     std::cout << std::endl;

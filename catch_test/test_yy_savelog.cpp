@@ -26,8 +26,7 @@ void init()
 
 void wirtelog()
 {
-    for (auto i = 0; i < 100; ++i)
-    {
+    for (auto i = 0; i < 100; ++i) {
         yyFatal("yyFatal:%s %d", "ssss", 12334);
         yyCritica("yyCritica");
         yyError("yyError");

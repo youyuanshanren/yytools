@@ -38,29 +38,21 @@ using json = nlohmann::json;
  * @remarks
  * 内部 try/catch 包住 nlohmann 的 parse 异常，保证不向外抛异常
  ************************************************************************/
-inline bool json_parse( const std::string& text, json& out, std::string* err = nullptr )
+inline bool json_parse(const std::string& text, json& out, std::string* err = nullptr)
 {
-    try
-    {
-        out = json::parse( text );
-        if ( err != nullptr )
-        {
+    try {
+        out = json::parse(text);
+        if (err != nullptr) {
             err->clear();
         }
         return true;
-    }
-    catch ( const json::exception& e )
-    {
-        if ( err != nullptr )
-        {
+    } catch (const json::exception& e) {
+        if (err != nullptr) {
             *err = e.what();
         }
         return false;
-    }
-    catch ( ... )
-    {
-        if ( err != nullptr )
-        {
+    } catch (...) {
+        if (err != nullptr) {
             *err = "unknown exception while parsing json";
         }
         return false;
@@ -78,28 +70,20 @@ inline bool json_parse( const std::string& text, json& out, std::string* err = n
  * @remarks
  * 非法 UTF-8 内容等情况 dump 会抛 type_error，此处转为返回空串
  ************************************************************************/
-inline std::string json_dump( const json& j, bool pretty = false, std::string* err = nullptr )
+inline std::string json_dump(const json& j, bool pretty = false, std::string* err = nullptr)
 {
-    try
-    {
-        if ( err != nullptr )
-        {
+    try {
+        if (err != nullptr) {
             err->clear();
         }
-        return pretty ? j.dump( 4 ) : j.dump();
-    }
-    catch ( const json::exception& e )
-    {
-        if ( err != nullptr )
-        {
+        return pretty ? j.dump(4) : j.dump();
+    } catch (const json::exception& e) {
+        if (err != nullptr) {
             *err = e.what();
         }
         return std::string();
-    }
-    catch ( ... )
-    {
-        if ( err != nullptr )
-        {
+    } catch (...) {
+        if (err != nullptr) {
             *err = "unknown exception while dumping json";
         }
         return std::string();
@@ -117,30 +101,25 @@ inline std::string json_dump( const json& j, bool pretty = false, std::string* e
  * @remarks
  * 查找过程不抛异常；返回指针指向 j 内部，调用方不得长期持有
  ************************************************************************/
-inline const json* json_find( const json& j, const std::string& path )
+inline const json* json_find(const json& j, const std::string& path)
 {
-    if ( path.empty() )
-    {
+    if (path.empty()) {
         return nullptr;
     }
     const json* cur = &j;
-    size_t      pos = 0;
-    while ( true )
-    {
-        size_t dot = path.find( '.', pos );
-        size_t len = ( dot == std::string::npos ) ? path.size() - pos : dot - pos;
-        if ( len == 0 || !cur->is_object() )
-        {
+    size_t pos = 0;
+    while (true) {
+        size_t dot = path.find('.', pos);
+        size_t len = (dot == std::string::npos) ? path.size() - pos : dot - pos;
+        if (len == 0 || !cur->is_object()) {
             return nullptr;
         }
-        auto it = cur->find( path.substr( pos, len ) );
-        if ( it == cur->end() )
-        {
+        auto it = cur->find(path.substr(pos, len));
+        if (it == cur->end()) {
             return nullptr;
         }
-        cur = &( *it );
-        if ( dot == std::string::npos )
-        {
+        cur = &(*it);
+        if (dot == std::string::npos) {
             break;
         }
         pos = dot + 1;
@@ -161,21 +140,17 @@ inline const json* json_find( const json& j, const std::string& path )
  * 类型不符（如对字符串取 int）由 nlohmann 抛 type_error，此处捕获后
  * 返回 false，out 不被修改
  ************************************************************************/
-template<class T>
-inline bool json_get( const json& j, const std::string& key, T& out )
+template <class T>
+inline bool json_get(const json& j, const std::string& key, T& out)
 {
-    const json* node = json_find( j, key );
-    if ( node == nullptr )
-    {
+    const json* node = json_find(j, key);
+    if (node == nullptr) {
         return false;
     }
-    try
-    {
+    try {
         out = node->get<T>();
         return true;
-    }
-    catch ( ... )
-    {
+    } catch (...) {
         return false;
     }
 }
@@ -191,11 +166,11 @@ inline bool json_get( const json& j, const std::string& key, T& out )
  * @remarks
  * 不存在/类型不符均返回默认值，不抛异常
  ************************************************************************/
-template<class T>
-inline T json_value( const json& j, const std::string& key, T default_value )
+template <class T>
+inline T json_value(const json& j, const std::string& key, T default_value)
 {
-    T result = std::move( default_value );
-    json_get( j, key, result );
+    T result = std::move(default_value);
+    json_get(j, key, result);
     return result;
 }
 

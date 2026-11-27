@@ -1,11 +1,11 @@
 ﻿#include <thread>
 
-#include "yy/share_memory.h"
-#include "yy/debug_log.h"
 #include "yy/cmd_line.h"
+#include "yy/debug_log.h"
+#include "yy/share_memory.h"
 
 #ifdef DEFINE_MOD_NAME
-#undef DEFINE_MOD_NAME  // 头文件已给过默认值 "M"，这里覆盖为本模块名
+#    undef DEFINE_MOD_NAME  // 头文件已给过默认值 "M"，这里覆盖为本模块名
 #endif
 #define DEFINE_MOD_NAME "test_share_mem"
 #define CATCH_CONFIG_RUNNER
@@ -60,8 +60,7 @@ void writeData()
 {
     yyInfo("Writing data...");
     uint32_t times = 0;
-    while (--gWriteCounts > 0)
-    {
+    while (--gWriteCounts > 0) {
         TestData* data = (TestData*)shmptr;
         data->d1.a = ++times;
         data->d1.b = gWriteCounts;
@@ -76,21 +75,19 @@ void readData()
 {
     uint32_t sleep_time = static_cast<uint32_t>(gTimer / 2);
     yyInfo("Reading data...");
-    while (--gReadCounts > 0)
-    {
+    while (--gReadCounts > 0) {
         TestData* data = (TestData*)shmptr;
         TestData temp = *data;
 
-        yyInfo("read: d1.a=%u ,d2.a=%u, d1.b=%llu, d2.b:%llu", temp.d1.a,
-                temp.d8.a, temp.d1.b, temp.d8.b);
+        yyInfo("read: d1.a=%u ,d2.a=%u, d1.b=%llu, d2.b:%llu", temp.d1.a, temp.d8.a, temp.d1.b,
+               temp.d8.b);
         this_thread::sleep_for(chrono::milliseconds(sleep_time));
     }
 }
 
 TEST_CASE("test single process")
 {
-    if (!gCrush && gSingleprocess)
-    {
+    if (!gCrush && gSingleprocess) {
         yyInfo("Running in single process mode");
         thread write(writeData);
         thread read(readData);
@@ -103,8 +100,7 @@ TEST_CASE("test single process")
 
 TEST_CASE("test multiprocess")
 {
-    if (!gCrush && !gSingleprocess)
-    {
+    if (!gCrush && !gSingleprocess) {
         gbWriter ? writeData() : readData();
         CHECK(1 == 1);
     }
@@ -112,8 +108,7 @@ TEST_CASE("test multiprocess")
 
 TEST_CASE("test crash")
 {
-    if (gCrush)
-    {
+    if (gCrush) {
         yyInfo("Running crash mode");
         thread write(writeData);
         thread read(readData);
@@ -138,24 +133,22 @@ int main(int argc, const char* argv[])
 
     yyInfo(gbWriter ? "current writer!" : "current reader!");
 
-#if defined( __ANDROID__ ) || defined( _WIN32 )
+#if defined(__ANDROID__) || defined(_WIN32)
     // Android bionic 不支持 POSIX shm_open；Windows 无 shm_open，
     // 两端都退化为 SysV 共享内存（Windows 内部走命名文件映射）
     SysvShareMemory shareM;
-    shmptr = (char*)shareM.init( std::atoi( MEM_KEY ), SIZE );
+    shmptr = (char*)shareM.init(std::atoi(MEM_KEY), SIZE);
 #else
     PosixShareMemory shareM;
-    shmptr = (char*)shareM.init( MEM_KEY, SIZE );
+    shmptr = (char*)shareM.init(MEM_KEY, SIZE);
 #endif
-    if (shmptr == nullptr)
-    {
+    if (shmptr == nullptr) {
         yyError("share memory not found");
         return -1;
     }
 
     gIsCreate = shareM.isCreate();
-    yyInfo(gIsCreate ? "shared memory is created"
-                    : "shared memory has created");
+    yyInfo(gIsCreate ? "shared memory is created" : "shared memory has created");
 
     int result = Catch::Session().run(argc, argv);
     shareM.release();

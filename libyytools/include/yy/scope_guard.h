@@ -48,15 +48,15 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit ScopeGuard( Fn&& fn )
-        : _fn( std::move( fn ) )
-        , _active( true )
+    explicit ScopeGuard(Fn&& fn)
+        : _fn(std::move(fn))
+        , _active(true)
     {
     }
 
-    explicit ScopeGuard( const Fn& fn )
-        : _fn( fn )
-        , _active( true )
+    explicit ScopeGuard(const Fn& fn)
+        : _fn(fn)
+        , _active(true)
     {
     }
 
@@ -67,9 +67,9 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    ScopeGuard( ScopeGuard&& other ) noexcept( std::is_nothrow_move_constructible<Fn>::value )
-        : _fn( std::move( other._fn ) )
-        , _active( other._active )
+    ScopeGuard(ScopeGuard&& other) noexcept(std::is_nothrow_move_constructible<Fn>::value)
+        : _fn(std::move(other._fn))
+        , _active(other._active)
     {
         other.dismiss();
     }
@@ -82,23 +82,21 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    ScopeGuard& operator=( ScopeGuard&& other )
+    ScopeGuard& operator=(ScopeGuard&& other)
     {
-        if ( this != &other )
-        {
-            if ( _active )
-            {
+        if (this != &other) {
+            if (_active) {
                 _fn();
             }
-            _fn      = std::move( other._fn );
-            _active  = other._active;
+            _fn = std::move(other._fn);
+            _active = other._active;
             other.dismiss();
         }
         return *this;
     }
 
-    ScopeGuard( const ScopeGuard& )            = delete;
-    ScopeGuard& operator=( const ScopeGuard& ) = delete;
+    ScopeGuard(const ScopeGuard&) = delete;
+    ScopeGuard& operator=(const ScopeGuard&) = delete;
 
     /************************************************************************
      * @brief   析构：未 dismiss 则执行回调
@@ -108,8 +106,7 @@ public:
      ************************************************************************/
     ~ScopeGuard()
     {
-        if ( _active )
-        {
+        if (_active) {
             _fn();
         }
     }
@@ -120,19 +117,16 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void dismiss() noexcept
-    {
-        _active = false;
-    }
+    void dismiss() noexcept { _active = false; }
 
 private:
-    Fn  _fn;
+    Fn _fn;
     bool _active;
 };
 
 // C++17 类模板参数推导指引：由 lambda / 函数指针等直接推导 Fn
 template <typename Fn>
-ScopeGuard( Fn&& ) -> ScopeGuard<std::decay_t<Fn>>;
+ScopeGuard(Fn&&) -> ScopeGuard<std::decay_t<Fn>>;
 
 /************************************************************************
  * @brief   便捷函数：创建作用域退出守卫
@@ -144,9 +138,9 @@ ScopeGuard( Fn&& ) -> ScopeGuard<std::decay_t<Fn>>;
  * 典型用法：auto g = yy::defer( [] { std::free( p ); } );
  ************************************************************************/
 template <typename Fn>
-[[nodiscard]] ScopeGuard<std::decay_t<Fn>> defer( Fn&& fn )
+[[nodiscard]] ScopeGuard<std::decay_t<Fn>> defer(Fn&& fn)
 {
-    return ScopeGuard<std::decay_t<Fn>>( std::forward<Fn>( fn ) );
+    return ScopeGuard<std::decay_t<Fn>>(std::forward<Fn>(fn));
 }
 
 }  // namespace yy

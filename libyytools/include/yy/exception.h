@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief   打印异常信息描述
@@ -13,13 +13,10 @@
 #pragma once
 #include "yy/export.h"
 
-#define TRY_CATCH( fun )            \
-    try                             \
-    {                               \
+#define TRY_CATCH(fun)              \
+    try {                           \
         fun                         \
-    }                               \
-    catch ( ... )                   \
-    {                               \
+    } catch (...) {                 \
         yy::ProcessCatchExeption(); \
     }
 

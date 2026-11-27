@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -42,12 +42,10 @@
 #define BOLDWHITE "\033[1m\033[37m"   /* Bold White */
 
 #ifndef FILE_BASE_NAME_
-#    define FILE_BASE_NAME_ \
-        (strrchr(__FILE__, '/') ? (strrchr(__FILE__, '/') + 1) : __FILE__)
+#    define FILE_BASE_NAME_ (strrchr(__FILE__, '/') ? (strrchr(__FILE__, '/') + 1) : __FILE__)
 #endif
 
-enum DebugLevel
-{
+enum DebugLevel {
     Debug_Level_None = 0,  // Level_Emergency no used
 
     Debug_Level_Fatal,
@@ -76,9 +74,8 @@ __attribute__((unused)) static const char* GetTimestamp()
 
     const uint32_t coefficient = 1000;
     std::chrono::milliseconds ms;
-    ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-             now.time_since_epoch()) %
-         coefficient;
+    ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % coefficient;
 
     const size_t buffsize2 = 64;
     thread_local char buffer2[buffsize2] = {0};
@@ -91,18 +88,14 @@ __attribute__((unused)) static const char* GetTimestamp()
 #endif
 
 #define SET_LEVEL(v)      \
-    do                    \
-    {                     \
+    do {                  \
         g_debugLevel = v; \
-    }                     \
-    while (0)
+    } while (0)
 
-#define PRINT_HEAD(color, type)                                                \
-    {                                                                          \
-        printf(" " color "[%s][" PROJECT_NAME "][" type                        \
-               "][%ld][%s:%d][%s]:" RESET,                                     \
-               GetTimestamp(), syscall(SYS_gettid), FILE_BASE_NAME_, __LINE__, \
-               __FUNCTION__);                                                  \
+#define PRINT_HEAD(color, type)                                                               \
+    {                                                                                         \
+        printf(" " color "[%s][" PROJECT_NAME "][" type "][%ld][%s:%d][%s]:" RESET,           \
+               GetTimestamp(), syscall(SYS_gettid), FILE_BASE_NAME_, __LINE__, __FUNCTION__); \
     }
 
 #define PRINT_BODY(format, ...)             \
@@ -139,107 +132,90 @@ __attribute__((unused)) static const char* GetTimestamp()
 //==============
 #else
 #    define bFatal(format, ...)                                        \
-        if (Debug_Level_Fatal <= g_debugLevel)                         \
-        {                                                              \
+        if (Debug_Level_Fatal <= g_debugLevel) {                       \
             PRINT_HEAD(BOLDRED, "F") PRINT_BODY(format, ##__VA_ARGS__) \
         }
 
 #    define bCritica(format, ...)                                          \
-        if (Debug_Level_Critica <= g_debugLevel)                           \
-        {                                                                  \
+        if (Debug_Level_Critica <= g_debugLevel) {                         \
             PRINT_HEAD(BOLDMAGENTA, "C") PRINT_BODY(format, ##__VA_ARGS__) \
         }
 
 #    define bError(format, ...)                                        \
-        if (Debug_Level_Error <= g_debugLevel)                         \
-        {                                                              \
+        if (Debug_Level_Error <= g_debugLevel) {                       \
             PRINT_HEAD(BOLDRED, "E") PRINT_BODY(format, ##__VA_ARGS__) \
         }
 
 #    define bWarning(format, ...)                                         \
-        if (Debug_Level_Warning <= g_debugLevel)                          \
-        {                                                                 \
+        if (Debug_Level_Warning <= g_debugLevel) {                        \
             PRINT_HEAD(BOLDYELLOW, "W") PRINT_BODY(format, ##__VA_ARGS__) \
         }
 
-#    define bNotice(format, ...)                \
-        if (Debug_Level_Notice <= g_debugLevel) \
-        {                                       \
-        }                                       \
+#    define bNotice(format, ...)                  \
+        if (Debug_Level_Notice <= g_debugLevel) { \
+        }                                         \
         PRINT_HEAD(BOLDBLUE, "N") PRINT_BODY(format, ##__VA_ARGS__)
 
 #    define bInfo(format, ...)                                          \
-        if (Debug_Level_Info <= g_debugLevel)                           \
-        {                                                               \
+        if (Debug_Level_Info <= g_debugLevel) {                         \
             PRINT_HEAD(BOLDBLUE, "I") PRINT_BODY(format, ##__VA_ARGS__) \
         }
 
-#    define bDebug(format, ...)                \
-        if (Debug_Level_Debug <= g_debugLevel) \
-        {                                      \
-        }                                      \
+#    define bDebug(format, ...)                  \
+        if (Debug_Level_Debug <= g_debugLevel) { \
+        }                                        \
         PRINT_HEAD(BOLDGREEN, "D") PRINT_BODY(format, ##__VA_ARGS__)
 
 #    define bTrace(format, ...)                                     \
-        if (Debug_Level_Trace <= g_debugLevel)                      \
-        {                                                           \
+        if (Debug_Level_Trace <= g_debugLevel) {                    \
             PRINT_HEAD(BLUE, "T") PRINT_BODY(format, ##__VA_ARGS__) \
         }
 
 //==============
-#    define bTest(format, ...)                 \
-        if (Debug_Level_Trace <= g_debugLevel) \
-        {                                      \
-            PRINT_HEAD(BLUE, "T")              \
+#    define bTest(format, ...)                   \
+        if (Debug_Level_Trace <= g_debugLevel) { \
+            PRINT_HEAD(BLUE, "T")                \
         }
 
 //==============
-#    define cFatal(s)                          \
-        if (Debug_Level_Fatal <= g_debugLevel) \
-        {                                      \
-            PRINT_HEAD(BOLDRED, "F") cCout(s)  \
+#    define cFatal(s)                            \
+        if (Debug_Level_Fatal <= g_debugLevel) { \
+            PRINT_HEAD(BOLDRED, "F") cCout(s)    \
         }
 
-#    define cCritica(s)                           \
-        if (Debug_Level_Critica <= g_debugLevel)  \
-        {                                         \
-            PRINT_HEAD(BOLDMAGENTA, "C") cCout(s) \
+#    define cCritica(s)                            \
+        if (Debug_Level_Critica <= g_debugLevel) { \
+            PRINT_HEAD(BOLDMAGENTA, "C") cCout(s)  \
         }
 
-#    define cError(s)                          \
-        if (Debug_Level_Error <= g_debugLevel) \
-        {                                      \
-            PRINT_HEAD(BOLDRED, "E") cCout(s)  \
+#    define cError(s)                            \
+        if (Debug_Level_Error <= g_debugLevel) { \
+            PRINT_HEAD(BOLDRED, "E") cCout(s)    \
         }
 
-#    define cWarning(s)                          \
-        if (Debug_Level_Warning <= g_debugLevel) \
-        {                                        \
-            PRINT_HEAD(BOLDYELLOW, "W") cCout(s) \
+#    define cWarning(s)                            \
+        if (Debug_Level_Warning <= g_debugLevel) { \
+            PRINT_HEAD(BOLDYELLOW, "W") cCout(s)   \
         }
 
-#    define cNotice(s)                          \
-        if (Debug_Level_Notice <= g_debugLevel) \
-        {                                       \
-            PRINT_HEAD(BOLDBLUE, "N") cCout(s)  \
+#    define cNotice(s)                            \
+        if (Debug_Level_Notice <= g_debugLevel) { \
+            PRINT_HEAD(BOLDBLUE, "N") cCout(s)    \
         }
 
-#    define cInfo(s)                           \
-        if (Debug_Level_Info <= g_debugLevel)  \
-        {                                      \
-            PRINT_HEAD(BOLDBLUE, "I") cCout(s) \
+#    define cInfo(s)                            \
+        if (Debug_Level_Info <= g_debugLevel) { \
+            PRINT_HEAD(BOLDBLUE, "I") cCout(s)  \
         }
 
-#    define cDebug(s)                           \
-        if (Debug_Level_Debug <= g_debugLevel)  \
-        {                                       \
-            PRINT_HEAD(BOLDGREEN, "D") cCout(s) \
+#    define cDebug(s)                            \
+        if (Debug_Level_Debug <= g_debugLevel) { \
+            PRINT_HEAD(BOLDGREEN, "D") cCout(s)  \
         }
 
-#    define cTrace(s)                          \
-        if (Debug_Level_Trace <= g_debugLevel) \
-        {                                      \
-            PRINT_HEAD(BLUE, "T") cCout(s)     \
+#    define cTrace(s)                            \
+        if (Debug_Level_Trace <= g_debugLevel) { \
+            PRINT_HEAD(BLUE, "T") cCout(s)       \
         }
 
 #endif

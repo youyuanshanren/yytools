@@ -23,19 +23,19 @@
  ************************************************************************/
 #pragma once
 
+#include <cstddef>
+
 #include "yy/export.h"
 #include "yy/global_macro.h"
 
-#include <cstddef>
-
 namespace yy {
 
-#if !defined( _WIN32 ) && !defined( __ANDROID__ )
+#if !defined(_WIN32) && !defined(__ANDROID__)
 // POSIX 命名共享内存 — 仅在 Linux/Unix 可用（Android bionic 未实现 shm_open）
 class YY_API PosixShareMemory
 {
-    DELETE_COPY_MOVE( PosixShareMemory )
-    DATA_STRUCT_UNIQUE( PosixShareMemory )
+    DELETE_COPY_MOVE(PosixShareMemory)
+    DATA_STRUCT_UNIQUE(PosixShareMemory)
 
 public:
     PosixShareMemory();
@@ -54,7 +54,7 @@ public:
      *          仅创建方（第一个 O_EXCL 成功的进程）在 release 时 shm_unlink，
      *          attach 方只解除自己的映射，不会误删其他进程仍在使用的段。
      ************************************************************************/
-    void* init( const char* name, size_t size );
+    void* init(const char* name, size_t size);
 
     /************************************************************************
      * @brief   检查是否存在共享内存
@@ -97,8 +97,8 @@ public:
 
 class YY_API SysvShareMemory
 {
-    DELETE_COPY_MOVE( SysvShareMemory )
-    DATA_STRUCT_UNIQUE( SysvShareMemory )
+    DELETE_COPY_MOVE(SysvShareMemory)
+    DATA_STRUCT_UNIQUE(SysvShareMemory)
 
 public:
     SysvShareMemory();
@@ -114,7 +114,7 @@ public:
      * **********************************************************************
      * @remarks 返回nullptr代表失败
      ************************************************************************/
-    void* init( int key, size_t size );
+    void* init(int key, size_t size);
 
     /************************************************************************
      * @brief   获取共享内存 ID
@@ -167,8 +167,8 @@ public:
  ************************************************************************/
 class YY_API AnonymousShareMemory
 {
-    DELETE_COPY_MOVE( AnonymousShareMemory )
-    DATA_STRUCT_UNIQUE( AnonymousShareMemory )
+    DELETE_COPY_MOVE(AnonymousShareMemory)
+    DATA_STRUCT_UNIQUE(AnonymousShareMemory)
 
 public:
     AnonymousShareMemory();
@@ -184,9 +184,9 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void* init( size_t size, const char* name = "yy_anon" );
+    void* init(size_t size, const char* name = "yy_anon");
 
-#if !defined( _WIN32 )
+#if !defined(_WIN32)
     /************************************************************************
      * @brief   接管其他进程传来的 fd（如 ShmFdTransfer::recvFd 的返回值）
      * @param   fd 对端的共享内存 fd（本类不复制，release 时会 close）
@@ -196,7 +196,7 @@ public:
      * **********************************************************************
      * @remarks Android 上优先用 ASharedMemory_getSize，异常时回退 fstat
      ************************************************************************/
-    void* initFromFd( int fd, size_t size = 0 );
+    void* initFromFd(int fd, size_t size = 0);
 #endif
 
     /************************************************************************
@@ -254,8 +254,8 @@ public:
  ************************************************************************/
 class YY_API DmaShareMemory
 {
-    DELETE_COPY_MOVE( DmaShareMemory )
-    DATA_STRUCT_UNIQUE( DmaShareMemory )
+    DELETE_COPY_MOVE(DmaShareMemory)
+    DATA_STRUCT_UNIQUE(DmaShareMemory)
 
 public:
     DmaShareMemory();
@@ -271,9 +271,9 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void* init( size_t size, const char* device = nullptr );
+    void* init(size_t size, const char* device = nullptr);
 
-#if !defined( _WIN32 )
+#if !defined(_WIN32)
     /************************************************************************
      * @brief   接管外部 dmabuf / ashmem fd
      * @param   fd 外部 fd（gralloc、AHardwareBuffer、V4L2 导出等），
@@ -284,7 +284,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void* initFromFd( int fd, size_t size = 0 );
+    void* initFromFd(int fd, size_t size = 0);
 #endif
 
     /************************************************************************
@@ -323,7 +323,7 @@ public:
     void release();
 };
 
-#if !defined( _WIN32 )
+#if !defined(_WIN32)
 //=================================================
 
 /************************************************************************
@@ -353,7 +353,7 @@ public:
      * **********************************************************************
      * @remarks 文件系统路径会先 unlink 残留的旧 socket 文件
      ************************************************************************/
-    static int createServer( const char* address );
+    static int createServer(const char* address);
 
     /************************************************************************
      * @brief   接受连接
@@ -363,7 +363,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static int accept( int listenFd );
+    static int accept(int listenFd);
 
     /************************************************************************
      * @brief   连接到服务端
@@ -373,7 +373,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static int connect( const char* address );
+    static int connect(const char* address);
 
     /************************************************************************
      * @brief   通过连接发送一个 fd
@@ -384,7 +384,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static bool sendFd( int connFd, int fd );
+    static bool sendFd(int connFd, int fd);
 
     /************************************************************************
      * @brief   通过连接接收一个 fd
@@ -394,7 +394,7 @@ public:
      * **********************************************************************
      * @remarks 收到的 fd 属于本进程，用完需 close（或交给 initFromFd）
      ************************************************************************/
-    static int recvFd( int connFd );
+    static int recvFd(int connFd);
 };
 #endif  // !_WIN32
 

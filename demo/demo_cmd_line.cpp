@@ -1,4 +1,5 @@
 ﻿#include <iostream>
+
 #include "yy/cmd_line.h"
 
 int main(int argc, const char** argv)
@@ -8,7 +9,7 @@ int main(int argc, const char** argv)
     // 测试1: 使用命令行参数初始化
     std::cout << "[Test 1] Parse command line arguments" << std::endl;
     yy::CmdLineParser args(argc, argv);
-    
+
     std::cout << "  Argument count: " << args.size() << std::endl;
     std::cout << "  Command line: " << args.cmdLine() << std::endl;
     std::cout << std::endl;
@@ -25,7 +26,7 @@ int main(int argc, const char** argv)
     bool help = args.getArg(false, "-h", "--help", "-?");
     int verbose = args.getArg(0, "-v", "--verbose");
     std::string file = args.getArg(std::string("default.txt"), "-f", "--file");
-    
+
     std::cout << "  help: " << std::boolalpha << help << std::endl;
     std::cout << "  verbose: " << verbose << std::endl;
     std::cout << "  file: " << file << std::endl;

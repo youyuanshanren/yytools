@@ -54,8 +54,7 @@ void writeData()
 {
     bstInfo("Writing data...");
     uint32_t times = 0;
-    while (--gWriteCounts > 0)
-    {
+    while (--gWriteCounts > 0) {
         TestData* data = (TestData*)shmptr;
         data->d1.a = ++times;
         data->d1.b = gWriteCounts;
@@ -70,21 +69,19 @@ void readData()
 {
     uint32_t sleep_time = TO_UINT(gTimer / 2);
     bstInfo("Reading data...");
-    while (--gReadCounts > 0)
-    {
+    while (--gReadCounts > 0) {
         TestData* data = (TestData*)shmptr;
         TestData temp = *data;
 
-        bstInfo("read: d1.a=%u ,d2.a=%u, d1.b=%llu, d2.b:%llu", temp.d1.a,
-                temp.d8.a, temp.d1.b, temp.d8.b);
+        bstInfo("read: d1.a=%u ,d2.a=%u, d1.b=%llu, d2.b:%llu", temp.d1.a, temp.d8.a, temp.d1.b,
+                temp.d8.b);
         this_thread::sleep_for(chrono::milliseconds(sleep_time));
     }
 }
 
 TEST_CASE("test single process")
 {
-    if (!gCrush && gSingleprocess)
-    {
+    if (!gCrush && gSingleprocess) {
         bstInfo("Running in single process mode");
         thread write(writeData);
         thread read(readData);
@@ -97,8 +94,7 @@ TEST_CASE("test single process")
 
 TEST_CASE("test multiprocess")
 {
-    if (!gCrush && !gSingleprocess)
-    {
+    if (!gCrush && !gSingleprocess) {
         gbWriter ? writeData() : readData();
         CHECK(1 == 1);
     }
@@ -106,8 +102,7 @@ TEST_CASE("test multiprocess")
 
 TEST_CASE("test crash")
 {
-    if (gCrush)
-    {
+    if (gCrush) {
         bstInfo("Running crash mode");
         thread write(writeData);
         thread read(readData);
@@ -134,18 +129,16 @@ int main(int argc, const char* argv[])
 
     PosixShareMemory shareM;
     shmptr = (char*)shareM.init(MEM_KEY, SIZE);
-    if (shmptr == nullptr)
-    {
+    if (shmptr == nullptr) {
         bstError("share memory not found");
         return -1;
     }
 
     gIsCreate = shareM.isCreate();
-    bstInfo(gIsCreate ? "shared memory is created"
-                      : "shared memory has created");
+    bstInfo(gIsCreate ? "shared memory is created" : "shared memory has created");
 
-    bstInfo("parent:pid is %d,share memory from %lx to %lx \n", getpid(),
-            (unsigned long)shmptr, (unsigned long)((char*)shmptr + SIZE));
+    bstInfo("parent:pid is %d,share memory from %lx to %lx \n", getpid(), (unsigned long)shmptr,
+            (unsigned long)((char*)shmptr + SIZE));
 
     // int result = Catch::Session().run(argc, argv);
     int result = Catch::Session().run(1, argv);

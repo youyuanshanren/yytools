@@ -1,5 +1,5 @@
 /************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -35,8 +35,7 @@ const steady_clock::time_point gSysStart = steady_clock::now();
 
 uint64_t GetNowMs()
 {
-    return std::chrono::duration_cast<time_ms>(steady_clock::now() - gSysStart)
-        .count();
+    return std::chrono::duration_cast<time_ms>(steady_clock::now() - gSysStart).count();
 }
 
 //============================
@@ -85,8 +84,7 @@ public:
     {
         stopTimer();
 
-        if (mThread.joinable())
-        {
+        if (mThread.joinable()) {
             mThread.join();
         }
     }
@@ -117,15 +115,10 @@ public:
         {
             // std::lock_guard<std::recursive_mutex> lg(mMutex);
             std::unique_lock<std::shared_mutex> lg(mMutex);
-            for (auto it = mTimepointQueue.begin();
-                 it != mTimepointQueue.end();)
-            {
-                if (it->second == pTimer)
-                {
+            for (auto it = mTimepointQueue.begin(); it != mTimepointQueue.end();) {
+                if (it->second == pTimer) {
                     it = mTimepointQueue.erase(it);
-                }
-                else
-                {
+                } else {
                     ++it;
                 }
             }
@@ -147,17 +140,14 @@ protected:
             std::unique_lock<std::shared_mutex> lg(mMutex);
 
             auto timers = mTimepointQueue.equal_range(nextTimeOut);
-            for (auto i = timers.first; i != timers.second; ++i)
-            {
+            for (auto i = timers.first; i != timers.second; ++i) {
                 QueueTimerData* ptimer = i->second;
                 list.insert(ptimer);
             }
 
-            for (auto* ptimer : list)
-            {
+            for (auto* ptimer : list) {
                 // calc next timeout point
-                if (ptimer->mbRepeat)
-                {
+                if (ptimer->mbRepeat) {
                     ptimer->nextTimeoutNum = GetNowMs() + ptimer->mIntervalms;
                     mTimepointQueue.emplace(ptimer->nextTimeoutNum, ptimer);
                 }
@@ -166,11 +156,9 @@ protected:
             mTimepointQueue.erase(nextTimeOut);
         }
 
-        for (const auto& i : list)
-        {
+        for (const auto& i : list) {
             i->timeout();
-            if (i->mbAutoDelete)
-            {
+            if (i->mbAutoDelete) {
                 // BUG: maybe crush
                 mOnceCallGroup.erase(i);
             }
@@ -179,20 +167,17 @@ protected:
 
     void startTimer()
     {
-        while (mbRun)
-        {
+        while (mbRun) {
             {
                 // std::unique_lock<std::recursive_mutex> ul(mMutex);
                 std::unique_lock<std::shared_mutex> ul(mMutex);
-                if (mTimepointQueue.empty())
-                {
+                if (mTimepointQueue.empty()) {
                     mQueueCondVar.wait(ul);
                 }
             }
 
             // if mTimepointQueue empty, maybe sleep long time
-            if (!mbRun)
-            {
+            if (!mbRun) {
                 return;
             }
 
@@ -200,28 +185,23 @@ protected:
             {
                 // std::lock_guard<std::recursive_mutex> guard(mMutex);
                 std::shared_lock<std::shared_mutex> lock(mMutex);
-                if (!mTimepointQueue.empty())
-                {
+                if (!mTimepointQueue.empty()) {
                     // get next time point
                     auto it = mTimepointQueue.begin();
                     nextTimeOut = it->first;
-                }
-                else
-                {
+                } else {
                     continue;
                 }
             }
 
             // time out, call all timers callback
-            if (GetNowMs() >= nextTimeOut)
-            {
+            if (GetNowMs() >= nextTimeOut) {
                 timeOutCtrl(nextTimeOut);
                 // line 179 mTimepointQueue erase value, maybe empty
                 {
                     // std::lock_guard<std::recursive_mutex> guard(mMutex);
                     std::shared_lock<std::shared_mutex> lock(mMutex);
-                    if (mTimepointQueue.empty())
-                    {
+                    if (mTimepointQueue.empty()) {
                         continue;
                     }
                 }
@@ -232,18 +212,14 @@ protected:
             {
                 // std::lock_guard<std::recursive_mutex> guard(mMutex);
                 std::shared_lock<std::shared_mutex> lock(mMutex);
-                if (!mTimepointQueue.empty())
-                {
+                if (!mTimepointQueue.empty()) {
                     auto i = mTimepointQueue.begin();
 
                     sleep_time = TO_LONG(i->first - GetNowMs());
-                    if (sleep_time <= 0)
-                    {
+                    if (sleep_time <= 0) {
                         continue;
                     }
-                }
-                else
-                {
+                } else {
                     continue;
                 }
             }
@@ -253,8 +229,7 @@ protected:
                 std::unique_lock<std::shared_mutex> ul(mMutex);
                 mQueueCondVar.wait_for(ul, time_ms(sleep_time));
 
-                if (!mbRun)
-                {
+                if (!mbRun) {
                     return;
                 }
             }
@@ -289,14 +264,12 @@ QueueTimerData::~QueueTimerData()
 
 void QueueTimerData::start()
 {
-    if (mIntervalms <= 0)
-    {
+    if (mIntervalms <= 0) {
         bstError("Timer interval error! Timer cannot start!");
         return;
     }
 
-    if (mbActive)
-    {
+    if (mbActive) {
         bstError("The timer continues to work without reset");
         return;
     }
@@ -327,8 +300,7 @@ void QueueTimerData::timeout()
 {
     mbTimeOut = true;
 
-    if (gpPool == nullptr)
-    {
+    if (gpPool == nullptr) {
         gpPool = &TaskThreadPool::GetDefaultQueue();
     }
     // callback function is called first in another thread
@@ -337,17 +309,13 @@ void QueueTimerData::timeout()
 
 void QueueTimer::setDefalutThreadPool(TaskThreadPool* pool)
 {
-    if (pool != nullptr)
-    {
-        try
-        {
+    if (pool != nullptr) {
+        try {
             // If the pointer is invalid, an exception is thrown
             auto err = pool->isTaskEmpty();
             NO_USED(err);
             gpPool = pool;
-        }
-        catch (const std::exception& e)
-        {
+        } catch (const std::exception& e) {
             bstError("parameter pool is invalid!");
         }
     }

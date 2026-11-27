@@ -12,7 +12,7 @@
  *          抢占陈旧锁 = 删除旧锁文件后重新 O_EXCL 创建（原子竞争）
  ************************************************************************/
 #ifndef _CRT_SECURE_NO_WARNINGS
-#define _CRT_SECURE_NO_WARNINGS
+#    define _CRT_SECURE_NO_WARNINGS
 #endif
 
 #include "yy/lock_file.h"
@@ -23,21 +23,21 @@
 #include "yy/os.h"
 
 #ifdef _WIN32
-#include <windows.h>
-#include <fcntl.h>
-#include <io.h>
-#include <sys/stat.h>
-#ifndef PROCESS_QUERY_LIMITED_INFORMATION
-#define PROCESS_QUERY_LIMITED_INFORMATION 0x1000
-#endif
+#    include <fcntl.h>
+#    include <io.h>
+#    include <sys/stat.h>
+#    include <windows.h>
+#    ifndef PROCESS_QUERY_LIMITED_INFORMATION
+#        define PROCESS_QUERY_LIMITED_INFORMATION 0x1000
+#    endif
 #else
-#include <fcntl.h>
-#include <signal.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#ifndef O_BINARY
-#define O_BINARY 0
-#endif
+#    include <fcntl.h>
+#    include <signal.h>
+#    include <sys/stat.h>
+#    include <unistd.h>
+#    ifndef O_BINARY
+#        define O_BINARY 0
+#    endif
 #endif
 
 #include <cerrno>
@@ -50,11 +50,10 @@ namespace yy {
 namespace {
 
 // attempt() 的结果码
-enum AttemptResult
-{
+enum AttemptResult {
     kAcquired = 0,  // 本轮已成功创建锁文件
-    kBusy     = 1,  // 锁被他人持有，需外层继续等待/放弃
-    kError    = 2,  // 无关错误（权限/路径等）
+    kBusy = 1,      // 锁被他人持有，需外层继续等待/放弃
+    kError = 2,     // 无关错误（权限/路径等）
 };
 
 constexpr int kMaxStealRetry = 8;  // 单次 attempt 内抢占后的重试上限
@@ -62,8 +61,7 @@ constexpr int kMaxStealRetry = 8;  // 单次 attempt 内抢占后的重试上限
 int open_excl(const char* path)
 {
 #ifdef _WIN32
-    return ::_open(path, _O_CREAT | _O_EXCL | _O_WRONLY | _O_BINARY,
-                   _S_IREAD | _S_IWRITE);
+    return ::_open(path, _O_CREAT | _O_EXCL | _O_WRONLY | _O_BINARY, _S_IREAD | _S_IWRITE);
 #else
     return ::open(path, O_CREAT | O_EXCL | O_WRONLY | O_BINARY, 0644);
 #endif
@@ -99,8 +97,7 @@ int write_fd(int fd, const char* buf, size_t len)
 std::string lock_content(int64_t pid)
 {
     char buf[64] = {0};
-    snprintf(buf, sizeof(buf), "%lld %lld\n",
-             static_cast<long long>(pid),
+    snprintf(buf, sizeof(buf), "%lld %lld\n", static_cast<long long>(pid),
              static_cast<long long>(::time(nullptr)));
     return buf;
 }
@@ -109,19 +106,16 @@ std::string lock_content(int64_t pid)
 bool read_lock_pid(const std::string& path, int64_t& pid)
 {
     fs::file f;
-    if (!f.open(path, 'r'))
-    {
+    if (!f.open(path, 'r')) {
         return false;
     }
     const std::string data = f.read_all();
-    if (data.empty())
-    {
+    if (data.empty()) {
         return false;
     }
     char* end = nullptr;
     const long long v = ::strtoll(data.c_str(), &end, 10);
-    if (end == data.c_str())
-    {
+    if (end == data.c_str()) {
         return false;
     }
     pid = static_cast<int64_t>(v);
@@ -131,15 +125,12 @@ bool read_lock_pid(const std::string& path, int64_t& pid)
 // 持有进程是否存活
 bool process_alive(int64_t pid)
 {
-    if (pid <= 0)
-    {
+    if (pid <= 0) {
         return false;
     }
 #ifdef _WIN32
-    HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
-                             static_cast<DWORD>(pid));
-    if (h == nullptr)
-    {
+    HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>(pid));
+    if (h == nullptr) {
         return false;
     }
     DWORD code = 0;
@@ -147,8 +138,7 @@ bool process_alive(int64_t pid)
     ::CloseHandle(h);
     return ok != 0 && code == STILL_ACTIVE;  // STILL_ACTIVE 兼顾 pid 复用
 #else
-    if (::kill(static_cast<pid_t>(pid), 0) == 0)
-    {
+    if (::kill(static_cast<pid_t>(pid), 0) == 0) {
         return true;
     }
     return errno == EPERM;  // 存在但无权限发信号，视为存活
@@ -157,7 +147,10 @@ bool process_alive(int64_t pid)
 
 }  // namespace
 
-LockFile::LockFile(const std::string& path) : _path(path) {}
+LockFile::LockFile(const std::string& path)
+    : _path(path)
+{
+}
 
 LockFile::~LockFile()
 {
@@ -169,17 +162,14 @@ int LockFile::attempt()
     const int64_t self = os::pid();
     const std::string content = lock_content(self);
 
-    for (int i = 0; i < kMaxStealRetry; ++i)
-    {
+    for (int i = 0; i < kMaxStealRetry; ++i) {
         const int fd = open_excl(_path.c_str());
-        if (fd >= 0)
-        {
+        if (fd >= 0) {
             write_fd(fd, content.c_str(), content.size());
             close_fd(fd);
             return kAcquired;
         }
-        if (errno != EEXIST)
-        {
+        if (errno != EEXIST) {
             return kError;
         }
 
@@ -187,8 +177,7 @@ int LockFile::attempt()
         int64_t holder = 0;
         int64_t mtime = 0;
         const bool info_ok = read_lock_pid(_path, holder);
-        if (info_ok)
-        {
+        if (info_ok) {
             mtime = fs::mtime(_path);
         }
         const int64_t now = static_cast<int64_t>(::time(nullptr));
@@ -197,36 +186,27 @@ int LockFile::attempt()
             _stale_ms > 0 && mtime > 0 && (now - mtime) * 1000 >= _stale_ms;
 
         bool steal = false;
-        if (!info_ok)
-        {
+        if (!info_ok) {
             steal = true;  // 内容为空/损坏/读取失败
-        }
-        else if (holder == self)
-        {
+        } else if (holder == self) {
             // 同 pid：仅心跳过期才判定为崩溃遗留的陈锁；
             // 否则视为同进程其他实例持有
             steal = heartbeat_expired;
-        }
-        else if (!process_alive(holder))
-        {
+        } else if (!process_alive(holder)) {
             steal = true;  // 持有进程已退出
-        }
-        else
-        {
+        } else {
             steal = heartbeat_expired;  // 持有进程存活但心跳超时
         }
 
-        if (!steal)
-        {
+        if (!steal) {
             return kBusy;
         }
 
-        yyError("lock file %s held by dead/stale process %lld, try steal",
-                _path.c_str(), static_cast<long long>(holder));
+        yyError("lock file %s held by dead/stale process %lld, try steal", _path.c_str(),
+                static_cast<long long>(holder));
 
         // 抢占：删除陈旧锁文件后重试创建；删除失败说明被他人抢先处理
-        if (!fs::remove_file(_path))
-        {
+        if (!fs::remove_file(_path)) {
             return kBusy;
         }
     }
@@ -235,30 +215,24 @@ int LockFile::attempt()
 
 bool LockFile::try_lock(int64_t timeout_ms)
 {
-    if (_locked)
-    {
+    if (_locked) {
         return true;
     }
-    if (_path.empty())
-    {
+    if (_path.empty()) {
         return false;
     }
 
     const int64_t deadline = yy::GetMilliSecondsCount() + timeout_ms;
-    while (true)
-    {
+    while (true) {
         const int ret = attempt();
-        if (ret == kAcquired)
-        {
+        if (ret == kAcquired) {
             _locked = true;
             return true;
         }
-        if (ret == kError || timeout_ms <= 0)
-        {
+        if (ret == kError || timeout_ms <= 0) {
             return false;
         }
-        if (yy::GetMilliSecondsCount() >= deadline)
-        {
+        if (yy::GetMilliSecondsCount() >= deadline) {
             return false;
         }
         os::sleep_ms(10);
@@ -267,20 +241,17 @@ bool LockFile::try_lock(int64_t timeout_ms)
 
 bool LockFile::touch()
 {
-    if (!_locked)
-    {
+    if (!_locked) {
         return false;
     }
     // 先确认锁仍属于本进程，避免重写他人锁文件
     int64_t holder = 0;
-    if (!read_lock_pid(_path, holder) || holder != os::pid())
-    {
+    if (!read_lock_pid(_path, holder) || holder != os::pid()) {
         _locked = false;  // 锁已被抢占，同步状态
         return false;
     }
     const int fd = open_trunc(_path.c_str());
-    if (fd < 0)
-    {
+    if (fd < 0) {
         return false;
     }
     const std::string content = lock_content(os::pid());
@@ -291,14 +262,12 @@ bool LockFile::touch()
 
 void LockFile::unlock()
 {
-    if (!_locked)
-    {
+    if (!_locked) {
         return;
     }
     // 仅当锁文件仍属于本进程时删除，避免误删抢占者的锁
     int64_t holder = 0;
-    if (read_lock_pid(_path, holder) && holder == os::pid())
-    {
+    if (read_lock_pid(_path, holder) && holder == os::pid()) {
         fs::remove_file(_path);
     }
     _locked = false;

@@ -1,5 +1,5 @@
 ﻿/************************************************************************
- * @copyright Copyright (c) 2023 
+ * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
  * @brief
@@ -30,8 +30,8 @@ namespace yy {
  ************************************************************************/
 class YY_API TaskThreadPool
 {
-    DELETE_COPY_MOVE( TaskThreadPool )
-    DATA_STRUCT_UNIQUE( TaskThreadPool )
+    DELETE_COPY_MOVE(TaskThreadPool)
+    DATA_STRUCT_UNIQUE(TaskThreadPool)
 
 public:
     /************************************************************************
@@ -58,7 +58,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit TaskThreadPool( uint32_t threadNum ) noexcept;
+    explicit TaskThreadPool(uint32_t threadNum) noexcept;
 
     /************************************************************************
      * @brief   销毁 TaskThreadPool 对象
@@ -75,7 +75,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void startRun( uint32_t threadNum = 1 );
+    void startRun(uint32_t threadNum = 1);
 
     /************************************************************************
      * @brief   停止所有线程
@@ -147,7 +147,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void pushBack( TaskWork&& task );
+    void pushBack(TaskWork&& task);
 
     /************************************************************************
      * @brief   在队列尾部插入一个新的任务
@@ -156,7 +156,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void pushBack( const TaskWork& task );
+    void pushBack(const TaskWork& task);
 
     /************************************************************************
      * @brief   在队列头部插入一个新的任务
@@ -166,7 +166,7 @@ public:
      * @remarks
      * 注意，在头部插入任务会优先执行，从而打乱任务流水线顺序，使用要明确知道可能存在的问题
      ************************************************************************/
-    void pushFront( TaskWork&& task );
+    void pushFront(TaskWork&& task);
 
     /************************************************************************
      * @brief   在队列头部插入一个新的任务
@@ -176,7 +176,7 @@ public:
      * @remarks
      * 注意，在头部插入任务会优先执行，从而打乱任务流水线顺序，使用要明确知道可能存在的问题
      ************************************************************************/
-    void pushFront( const TaskWork& task );
+    void pushFront(const TaskWork& task);
 
     /************************************************************************
      * @brief  提交一个异步任务到队列中，并获取std::future返回值
@@ -192,22 +192,18 @@ public:
      * 则会同步执行该任务。
      ************************************************************************/
     template <class F, class... Args>
-    auto commit( F&& f, Args&&... args )
-        -> std::future<decltype( f( args... ) )>
+    auto commit(F&& f, Args&&... args) -> std::future<decltype(f(args...))>
     {
-        using RetType = decltype( f( args... ) );
-        auto task     = std::make_shared<std::packaged_task<RetType()>>(
-            std::bind( std::forward<F>( f ), std::forward<Args>( args )... ) );
+        using RetType = decltype(f(args...));
+        auto task = std::make_shared<std::packaged_task<RetType()>>(
+            std::bind(std::forward<F>(f), std::forward<Args>(args)...));
 
         std::future<RetType> future = task->get_future();
 
-        if ( isStop() )
-        {
-            ( *task )();
-        }
-        else
-        {
-            pushBack( [ task ]() { ( *task )(); } );
+        if (isStop()) {
+            (*task)();
+        } else {
+            pushBack([task]() { (*task)(); });
         }
 
         return future;

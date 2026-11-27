@@ -12,8 +12,7 @@ int main()
 
     // RAII 临时目录隔离演示区，析构自动 rm_r，不污染仓库
     fs::TempDir work(".", "yy_demo_fs_");
-    if (!work.ok())
-    {
+    if (!work.ok()) {
         std::cout << "create temp dir failed" << std::endl;
         return 1;
     }
@@ -49,8 +48,7 @@ int main()
         fs::file fm;
         const bool ok = fm.open(path, 'm');  // 读写保留内容，不创建
         std::cout << "  'm' open existing: " << ok << std::endl;
-        if (ok)
-        {
+        if (ok) {
             fm.seek(6, 'b');
             fm.write("AGAIN");
         }
@@ -58,8 +56,7 @@ int main()
 
         const std::string miss = fs::path_join(root, "not_exist.txt");
         fs::file fmiss;
-        std::cout << "  'm' open missing (should be 0): "
-                  << fmiss.open(miss, 'm') << std::endl;
+        std::cout << "  'm' open missing (should be 0): " << fmiss.open(miss, 'm') << std::endl;
 
         fs::file fr;
         fr.open(path, 'r');
@@ -79,10 +76,8 @@ int main()
 
         fs::dir d;
         std::cout << "  open " << sub << ": " << d.open(sub) << std::endl;
-        for (const auto& e : d)
-        {
-            std::cout << "  entry: " << e.name
-                      << (e.is_dir ? " [dir]" : " [file]") << std::endl;
+        for (const auto& e : d) {
+            std::cout << "  entry: " << e.name << (e.is_dir ? " [dir]" : " [file]") << std::endl;
         }
     }
 
@@ -111,8 +106,8 @@ int main()
 
         // 整棵目录递归删除
         const std::string tree = fs::path_join(root, "l1");
-        std::cout << "  rm_r tree: " << fs::rm_r(tree)
-                  << ", still exists(0): " << fs::exists(tree) << std::endl;
+        std::cout << "  rm_r tree: " << fs::rm_r(tree) << ", still exists(0): " << fs::exists(tree)
+                  << std::endl;
     }
 
     // 测试4: symlink（相对 target 以链接所在目录为基准解析，用绝对路径演示）
@@ -122,28 +117,22 @@ int main()
         const std::string target = fs::path_join(base, "real.txt");
         fs::file(target, 'w').write("target");
         const std::string link = fs::path_join(base, "link.txt");
-        if (fs::symlink(target, link))
-        {
+        if (fs::symlink(target, link)) {
             std::cout << "  symlink created, link exists: " << fs::exists(link)
-                      << ", read via link: '" << fs::file(link, 'r').read_all()
-                      << "'" << std::endl;
+                      << ", read via link: '" << fs::file(link, 'r').read_all() << "'" << std::endl;
             // 删除链接不影响目标
             fs::remove_file(link);
-            std::cout << "  after remove link, target exists: "
-                      << fs::exists(target) << std::endl;
-        }
-        else
-        {
-            std::cout << "  symlink failed (Windows 需管理员/开发者模式，跳过)"
-                      << std::endl;
+            std::cout << "  after remove link, target exists: " << fs::exists(target) << std::endl;
+        } else {
+            std::cout << "  symlink failed (Windows 需管理员/开发者模式，跳过)" << std::endl;
         }
     }
 
     // 测试5: path 工具
     std::cout << "\n[Test 5] path tools" << std::endl;
     {
-        std::cout << "  path_join: "
-                  << fs::path_join(std::string("/tmp"), "a", "b.txt") << std::endl;
+        std::cout << "  path_join: " << fs::path_join(std::string("/tmp"), "a", "b.txt")
+                  << std::endl;
         std::cout << "  norm a/./b/../c : " << fs::norm("a/./b/../c") << std::endl;
         std::cout << "  norm /x/../y/.. : " << fs::norm("/x/../y/..") << std::endl;
         std::cout << "  norm ../a : " << fs::norm("../a") << std::endl;
@@ -157,18 +146,16 @@ int main()
     std::cout << "\n[Test 6] temp_file / temp_dir / TempFile" << std::endl;
     {
         const std::string tf = fs::temp_file(root, "demo_");
-        std::cout << "  temp_file: " << tf << " (exists: " << fs::exists(tf)
-                  << ")" << std::endl;
+        std::cout << "  temp_file: " << tf << " (exists: " << fs::exists(tf) << ")" << std::endl;
         fs::remove_file(tf);
 
         const std::string td = fs::temp_dir(root, "dt_");
-        std::cout << "  temp_dir: " << td << " (is_dir: " << fs::is_dir(td)
-                  << ")" << std::endl;
+        std::cout << "  temp_dir: " << td << " (is_dir: " << fs::is_dir(td) << ")" << std::endl;
         fs::rm_r(td);
 
         fs::TempFile guard(root, "auto_");
-        std::cout << "  TempFile: " << guard.path()
-                  << ", exists: " << fs::exists(guard.path()) << std::endl;
+        std::cout << "  TempFile: " << guard.path() << ", exists: " << fs::exists(guard.path())
+                  << std::endl;
         std::cout << "  (TempFile 析构时自动删除)" << std::endl;
     }
 
@@ -179,10 +166,8 @@ int main()
         fs::file(p, 'w').write("0123456789");
         const fs::StatInfo info = fs::get_info(p);
         std::cout << "  exist: " << info.exist << ", is_file: " << info.is_file
-                  << ", size: " << info.size
-                  << ", mtime_sec: " << info.mtime_sec
-                  << ", fsize: " << fs::fsize(p)
-                  << ", mtime: " << fs::mtime(p) << std::endl;
+                  << ", size: " << info.size << ", mtime_sec: " << info.mtime_sec
+                  << ", fsize: " << fs::fsize(p) << ", mtime: " << fs::mtime(p) << std::endl;
         const fs::StatInfo miss = fs::get_info(fs::path_join(root, "none.bin"));
         std::cout << "  missing file -> exist: " << miss.exist << std::endl;
     }
@@ -194,16 +179,13 @@ int main()
                   << ", pagesize: " << os::pagesize() << std::endl;
         std::cout << "  cwd: " << os::cwd() << std::endl;
         std::cout << "  exepath: " << os::exepath() << std::endl;
-        std::cout << "  exedir: " << os::exedir() << ", exename: "
-                  << os::exename() << std::endl;
+        std::cout << "  exedir: " << os::exedir() << ", exename: " << os::exename() << std::endl;
         std::cout << "  homedir: " << os::homedir() << std::endl;
 
         os::env_set("YY_DEMO_VAR", "hello_env");
-        std::cout << "  env YY_DEMO_VAR: " << os::env_get("YY_DEMO_VAR")
-                  << std::endl;
+        std::cout << "  env YY_DEMO_VAR: " << os::env_get("YY_DEMO_VAR") << std::endl;
         os::env_del("YY_DEMO_VAR");
-        std::cout << "  after del: '" << os::env_get("YY_DEMO_VAR") << "'"
-                  << std::endl;
+        std::cout << "  after del: '" << os::env_get("YY_DEMO_VAR") << "'" << std::endl;
     }
 
     std::cout << "\n=== File System demo completed! ===" << std::endl;

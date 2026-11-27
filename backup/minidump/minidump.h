@@ -46,9 +46,8 @@ void __stdcall SetHandleException();
 class MyFilter : public QAbstractNativeEventFilter
 {
 public:
-    bool nativeEventFilter( const QByteArray& /*eventType*/,
-                            void* message,
-                            qintptr* /*result*/ ) override;
+    bool nativeEventFilter(const QByteArray& /*eventType*/, void* message,
+                           qintptr* /*result*/) override;
 };
 
 #else

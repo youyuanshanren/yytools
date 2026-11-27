@@ -1,15 +1,18 @@
-#include <iostream>
-#include <future>
 #include <chrono>
+#include <future>
+#include <iostream>
+
 #include "yy/task_thread_pool.h"
 
-void simple_task(int id) {
+void simple_task(int id)
+{
     std::cout << "Task " << id << " started" << std::endl;
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     std::cout << "Task " << id << " completed" << std::endl;
 }
 
-int compute_task(int a, int b) {
+int compute_task(int a, int b)
+{
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     return a + b;
 }
@@ -35,7 +38,7 @@ int main()
     std::cout << "[Test 2] Task with return value (commit)" << std::endl;
     auto future1 = pool.commit(compute_task, 10, 20);
     auto future2 = pool.commit(compute_task, 30, 40);
-    
+
     int result1 = future1.get();
     int result2 = future2.get();
     std::cout << "  Result 1: 10 + 20 = " << result1 << std::endl;
@@ -44,13 +47,11 @@ int main()
 
     // 测试3: pushFront 优先级任务
     std::cout << "[Test 3] Priority task (pushFront)" << std::endl;
-    pool.pushBack([]() { 
+    pool.pushBack([]() {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         std::cout << "  Low priority task completed" << std::endl;
     });
-    pool.pushFront([]() { 
-        std::cout << "  High priority task completed" << std::endl;
-    });
+    pool.pushFront([]() { std::cout << "  High priority task completed" << std::endl; });
     std::this_thread::sleep_for(std::chrono::milliseconds(250));
     std::cout << std::endl;
 
@@ -67,9 +68,8 @@ int main()
     customPool.startRun();
 
     for (int i = 1; i <= 8; ++i) {
-        customPool.pushBack([i]() {
-            std::cout << "  Custom pool task " << i << " done" << std::endl;
-        });
+        customPool.pushBack(
+            [i]() { std::cout << "  Custom pool task " << i << " done" << std::endl; });
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     std::cout << std::endl;

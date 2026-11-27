@@ -53,8 +53,8 @@ TEST_CASE("setUserMessageHandler")
     SECTION("user print only")
     {
         auto userfun = [](OutputDataPtr ptr) {
-            printf("user fun call!\n user_str:%s\n head:%s\n",
-                   ptr->user_str.c_str(), ptr->head.c_str());
+            printf("user fun call!\n user_str:%s\n head:%s\n", ptr->user_str.c_str(),
+                   ptr->head.c_str());
         };
 
         MessageLoggerCtrl::setUserMessageHandler(userfun);
@@ -66,8 +66,8 @@ TEST_CASE("setUserMessageHandler")
     SECTION("user print && default print")
     {
         auto userfun = [](OutputDataPtr ptr) {
-            printf("user fun call!\n user_str:%s\n head:%s\n",
-                   ptr->user_str.c_str(), ptr->head.c_str());
+            printf("user fun call!\n user_str:%s\n head:%s\n", ptr->user_str.c_str(),
+                   ptr->head.c_str());
         };
 
         MessageLoggerCtrl::setUserMessageHandler(userfun);

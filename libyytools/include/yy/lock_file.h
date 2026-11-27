@@ -33,7 +33,7 @@ namespace yy {
  ************************************************************************/
 class YY_API LockFile
 {
-    DELETE_COPY_MOVE( LockFile )
+    DELETE_COPY_MOVE(LockFile)
 
 public:
     /************************************************************************

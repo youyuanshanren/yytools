@@ -13,14 +13,22 @@
 namespace ipb {
 
 template <class T>
-class Publisher {
+class Publisher
+{
 public:
     Publisher() = default;
-    Publisher(Bus& bus, std::string topic)
-        : bus_(&bus), topic_(std::move(topic)) {}
 
-    void publish(std::shared_ptr<const T> data) {
-        if (!bus_ || !data) return;
+    Publisher(Bus& bus, std::string topic)
+        : bus_(&bus)
+        , topic_(std::move(topic))
+    {
+    }
+
+    void publish(std::shared_ptr<const T> data)
+    {
+        if (!bus_ || !data) {
+            return;
+        }
         Sample s = Sample::wrap<T>(std::move(data));
         s.seq = seq_->fetch_add(1, std::memory_order_relaxed) + 1;
         s.stamp = std::chrono::steady_clock::now();
@@ -28,11 +36,13 @@ public:
     }
 
     template <class... Args>
-    void emplace(Args&&... args) {
+    void emplace(Args&&... args)
+    {
         publish(std::make_shared<T>(std::forward<Args>(args)...));
     }
 
     const std::string& topic() const { return topic_; }
+
     explicit operator bool() const { return bus_ != nullptr; }
 
 private:

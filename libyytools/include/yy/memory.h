@@ -33,10 +33,10 @@
 #pragma once
 
 #include <cstddef>
+#include <deque>
 #include <list>
 #include <map>
 #include <new>
-#include <deque>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
@@ -145,22 +145,19 @@ public:
      ************************************************************************/
     T* allocate(size_type n)
     {
-        if ( n == 0 )
-        {
+        if (n == 0) {
             return nullptr;
         }
         // 对齐取 alignof(T) 与默认 16 的较大值（上限 256，与 yy::alloc 约定一致）
         size_type align = alignof(T) > 16 ? alignof(T) : 16;
-        if ( align > 256 )
-        {
+        if (align > 256) {
             align = 256;
         }
-        void* p = yy::alloc( static_cast<size_t>( n ) * sizeof( T ), align );
-        if ( p == nullptr )
-        {
+        void* p = yy::alloc(static_cast<size_t>(n) * sizeof(T), align);
+        if (p == nullptr) {
             throw std::bad_alloc();
         }
-        return static_cast<T*>( p );
+        return static_cast<T*>(p);
     }
 
     /************************************************************************
@@ -173,23 +170,22 @@ public:
      ************************************************************************/
     void deallocate(T* p, size_type n) noexcept
     {
-        if ( p == nullptr )
-        {
+        if (p == nullptr) {
             return;
         }
-        yy::free( p, static_cast<size_t>( n ) * sizeof( T ) );
+        yy::free(p, static_cast<size_t>(n) * sizeof(T));
     }
 };
 
 /// 不同元素类型的 stl_allocator 互相兼容
 template <class T, class U>
-inline bool operator==( const stl_allocator<T>&, const stl_allocator<U>& ) noexcept
+inline bool operator==(const stl_allocator<T>&, const stl_allocator<U>&) noexcept
 {
     return true;
 }
 
 template <class T, class U>
-inline bool operator!=( const stl_allocator<T>&, const stl_allocator<U>& ) noexcept
+inline bool operator!=(const stl_allocator<T>&, const stl_allocator<U>&) noexcept
 {
     return false;
 }
@@ -207,8 +203,7 @@ using yy_deque = std::deque<T, stl_allocator<T>>;
 template <class K, class V, class Compare = std::less<K>>
 using yy_map = std::map<K, V, Compare, stl_allocator<std::pair<const K, V>>>;
 
-template <class K, class V, class Hash = std::hash<K>,
-          class KeyEqual = std::equal_to<K>>
+template <class K, class V, class Hash = std::hash<K>, class KeyEqual = std::equal_to<K>>
 using yy_unordered_map =
     std::unordered_map<K, V, Hash, KeyEqual, stl_allocator<std::pair<const K, V>>>;
 
@@ -216,7 +211,6 @@ template <class T, class Compare = std::less<T>>
 using yy_set = std::set<T, Compare, stl_allocator<T>>;
 
 template <class T, class Hash = std::hash<T>, class KeyEqual = std::equal_to<T>>
-using yy_unordered_set =
-    std::unordered_set<T, Hash, KeyEqual, stl_allocator<T>>;
+using yy_unordered_set = std::unordered_set<T, Hash, KeyEqual, stl_allocator<T>>;
 
 }  // namespace yy

@@ -16,8 +16,8 @@
  ************************************************************************/
 #pragma once
 
-#include <cstdio>
 #include <cstddef>
+#include <cstdio>
 #include <string>
 
 #include "yy/export.h"
@@ -33,7 +33,7 @@ namespace yy {
  ************************************************************************/
 class YY_API SaveFile
 {
-    DELETE_COPY_MOVE( SaveFile )
+    DELETE_COPY_MOVE(SaveFile)
 
 public:
     SaveFile() = default;

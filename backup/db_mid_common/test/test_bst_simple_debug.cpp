@@ -14,10 +14,8 @@ void testSimple()
     bDebug("bDebug");
     bTrace("bTrace");
 
-    cFatal("cFatal:"
-           << "ssss " << 12334);
-    cCritica("cCritica"
-             << " test");
+    cFatal("cFatal:" << "ssss " << 12334);
+    cCritica("cCritica" << " test");
     cError("cError");
     cWarning("cWarning");
     cNotice("cNotice" << 11111);

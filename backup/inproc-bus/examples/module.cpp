@@ -5,21 +5,37 @@
 namespace ipb {
 
 Module::Module(Bus& bus, std::string name, std::size_t queueCapacity)
-    : bus_(bus), name_(std::move(name)), executor_(name_ + ".exec", queueCapacity) {}
+    : bus_(bus)
+    , name_(std::move(name))
+    , executor_(name_ + ".exec", queueCapacity)
+{
+}
 
-Module::~Module() { shutdown(false); }
+Module::~Module()
+{
+    shutdown(false);
+}
 
-void Module::start() {
-    if (started_ || stopped_) return;
+void Module::start()
+{
+    if (started_ || stopped_) {
+        return;
+    }
     started_ = true;
     executor_.start();
     onStart();
 }
 
-void Module::stop() { shutdown(true); }
+void Module::stop()
+{
+    shutdown(true);
+}
 
-void Module::shutdown(bool drain) {
-    if (stopped_) return;
+void Module::shutdown(bool drain)
+{
+    if (stopped_) {
+        return;
+    }
     stopped_ = true;
     subs_.clear();
     onStop();

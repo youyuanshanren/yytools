@@ -54,8 +54,7 @@ void Version::setVersion(int32_t major, int32_t minor, int32_t patch)
     formatVersion();
 }
 
-void Version::setVersion(int32_t major, int32_t minor, int32_t patch,
-                         int32_t build)
+void Version::setVersion(int32_t major, int32_t minor, int32_t patch, int32_t build)
 {
     _major = major;
     _minor = minor;
@@ -65,21 +64,17 @@ void Version::setVersion(int32_t major, int32_t minor, int32_t patch,
     formatVersion();
 }
 
-bool Version::setVersion(const string& major, const string& minor,
-                         const string& patch)
+bool Version::setVersion(const string& major, const string& minor, const string& patch)
 {
     _type = FormatType::MAJ_MIN_PAT;
-    try
-    {
+    try {
         // if no conversion could be performed throw invalid_argument
         _major = stoi(major);
         _minor = stoi(minor);
         _patch = stoi(patch);
         formatVersion();
         return true;
-    }
-    catch (...)
-    {
+    } catch (...) {
         reset();
         return false;
     }
@@ -89,46 +84,38 @@ bool Version::setVersion(const string& str_ver)
 {
     const std::regex ver_reg(R"(\d+(.\d+){0,4})");
     std::smatch pieces_match;
-    if (regex_search(str_ver, pieces_match, ver_reg))
-    {
+    if (regex_search(str_ver, pieces_match, ver_reg)) {
         string ver = pieces_match[0].str();
         vector<string> out_vec;
         StringSplitChar(out_vec, ver, '.');
 
         // if no conversion could be performed throw invalid_argument
-        try
-        {
+        try {
             const auto outsize = out_vec.size();
 
-            if (outsize <= 1)
-            {
+            if (outsize <= 1) {
                 goto END;
             }
 
-            if (outsize > 1)
-            {
+            if (outsize > 1) {
                 _major = stoi(out_vec[0]);
                 _minor = stoi(out_vec[1]);
                 _type = FormatType::MAJ_MIN;
             }
 
-            if (outsize > 2)
-            {
+            if (outsize > 2) {
                 _patch = stoi(out_vec[2]);
                 _type = FormatType::MAJ_MIN_PAT;
             }
 
-            if (outsize > 3)
-            {
+            if (outsize > 3) {
                 _build = stoi(out_vec[3]);
                 _type = FormatType::MAJ_MIN_PAT_BUI;
             }
 
             _version = ver;
             return true;
-        }
-        catch (...)
-        {
+        } catch (...) {
             goto END;
         }
     }
@@ -140,18 +127,15 @@ END:
 
 bool Version::operator>(const Version& other) const
 {
-    if (_major != other._major)
-    {
+    if (_major != other._major) {
         return _major > other._major;
     }
 
-    if (_minor != other._minor)
-    {
+    if (_minor != other._minor) {
         return _minor > other._minor;
     }
 
-    if (_patch != other._patch)
-    {
+    if (_patch != other._patch) {
         return _patch > other._patch;
     }
 
@@ -165,8 +149,8 @@ bool Version::operator<(const Version& other) const
 
 bool Version::operator==(const Version& other) const
 {
-    return (_major == other._major && _minor == other._minor &&
-            _patch == other._patch && _build == other._build);
+    return (_major == other._major && _minor == other._minor && _patch == other._patch &&
+            _build == other._build);
 }
 
 bool Version::formatVersion()
@@ -175,8 +159,7 @@ bool Version::formatVersion()
     // c++20 before
     char buffer[k_max_len] = {0};
     int len = 0;
-    switch (_type)
-    {
+    switch (_type) {
         case FormatType::MAJ_MIN:
             len = sprintf(buffer, "%d.%d", _major, _minor);
             break;
@@ -184,8 +167,7 @@ bool Version::formatVersion()
             len = sprintf(buffer, "%d.%d.%d", _major, _minor, _patch);
             break;
         case FormatType::MAJ_MIN_PAT_BUI:
-            len =
-                sprintf(buffer, "%d.%d.%d.%d", _major, _minor, _patch, _build);
+            len = sprintf(buffer, "%d.%d.%d.%d", _major, _minor, _patch, _build);
             break;
         case FormatType::MAX:
             break;
