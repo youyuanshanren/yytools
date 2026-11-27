@@ -1,0 +1,162 @@
+#!/bin/bash
+# =============================================================================
+# package.sh — yytools 预编译产物打包脚本
+#
+# 自动产出目标结构（与 yymw 3rd 集成包一致的目录布局）：
+#   <dist>/yytools/
+#   ├── CMakeLists.txt            集成包入口（include cmake/yytools/yytoolsConfig.cmake）
+#   ├── README.md                 集成包说明
+#   ├── MANIFEST.txt              来源 commit + sha256 清单（自动生成）
+#   ├── include/yy/               头文件
+#   ├── lib/<platform>/           libyytools.a
+#   └── cmake/yytools/            find_package(yytools) 配置
+#
+# 用法:
+#   scripts/package.sh                      # 只打包 linux-x64（默认）
+#   scripts/package.sh --platform linux-x64 --platform android-arm64 \
+#                      --platform qnx-aarch64
+#   scripts/package.sh --clean [dist_dir]   # 清空目标目录后重新打包
+#
+# 选项:
+#   --platform P    重复指定: linux-x64 | android-arm64 | qnx-aarch64
+#   --clean         打包前清空输出目录
+#   -h|--help       帮助
+#
+# 环境变量（可选）:
+#   ANDROID_NDK         Android NDK 路径（android 平台必须）
+#   ANDROID_PLATFORM    android-api（默认 android-28）
+#   HQX_TOOLCHAIN_PATH  QNX SDP 路径（默认与 yymw/build_qnx.sh 一致）
+# =============================================================================
+set -euo pipefail
+
+_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_PROJ_DIR="$(cd "$_SCRIPT_DIR/.." && pwd)"
+_DIST_DIR="$_PROJ_DIR/dist/yytools"
+: "${HQX_TOOLCHAIN_PATH:=/mnt/hdd_data/03-Project/00-toolchain/qnx710_hqx4560_es11}"
+: "${ANDROID_PLATFORM:=android-28}"
+: "${ANDROID_NDK:=/home/wangyongliang/android/ndk/android-ndk-r27d}"
+
+_PLATFORMS=()
+_DO_CLEAN=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --platform) _PLATFORMS+=("$2"); shift 2 ;;
+        --clean)    _DO_CLEAN=1; shift ;;
+        -h|--help)  sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *)          _DIST_DIR="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; shift ;;
+    esac
+done
+[ ${#_PLATFORMS[@]} -eq 0 ] && _PLATFORMS=(linux-x64)
+
+for _p in "${_PLATFORMS[@]}"; do
+    case "$_p" in
+        linux-x64|android-arm64|qnx-aarch64) ;;
+        *) echo "[pkg] ERROR: 未知平台: $_p" >&2; exit 1 ;;
+    esac
+done
+
+echo "[pkg] 项目   : $_PROJ_DIR"
+echo "[pkg] 输出   : $_DIST_DIR"
+echo "[pkg] 平台   : ${_PLATFORMS[*]}"
+
+[ "$_DO_CLEAN" = "1" ] && { echo "[pkg] 清理 $_DIST_DIR ..."; rm -rf "$_DIST_DIR"; }
+mkdir -p "$_DIST_DIR"
+
+_SRC_COMMIT="$(git -C "$_PROJ_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
+_SRC_DESC="$(git -C "$_PROJ_DIR" log -1 --pretty=%s 2>/dev/null || echo unknown)"
+_VERSION="$(grep -m1 -A5 '^project(' "$_PROJ_DIR/CMakeLists.txt" | sed -n 's/.*VERSION[[:space:]]*\([0-9.]*\).*/\1/p' | head -1)"
+
+# 通用构建（yytools 为纯静态库）
+_build() {
+    local _platform="$1" _bdir="$2"; shift 2
+    echo "[pkg] configure $_platform -> $_bdir"
+    cmake -S "$_PROJ_DIR" -B "$_bdir" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_DEMO=OFF -DBUILD_TESTS=OFF \
+        "$@" || { echo "[pkg] ERROR: cmake 配置失败" >&2; exit 1; }
+    cmake --build "$_bdir" -j"$(nproc)" || { echo "[pkg] ERROR: 编译失败" >&2; exit 1; }
+}
+
+# 收集产物到 dist/lib/<platform>
+_collect() {
+    local _platform="$1" _bdir="$2"
+    local _libdir="$_DIST_DIR/lib/$_platform"
+    mkdir -p "$_libdir"
+    find "$_bdir" -name "libyytools.a" -type f -exec cp {} "$_libdir/" \; \
+        || { echo "[pkg] ERROR: 未找到 libyytools.a" >&2; exit 1; }
+    ls -l "$_libdir"
+}
+
+# ------------------------------- linux-x64 ----------------------------------
+_pkg_linux() {
+    _build linux-x64 "$_PROJ_DIR/build-pkg/linux-x64"
+    _collect linux-x64 "$_PROJ_DIR/build-pkg/linux-x64"
+}
+
+# ------------------------------ android-arm64 -------------------------------
+_pkg_android() {
+    [ -f "$ANDROID_NDK/build/cmake/android.toolchain.cmake" ] || {
+        echo "[pkg] ERROR: 缺 $ANDROID_NDK/build/cmake/android.toolchain.cmake" >&2; exit 1; }
+    _build android-arm64 "$_PROJ_DIR/build-pkg/android-arm64" \
+        -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+        -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="$ANDROID_PLATFORM" \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+    _collect android-arm64 "$_PROJ_DIR/build-pkg/android-arm64"
+}
+
+# ------------------------------- qnx-aarch64 --------------------------------
+_pkg_qnx() {
+    [ -f "$HQX_TOOLCHAIN_PATH/qnxsdp-env.sh" ] || {
+        echo "[pkg] ERROR: qnxsdp-env.sh 不存在: $HQX_TOOLCHAIN_PATH" >&2; exit 1; }
+    # shellcheck disable=SC1091
+    source "$HQX_TOOLCHAIN_PATH/qnxsdp-env.sh"
+    _build qnx-aarch64 "$_PROJ_DIR/build-pkg/qnx-aarch64" \
+        -DCMAKE_TOOLCHAIN_FILE="$_PROJ_DIR/cmake/qnx-aarch64.toolchain.cmake" \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+    _collect qnx-aarch64 "$_PROJ_DIR/build-pkg/qnx-aarch64"
+}
+
+# ------------------------------ 主流程 ---------------------------------------
+for _p in "${_PLATFORMS[@]}"; do
+    case "$_p" in
+        linux-x64)     _pkg_linux ;;
+        android-arm64) _pkg_android ;;
+        qnx-aarch64)   _pkg_qnx ;;
+    esac
+done
+
+# ---- 头文件（刷新拷贝，与最新代码一致）----
+echo "[pkg] 同步头文件 ..."
+rm -rf "$_DIST_DIR/include"
+mkdir -p "$_DIST_DIR/include"
+cp -a "$_PROJ_DIR/libyytools/include/yy" "$_DIST_DIR/include/"
+
+# ---- 集成包配置（CMakeLists / README / find_package 配置）----
+echo "[pkg] 同步集成包配置 ..."
+cp "$_SCRIPT_DIR/pkg/CMakeLists.txt" "$_DIST_DIR/"
+cp "$_SCRIPT_DIR/pkg/README.md" "$_DIST_DIR/"
+mkdir -p "$_DIST_DIR/cmake/yytools"
+sed "s/set(YYTOOLS_VERSION \"[0-9.]*\")/set(YYTOOLS_VERSION \"$_VERSION\")/" \
+    "$_SCRIPT_DIR/pkg/yytoolsConfig.cmake" > "$_DIST_DIR/cmake/yytools/yytoolsConfig.cmake"
+
+# ---- MANIFEST.txt（来源 commit + sha256）----
+echo "[pkg] 生成 MANIFEST.txt ..."
+{
+    echo "# yytools 预编译产物清单（本文件用于校验产物来源，更新库时必须同步刷新）"
+    echo "source_repo   : $_PROJ_DIR"
+    echo "source_commit : $_SRC_COMMIT"
+    echo "commit_desc   : $_SRC_DESC"
+    echo "build_date    : $(date +%F)"
+    echo "package_ver   : $_VERSION"
+    echo
+    echo "# 构建配置（各平台均为 Release，纯静态库）："
+    echo "#   linux-x64      build-pkg/linux-x64"
+    echo "#   android-arm64  build-pkg/android-arm64  NDK arm64-v8a $ANDROID_PLATFORM"
+    echo "#   qnx-aarch64    build-pkg/qnx-aarch64   qcc gcc_ntoaarch64le_gpp（-include qnx_gpp_fix.h）"
+    echo
+    echo "# 产物校验（sha256）："
+    (cd "$_DIST_DIR" && find lib -type f | sort | xargs sha256sum)
+} > "$_DIST_DIR/MANIFEST.txt"
+
+echo "[pkg] 完成。产物结构:"
+find "$_DIST_DIR" -maxdepth 2 -type d | sort

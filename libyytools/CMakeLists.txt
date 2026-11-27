@@ -30,8 +30,8 @@ set(YYTOOLS_SOURCES
 if(QNX OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
     # QNX 7.1 SDP + GNU libstdc++（gcc_ntoaarch64le_gpp 变体）已知冲突：
     # <yvals.h> 定义 _C2=1，破坏 libstdc++ <map>/<multimap> 的模板参数 _C2。
-    # 用前缀头先展开 yvals.h 再 #undef _C2（见 cmake/qnx_gpp_fix.h）。
-    add_compile_options("-include" "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/qnx_gpp_fix.h")
+    # 用前缀头先展开 yvals.h 再 #undef _C2（见 platform/qnx/qnx_gpp_fix.h）。
+    add_compile_options("-include" "${CMAKE_CURRENT_SOURCE_DIR}/platform/qnx/qnx_gpp_fix.h")
     # 严格 c++17 下 <chrono>/<mutex> 解析异常（ratio/steady_clock::period
     # 报错），需启用 gnu++17 扩展（与 zmw 的 zmwOptions.cmake 一致）。
     set(CMAKE_CXX_EXTENSIONS ON)
@@ -150,3 +150,25 @@ install(DIRECTORY ../third_party/nlohmann/nlohmann
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES crash_exit.h debug_log_save.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/yy)
+
+# ---- find_package(yytools) 支持 ----
+# 生成 yytoolsConfig.cmake / yytoolsConfigVersion.cmake 并连同
+# yytoolsTargets.cmake（install(EXPORT)）安装到 <prefix>/<libdir>/cmake/yytools/，
+# 第三方工程 find_package(yytools CONFIG REQUIRED) 即可拿到 yy::yytools 导入目标。
+include(CMakePackageConfigHelpers)
+configure_package_config_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/yytoolsConfig.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/yytoolsConfig.cmake"
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/yytools)
+write_basic_package_version_file(
+    "${CMAKE_CURRENT_BINARY_DIR}/yytoolsConfigVersion.cmake"
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion)
+install(
+    EXPORT yytoolsTargets
+    NAMESPACE yy::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/yytools)
+install(
+    FILES "${CMAKE_CURRENT_BINARY_DIR}/yytoolsConfig.cmake"
+          "${CMAKE_CURRENT_BINARY_DIR}/yytoolsConfigVersion.cmake"
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/yytools)
