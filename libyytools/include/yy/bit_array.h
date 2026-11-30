@@ -10,8 +10,10 @@
  * **********************************************************************
  * @remarks
  * 纯头文件实现，无需编译进库。
- * - 末字段的尾部冗余位恒为 0（resize / set_all 后自动掩码），保证 count() 结果精确；
- * - 下标越界时 set() 静默忽略、test() 返回 false（库内约定不做断言，调用方自查）；
+ * - 末字段的尾部冗余位恒为 0（resize / setAll 后自动掩码），保证 count()
+ * 结果精确；
+ * - 下标越界时 set() 静默忽略、test() 返回
+ * false（库内约定不做断言，调用方自查）；
  * - popcount 使用跨平台 SWAR 位技巧（C++17 无 std::popcount，MSVC/ICC 通用）。
  ************************************************************************/
 #pragma once
@@ -42,7 +44,10 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit BitArray(size_t bit_count, bool value = false) { resize(bit_count, value); }
+    explicit BitArray( size_t bit_count, bool value = false )
+    {
+        resize( bit_count, value );
+    }
 
     /************************************************************************
      * @brief   调整位数
@@ -53,18 +58,21 @@ public:
      * @remarks
      * 已有位的值保持不变；扩容时新增位按 value 初始化；缩容时多余位被丢弃。
      ************************************************************************/
-    void resize(size_t bit_count, bool value = false)
+    void resize( size_t bit_count, bool value = false )
     {
         const size_t old_bits = _bits;
-        _bits = bit_count;
-        _words.resize((bit_count + 63) / 64, value ? ~uint64_t(0) : uint64_t(0));
-        if (value && bit_count > old_bits) {
+        _bits                 = bit_count;
+        _words.resize( ( bit_count + 63 ) / 64,
+                       value ? ~uint64_t( 0 ) : uint64_t( 0 ) );
+        if ( value && bit_count > old_bits )
+        {
             // vector::resize 只填充新增的字，原字中已存在的位需补置 1
-            for (size_t i = old_bits; i < bit_count; ++i) {
-                _words[i >> 6] |= (uint64_t(1) << (i & 63));
+            for ( size_t i = old_bits; i < bit_count; ++i )
+            {
+                _words[ i >> 6 ] |= ( uint64_t( 1 ) << ( i & 63 ) );
             }
         }
-        mask_tail();
+        maskTail();
     }
 
     /************************************************************************
@@ -85,15 +93,19 @@ public:
      * @remarks
      * 下标越界时静默忽略。
      ************************************************************************/
-    void set(size_t i, bool value = true)
+    void set( size_t i, bool value = true )
     {
-        if (i >= _bits) {
+        if ( i >= _bits )
+        {
             return;
         }
-        if (value) {
-            _words[i >> 6] |= (uint64_t(1) << (i & 63));
-        } else {
-            _words[i >> 6] &= ~(uint64_t(1) << (i & 63));
+        if ( value )
+        {
+            _words[ i >> 6 ] |= ( uint64_t( 1 ) << ( i & 63 ) );
+        }
+        else
+        {
+            _words[ i >> 6 ] &= ~( uint64_t( 1 ) << ( i & 63 ) );
         }
     }
 
@@ -106,12 +118,13 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    bool test(size_t i) const
+    bool test( size_t i ) const
     {
-        if (i >= _bits) {
+        if ( i >= _bits )
+        {
             return false;
         }
-        return ((_words[i >> 6] >> (i & 63)) & 1) != 0;
+        return ( ( _words[ i >> 6 ] >> ( i & 63 ) ) & 1 ) != 0;
     }
 
     /************************************************************************
@@ -120,7 +133,10 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void clear_all() { std::fill(_words.begin(), _words.end(), uint64_t(0)); }
+    void clearAll()
+    {
+        std::fill( _words.begin(), _words.end(), uint64_t( 0 ) );
+    }
 
     /************************************************************************
      * @brief   全部位置 1（超出 size() 的冗余位仍保持 0）
@@ -128,10 +144,10 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void set_all()
+    void setAll()
     {
-        std::fill(_words.begin(), _words.end(), ~uint64_t(0));
-        mask_tail();
+        std::fill( _words.begin(), _words.end(), ~uint64_t( 0 ) );
+        maskTail();
     }
 
     /************************************************************************
@@ -144,8 +160,9 @@ public:
     size_t count() const
     {
         size_t n = 0;
-        for (const uint64_t w : _words) {
-            n += popcount64(w);
+        for ( const uint64_t w : _words )
+        {
+            n += popcount64( w );
         }
         return n;
     }
@@ -158,7 +175,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    bool operator[](size_t i) const { return test(i); }
+    bool operator[]( size_t i ) const { return test( i ); }
 
 private:
     /************************************************************************
@@ -167,14 +184,16 @@ private:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void mask_tail()
+    void maskTail()
     {
-        if (_words.empty()) {
+        if ( _words.empty() )
+        {
             return;
         }
         const size_t rem = _bits & 63;
-        if (rem != 0) {
-            _words.back() &= ((uint64_t(1) << rem) - 1);
+        if ( rem != 0 )
+        {
+            _words.back() &= ( ( uint64_t( 1 ) << rem ) - 1 );
         }
     }
 
@@ -186,15 +205,16 @@ private:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static uint32_t popcount64(uint64_t v)
+    static uint32_t popcount64( uint64_t v )
     {
-        v = v - ((v >> 1) & 0x5555555555555555ULL);
-        v = (v & 0x3333333333333333ULL) + ((v >> 2) & 0x3333333333333333ULL);
-        v = (v + (v >> 4)) & 0x0F0F0F0F0F0F0F0FULL;
-        return static_cast<uint32_t>((v * 0x0101010101010101ULL) >> 56);
+        v = v - ( ( v >> 1 ) & 0x5555555555555555ULL );
+        v = ( v & 0x3333333333333333ULL )
+            + ( ( v >> 2 ) & 0x3333333333333333ULL );
+        v = ( v + ( v >> 4 ) ) & 0x0F0F0F0F0F0F0F0FULL;
+        return static_cast<uint32_t>( ( v * 0x0101010101010101ULL ) >> 56 );
     }
 
-    size_t _bits{0};
+    size_t _bits { 0 };
     std::vector<uint64_t> _words;
 };
 

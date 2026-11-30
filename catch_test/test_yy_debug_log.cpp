@@ -11,67 +11,71 @@ using namespace Matchers;
 
 inline void testYyDebug()
 {
-    yyFatal("yyFatal:%s %d", "ssss", 12334);
-    yyCritica("yyCritica");
-    yyError("yyError");
-    yyWarning("yyWarning");
-    yyNotice("yyNotice");
-    yyInfo("yyInfo");
-    yyDebug("yyDebug");
-    yyTrace("yyTrace");
+    yyFatal( "yyFatal:%s %d", "ssss", 12334 );
+    yyCritica( "yyCritica" );
+    yyError( "yyError" );
+    yyWarning( "yyWarning" );
+    yyNotice( "yyNotice" );
+    yyInfo( "yyInfo" );
+    yyDebug( "yyDebug" );
+    yyTrace( "yyTrace" );
 }
 
-TEST_CASE("setGlobalCategory")
+TEST_CASE( "setGlobalCategory" )
 {
-    MessageLoggerCtrl::setGlobalCategory("debug");
-    MessageLoggerCtrl::setLevel(Level_All);
+    MessageLoggerCtrl::setGlobalCategory( "debug" );
+    MessageLoggerCtrl::setLevel( Level_All );
     testYyDebug();
-    CHECK(1 == 1);
+    CHECK( 1 == 1 );
 }
 
-TEST_CASE("case")
+TEST_CASE( "case" )
 {
-    SECTION("print none")
+    SECTION( "print none" )
     {
-        MessageLoggerCtrl::setLevel(Level_None);
+        MessageLoggerCtrl::setLevel( Level_None );
         testYyDebug();
-        CHECK(1 == 1);
+        CHECK( 1 == 1 );
     }
 
-    SECTION("print warning")
+    SECTION( "print warning" )
     {
         testYyDebug();
-        CHECK(1 == 1);
+        CHECK( 1 == 1 );
     }
 }
 
-TEST_CASE("setUserMessageHandler")
+TEST_CASE( "setUserMessageHandler" )
 {
-    MessageLoggerCtrl::setLevel(Level_All);
-    SECTION("user print only")
+    MessageLoggerCtrl::setLevel( Level_All );
+    SECTION( "user print only" )
     {
-        auto userfun = [](OutputDataPtr ptr) {
-            printf("user fun call!\n user_str:%s\n head:%s\n", ptr->user_str.c_str(),
-                   ptr->head.c_str());
+        auto userfun = []( OutputDataPtr ptr )
+        {
+            printf( "user fun call!\n user_str:%s\n head:%s\n",
+                    ptr->user_str.c_str(),
+                    ptr->head.c_str() );
         };
 
-        MessageLoggerCtrl::setUserMessageHandler(userfun);
+        MessageLoggerCtrl::setUserMessageHandler( userfun );
 
         testYyDebug();
-        CHECK(1 == 1);
+        CHECK( 1 == 1 );
     }
 
-    SECTION("user print && default print")
+    SECTION( "user print && default print" )
     {
-        auto userfun = [](OutputDataPtr ptr) {
-            printf("user fun call!\n user_str:%s\n head:%s\n", ptr->user_str.c_str(),
-                   ptr->head.c_str());
+        auto userfun = []( OutputDataPtr ptr )
+        {
+            printf( "user fun call!\n user_str:%s\n head:%s\n",
+                    ptr->user_str.c_str(),
+                    ptr->head.c_str() );
         };
 
-        MessageLoggerCtrl::setUserMessageHandler(userfun);
+        MessageLoggerCtrl::setUserMessageHandler( userfun );
         testYyDebug();
-        CHECK(1 == 1);
+        CHECK( 1 == 1 );
     }
 
-    CHECK(1 == 1);
+    CHECK( 1 == 1 );
 }

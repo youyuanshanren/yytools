@@ -13,11 +13,14 @@
 #pragma once
 #include "yy/export.h"
 
-#define TRY_CATCH(fun)              \
-    try {                           \
-        fun                         \
-    } catch (...) {                 \
-        yy::ProcessCatchExeption(); \
+#define TRY_CATCH( fun )             \
+    try                              \
+    {                                \
+        fun                          \
+    }                                \
+    catch ( ... )                    \
+    {                                \
+        yy::processCatchException(); \
     }
 
 namespace yy {
@@ -28,6 +31,6 @@ namespace yy {
  * **********************************************************************
  * @remarks 该函数要放在catch块中执行，这样它就不会影响其他代码
  ************************************************************************/
-YY_API void ProcessCatchExeption();
+YY_API void processCatchException();
 
 }  // namespace yy

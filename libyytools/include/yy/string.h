@@ -30,8 +30,9 @@ using StringList = std::vector<std::string>;
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API size_t StringSplit(StringList& tokens, const std::string& self,
-                          const std::string& delimiters);
+YY_API size_t stringSplit( StringList& tokens,
+                           const std::string& self,
+                           const std::string& delimiters );
 
 /************************************************************************
  * @brief   字符串分割函数
@@ -43,7 +44,9 @@ YY_API size_t StringSplit(StringList& tokens, const std::string& self,
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API size_t StringSplitChar(StringList& tokens, const std::string& self, char delim);
+YY_API size_t stringSplitChar( StringList& tokens,
+                               const std::string& self,
+                               char delim );
 
 /************************************************************************
  * @brief   获取不含路径的文件名
@@ -55,7 +58,7 @@ YY_API size_t StringSplitChar(StringList& tokens, const std::string& self, char 
  *因为文件名一般在字符串最后，因此string_view类型返回的c指针可以直接用，
  *若字符串不在末端，则要小心
  ************************************************************************/
-YY_API std::string_view GetFileBaseName(const char* filename);
+YY_API std::string_view getFileBaseName( const char* filename );
 
 /************************************************************************
  * @brief   获取当前进程名称
@@ -64,7 +67,7 @@ YY_API std::string_view GetFileBaseName(const char* filename);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API std::string GetSelfProcessName();
+YY_API std::string getSelfProcessName();
 
 /************************************************************************
  * @brief   判断字符串是否包含子串
@@ -77,7 +80,7 @@ YY_API std::string GetSelfProcessName();
  * @remarks
  * 空子串视为包含。
  ************************************************************************/
-YY_API bool contains(std::string_view str, std::string_view sub) noexcept;
+YY_API bool contains( std::string_view str, std::string_view sub ) noexcept;
 
 /************************************************************************
  * @brief   判断字符串是否以指定前缀开头
@@ -89,7 +92,8 @@ YY_API bool contains(std::string_view str, std::string_view sub) noexcept;
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool starts_with(std::string_view str, std::string_view prefix) noexcept;
+YY_API bool startsWith( std::string_view str,
+                        std::string_view prefix ) noexcept;
 
 /************************************************************************
  * @brief   判断字符串是否以指定后缀结尾
@@ -101,7 +105,7 @@ YY_API bool starts_with(std::string_view str, std::string_view prefix) noexcept;
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool ends_with(std::string_view str, std::string_view suffix) noexcept;
+YY_API bool endsWith( std::string_view str, std::string_view suffix ) noexcept;
 
 /************************************************************************
  * @brief   查找子串第一次出现的位置
@@ -113,7 +117,9 @@ YY_API bool ends_with(std::string_view str, std::string_view suffix) noexcept;
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API size_t index_of(std::string_view str, std::string_view sub, size_t pos = 0) noexcept;
+YY_API size_t indexOf( std::string_view str,
+                       std::string_view sub,
+                       size_t pos = 0 ) noexcept;
 
 /************************************************************************
  * @brief   查找子串最后一次出现的位置
@@ -125,8 +131,9 @@ YY_API size_t index_of(std::string_view str, std::string_view sub, size_t pos = 
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API size_t last_index_of(std::string_view str, std::string_view sub,
-                            size_t pos = std::string::npos) noexcept;
+YY_API size_t lastIndexOf( std::string_view str,
+                           std::string_view sub,
+                           size_t pos = std::string::npos ) noexcept;
 
 /************************************************************************
  * @brief   将字符串中的所有 from 子串替换为 to
@@ -138,7 +145,9 @@ YY_API size_t last_index_of(std::string_view str, std::string_view sub,
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API std::string replace_all(std::string_view str, std::string_view from, std::string_view to);
+YY_API std::string replaceAll( std::string_view str,
+                               std::string_view from,
+                               std::string_view to );
 
 /************************************************************************
  * @brief   用分隔符拼接容器内元素
@@ -152,17 +161,19 @@ YY_API std::string replace_all(std::string_view str, std::string_view from, std:
  * yy::join( std::vector<std::string>{ "a", "b" }, "," ) == "a,b"。
  ************************************************************************/
 template <typename Container>
-std::string join(const Container& container, std::string_view delim)
+std::string join( const Container& container, std::string_view delim )
 {
     std::string out;
     bool first = true;
-    for (const auto& item : container) {
-        if (!first) {
-            out.append(delim.data(), delim.size());
+    for ( const auto& item : container )
+    {
+        if ( !first )
+        {
+            out.append( delim.data(), delim.size() );
         }
         first = false;
-        const std::string_view sv(item);
-        out.append(sv.data(), sv.size());
+        const std::string_view sv( item );
+        out.append( sv.data(), sv.size() );
     }
     return out;
 }
@@ -177,11 +188,13 @@ std::string join(const Container& container, std::string_view delim)
  * @date    2026-11-26 16:19
  * **********************************************************************
  * @remarks
- * 与既有 StringSplit（按分隔符字符集逐字符切分、分隔符本身也作为段保留）并存，
+ * 与既有 stringSplit（按分隔符字符集逐字符切分、分隔符本身也作为段保留）并存，
  * 本函数按完整分隔符切分且默认丢弃空段。limit 按"分隔符切割次数"计算。
  ************************************************************************/
-YY_API StringList split(std::string_view str, char delim, size_t limit = 0,
-                        bool keep_empty = false);
+YY_API StringList split( std::string_view str,
+                         char delim,
+                         size_t limit    = 0,
+                         bool keep_empty = false );
 
 /************************************************************************
  * @brief   字符串分割（便捷版，多字符分隔符）
@@ -194,8 +207,10 @@ YY_API StringList split(std::string_view str, char delim, size_t limit = 0,
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API StringList split(std::string_view str, std::string_view delim, size_t limit = 0,
-                        bool keep_empty = false);
+YY_API StringList split( std::string_view str,
+                         std::string_view delim,
+                         size_t limit    = 0,
+                         bool keep_empty = false );
 
 /************************************************************************
  * @brief   去除字符串首尾的指定字符（默认空白字符）
@@ -206,7 +221,8 @@ YY_API StringList split(std::string_view str, std::string_view delim, size_t lim
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API std::string_view trim(std::string_view str, std::string_view chars = " \t\n\r\f\v") noexcept;
+YY_API std::string_view trim( std::string_view str,
+                              std::string_view chars = " \t\n\r\f\v" ) noexcept;
 
 /************************************************************************
  * @brief   去除字符串左侧的指定字符（默认空白字符）
@@ -217,8 +233,9 @@ YY_API std::string_view trim(std::string_view str, std::string_view chars = " \t
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API std::string_view trim_left(std::string_view str,
-                                  std::string_view chars = " \t\n\r\f\v") noexcept;
+YY_API std::string_view trimLeft(
+    std::string_view str,
+    std::string_view chars = " \t\n\r\f\v" ) noexcept;
 
 /************************************************************************
  * @brief   去除字符串右侧的指定字符（默认空白字符）
@@ -229,8 +246,9 @@ YY_API std::string_view trim_left(std::string_view str,
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API std::string_view trim_right(std::string_view str,
-                                   std::string_view chars = " \t\n\r\f\v") noexcept;
+YY_API std::string_view trimRight(
+    std::string_view str,
+    std::string_view chars = " \t\n\r\f\v" ) noexcept;
 
 /************************************************************************
  * @brief   左侧填充至指定宽度
@@ -243,7 +261,9 @@ YY_API std::string_view trim_right(std::string_view str,
  * @remarks
  * 原串长度不小于 width 时原样返回拷贝。
  ************************************************************************/
-YY_API std::string pad_left(std::string_view str, size_t width, char pad = ' ');
+YY_API std::string padLeft( std::string_view str,
+                            size_t width,
+                            char pad = ' ' );
 
 /************************************************************************
  * @brief   右侧填充至指定宽度
@@ -256,7 +276,9 @@ YY_API std::string pad_left(std::string_view str, size_t width, char pad = ' ');
  * @remarks
  * 原串长度不小于 width 时原样返回拷贝。
  ************************************************************************/
-YY_API std::string pad_right(std::string_view str, size_t width, char pad = ' ');
+YY_API std::string padRight( std::string_view str,
+                             size_t width,
+                             char pad = ' ' );
 
 /************************************************************************
  * @brief   转小写（仅 ASCII 字母，多字节内容不受影响）
@@ -267,7 +289,7 @@ YY_API std::string pad_right(std::string_view str, size_t width, char pad = ' ')
  * @remarks
  * 有意不使用 std::tolower 以规避负值 char 的未定义行为与 locale 差异。
  ************************************************************************/
-YY_API std::string to_lower(std::string_view str);
+YY_API std::string toLower( std::string_view str );
 
 /************************************************************************
  * @brief   转大写（仅 ASCII 字母，多字节内容不受影响）
@@ -277,7 +299,7 @@ YY_API std::string to_lower(std::string_view str);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API std::string to_upper(std::string_view str);
+YY_API std::string toUpper( std::string_view str );
 
 /************************************************************************
  * @brief   字符串转 int（非法输入返回默认值，不抛异常）
@@ -289,7 +311,7 @@ YY_API std::string to_upper(std::string_view str);
  * @remarks
  * 先去除首尾空白，再要求整串完整匹配十进制整数（如 "-12"、"7"）。
  ************************************************************************/
-YY_API int to_int(std::string_view str, int default_val = 0);
+YY_API int toInt( std::string_view str, int default_val = 0 );
 
 /************************************************************************
  * @brief   字符串转 double（非法输入返回默认值，不抛异常）
@@ -303,6 +325,6 @@ YY_API int to_int(std::string_view str, int default_val = 0);
  * 不使用 std::stod（异常开销）与 from_chars（浮点版本在旧工具链/Android
  * libc++ 上不可用）。
  ************************************************************************/
-YY_API double to_double(std::string_view str, double default_val = 0.0);
+YY_API double toDouble( std::string_view str, double default_val = 0.0 );
 
 }  // namespace yy

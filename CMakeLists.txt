@@ -17,11 +17,13 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # set(CMAKE_CXX_EXTENSIONS OFF)
 
-# 库固定 STATIC（见 libyytools/CMakeLists.txt，不依赖 BUILD_SHARED_LIBS，
-# 避免 FORCE 全局缓存变量影响宿主工程其他库）。demo/tests 默认不编，
+# 库默认 STATIC（xms 按静态库链接）；YYTOOLS_BUILD_SHARED=ON 可切动态库，
+# 两种模式目标名都是 yytools，demo/tests 无需改动。不依赖 BUILD_SHARED_LIBS，
+# 避免 FORCE 全局缓存变量影响宿主工程其他库。demo/tests 默认不编，
 # 独立构建时可显式打开；作为 xms 子目录时保持 OFF。
 option(BUILD_DEMO "Build demo programs" OFF)
 option(BUILD_TESTS "Build unit tests" OFF)
+option(YYTOOLS_BUILD_SHARED "Build yytools as a shared library (default: static)" OFF)
 
 add_subdirectory(libyytools)
 

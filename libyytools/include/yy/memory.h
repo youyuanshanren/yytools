@@ -58,7 +58,7 @@ namespace yy {
  * align 为默认值（16）及以下时退化到 malloc/free（系统分配器已保证
  * max_align_t 对齐，Windows 上退化为 _aligned_malloc(n, 16)）
  ************************************************************************/
-YY_API void* alloc(size_t n, size_t align = 16);
+YY_API void* alloc( size_t n, size_t align = 16 );
 
 /************************************************************************
  * @brief   释放 alloc/zalloc/realloc 返回的内存
@@ -70,7 +70,7 @@ YY_API void* alloc(size_t n, size_t align = 16);
  * n 为池后端预留参数（按大小归桶），当前系统分配器后端不使用；
  * 严禁将 malloc/::new 等其它来源的指针传入本函数
  ************************************************************************/
-YY_API void free(void* p, size_t n);
+YY_API void free( void* p, size_t n );
 
 /************************************************************************
  * @brief   重新分配内存并保留 min(old_n, new_n) 字节的旧数据
@@ -85,7 +85,7 @@ YY_API void free(void* p, size_t n);
  * _aligned_malloc 指针上直接调用系统 realloc 的行为跨平台不可靠
  * （QNX/Android 等），且无法从指针恢复原对齐
  ************************************************************************/
-YY_API void* realloc(void* p, size_t old_n, size_t new_n);
+YY_API void* realloc( void* p, size_t old_n, size_t new_n );
 
 /************************************************************************
  * @brief   分配 n 字节并清零（等价 alloc + memset 0）
@@ -97,7 +97,7 @@ YY_API void* realloc(void* p, size_t old_n, size_t new_n);
  * @remarks
  * POSIX 上 align<=16 时走 calloc，大块可复用系统零页，免 memset
  ************************************************************************/
-YY_API void* zalloc(size_t n, size_t align = 16);
+YY_API void* zalloc( size_t n, size_t align = 16 );
 
 /************************************************************************
  * @brief   基于 yy::alloc/free 的 C++17 STL 分配器（满足最小分配器要求）
@@ -115,11 +115,11 @@ template <class T>
 class stl_allocator
 {
 public:
-    using value_type = T;
-    using size_type = std::size_t;
-    using difference_type = std::ptrdiff_t;
+    using value_type                             = T;
+    using size_type                              = std::size_t;
+    using difference_type                        = std::ptrdiff_t;
     using propagate_on_container_move_assignment = std::true_type;
-    using is_always_equal = std::true_type;
+    using is_always_equal                        = std::true_type;
 
     template <class U>
     struct rebind
@@ -131,7 +131,7 @@ public:
 
     /// 允许从其它元素类型的 stl_allocator 转换构造（无状态，忽略实参）
     template <class U>
-    stl_allocator(const stl_allocator<U>&) noexcept
+    stl_allocator( const stl_allocator<U>& ) noexcept
     {
     }
 
@@ -143,21 +143,25 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    T* allocate(size_type n)
+    T* allocate( size_type n )
     {
-        if (n == 0) {
+        if ( n == 0 )
+        {
             return nullptr;
         }
-        // 对齐取 alignof(T) 与默认 16 的较大值（上限 256，与 yy::alloc 约定一致）
-        size_type align = alignof(T) > 16 ? alignof(T) : 16;
-        if (align > 256) {
+        // 对齐取 alignof(T) 与默认 16 的较大值（上限 256，与 yy::alloc
+        // 约定一致）
+        size_type align = alignof( T ) > 16 ? alignof( T ) : 16;
+        if ( align > 256 )
+        {
             align = 256;
         }
-        void* p = yy::alloc(static_cast<size_t>(n) * sizeof(T), align);
-        if (p == nullptr) {
+        void* p = yy::alloc( static_cast<size_t>( n ) * sizeof( T ), align );
+        if ( p == nullptr )
+        {
             throw std::bad_alloc();
         }
-        return static_cast<T*>(p);
+        return static_cast<T*>( p );
     }
 
     /************************************************************************
@@ -168,24 +172,27 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void deallocate(T* p, size_type n) noexcept
+    void deallocate( T* p, size_type n ) noexcept
     {
-        if (p == nullptr) {
+        if ( p == nullptr )
+        {
             return;
         }
-        yy::free(p, static_cast<size_t>(n) * sizeof(T));
+        yy::free( p, static_cast<size_t>( n ) * sizeof( T ) );
     }
 };
 
 /// 不同元素类型的 stl_allocator 互相兼容
 template <class T, class U>
-inline bool operator==(const stl_allocator<T>&, const stl_allocator<U>&) noexcept
+inline bool operator==( const stl_allocator<T>&,
+                        const stl_allocator<U>& ) noexcept
 {
     return true;
 }
 
 template <class T, class U>
-inline bool operator!=(const stl_allocator<T>&, const stl_allocator<U>&) noexcept
+inline bool operator!=( const stl_allocator<T>&,
+                        const stl_allocator<U>& ) noexcept
 {
     return false;
 }
@@ -203,14 +210,18 @@ using yy_deque = std::deque<T, stl_allocator<T>>;
 template <class K, class V, class Compare = std::less<K>>
 using yy_map = std::map<K, V, Compare, stl_allocator<std::pair<const K, V>>>;
 
-template <class K, class V, class Hash = std::hash<K>, class KeyEqual = std::equal_to<K>>
-using yy_unordered_map =
-    std::unordered_map<K, V, Hash, KeyEqual, stl_allocator<std::pair<const K, V>>>;
+template <class K,
+          class V,
+          class Hash     = std::hash<K>,
+          class KeyEqual = std::equal_to<K>>
+using yy_unordered_map = std::
+    unordered_map<K, V, Hash, KeyEqual, stl_allocator<std::pair<const K, V>>>;
 
 template <class T, class Compare = std::less<T>>
 using yy_set = std::set<T, Compare, stl_allocator<T>>;
 
 template <class T, class Hash = std::hash<T>, class KeyEqual = std::equal_to<T>>
-using yy_unordered_set = std::unordered_set<T, Hash, KeyEqual, stl_allocator<T>>;
+using yy_unordered_set =
+    std::unordered_set<T, Hash, KeyEqual, stl_allocator<T>>;
 
 }  // namespace yy

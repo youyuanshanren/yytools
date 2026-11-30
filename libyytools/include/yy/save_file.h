@@ -12,7 +12,7 @@
  * - open(target) 实际打开 target+".tmp.<pid>" 临时文件；commit() 执行
  *   fflush + fsync + close + 原子 rename 覆盖目标。
  * - 写中断/未 commit 析构/cancel() 时目标文件保持原样，只删除临时文件。
- * - 目标所在目录必须已存在（由调用方保证，可用 fs::mkdir_p 创建）。
+ * - 目标所在目录必须已存在（由调用方保证，可用 fs::makeDirs 创建）。
  ************************************************************************/
 #pragma once
 
@@ -33,7 +33,7 @@ namespace yy {
  ************************************************************************/
 class YY_API SaveFile
 {
-    DELETE_COPY_MOVE(SaveFile)
+    DELETE_COPY_MOVE( SaveFile )
 
 public:
     SaveFile() = default;
@@ -48,14 +48,14 @@ public:
 
     /************************************************************************
      * @brief   打开事务（创建 target+".tmp.<pid>" 临时文件）
-     * @param   target_path 目标文件路径
+     * @param   targetPath 目标文件路径
      * @return  true 打开成功，可开始 write
      * @return  false 打开失败（目录不存在/无权限/路径非法）
      * @date    2026-11-26
      * **********************************************************************
      * @remarks 重复 open 会先取消上一个未完成事务
      ************************************************************************/
-    bool open(const std::string& target_path);
+    bool open( const std::string& targetPath );
 
     /************************************************************************
      * @brief   写入数据
@@ -67,7 +67,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    bool write(const void* data, size_t len);
+    bool write( const void* data, size_t len );
 
     /************************************************************************
      * @brief   写入字符串
@@ -78,7 +78,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    bool write(const std::string& s);
+    bool write( const std::string& s );
 
     /************************************************************************
      * @brief   提交事务：fflush + fsync + close + 原子替换目标文件
@@ -106,19 +106,19 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    bool is_open() const { return _f != nullptr; }
+    bool isOpen() const { return _f != nullptr; }
 
-    explicit operator bool() const { return is_open(); }
+    explicit operator bool() const { return isOpen(); }
 
-    [[nodiscard]] const std::string& target_path() const { return _target; }
+    [[nodiscard]] const std::string& targetPath() const { return _target; }
 
-    [[nodiscard]] const std::string& temp_path() const { return _temp; }
+    [[nodiscard]] const std::string& tempPath() const { return _temp; }
 
 private:
     std::string _target;
     std::string _temp;
-    FILE* _f{nullptr};
-    bool _failed{false};
+    FILE* _f { nullptr };
+    bool _failed { false };
 };
 
 }  // namespace yy

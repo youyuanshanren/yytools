@@ -38,12 +38,13 @@
 
 #include "yy/global_macro.h"
 
-using ExitTask = std::function<void(int32_t)>;
+using ExitTask = std::function<void( int32_t )>;
 
 namespace yy {
 class CrashExit
 {
-    DELETE_COPY_MOVE(CrashExit)
+    DELETE_COPY_MOVE( CrashExit )
+
 public:
     static CrashExit& getCrashExit()
     {
@@ -55,13 +56,13 @@ public:
         return *crash;
     }
 
-    void regeditSigalWork(void* handle, ExitTask&& task);
-    void removeSigaWork(void* handle);
+    void regeditSigalWork( void* handle, ExitTask&& task );
+    void removeSigaWork( void* handle );
 
     ~CrashExit();
 
 protected:
-    void doWork(int32_t id = -1);
+    void doWork( int32_t id = -1 );
 
     CrashExit();
 

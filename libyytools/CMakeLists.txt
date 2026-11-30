@@ -10,7 +10,7 @@ set(YYTOOLS_SOURCES
     frame_pool.cpp
     fs.cpp
     hash.cpp
-    init.cpp
+    library_guard.cpp
     lock_file.cpp
     loop_task_queue.cpp
     memory.cpp
@@ -60,6 +60,7 @@ set(YYTOOLS_HEADERS
     include/yy/fs.h
     include/yy/hash.h
     include/yy/json.h
+    include/yy/library_guard.h
     include/yy/lock_file.h
     include/yy/memory.h
     include/yy/os.h
@@ -78,12 +79,25 @@ set(YYTOOLS_HEADERS
     include/yy/triple_buffer.h
     include/yy/uuid.h)
 
-add_library(yytools STATIC ${YYTOOLS_SOURCES} ${YYTOOLS_HEADERS})
-# 显式 STATIC：工程里 xms 按静态库链接，避免 Android vendor namespace / QNX
-# 部署额外的 .so；未使用的函数由 --gc-sections 在最终链接期剔除。
-# YY_TOOLS_STATIC 必须带给所有消费方（见 include/yy/export.h）：静态库下
-# YY_API 要为空，否则 MSVC 端按 dllimport 去找 __imp_ 符号，全部 LNK2019。
-target_compile_definitions(yytools PUBLIC YY_TOOLS_STATIC)
+# 动态/静态双模式（YYTOOLS_BUILD_SHARED，默认静态）。两种模式目标名都是
+# yytools，工程内 demo / catch_test 无需区分。
+if(YYTOOLS_BUILD_SHARED)
+    add_library(yytools SHARED ${YYTOOLS_SOURCES} ${YYTOOLS_HEADERS})
+else()
+    add_library(yytools STATIC ${YYTOOLS_SOURCES} ${YYTOOLS_HEADERS})
+endif()
+add_library(yy::yytools ALIAS yytools)
+
+# YY_TOOLS_STATIC / YY_TOOLS_LIBRARY 的导出语义见 include/yy/export.h：
+# - 静态库：YY_TOOLS_STATIC 必须带给所有消费方，YY_API 置空（MSVC 下若按
+#   dllimport 声明会去找 __imp_ 符号，全部 LNK2019）。
+# - 动态库：构建时 YY_TOOLS_LIBRARY 使 YY_API = dllexport；消费方不定义任何
+#   宏，YY_API = dllimport（MSVC）/ visibility default（GNU）。
+if(YYTOOLS_BUILD_SHARED)
+    target_compile_definitions(yytools PRIVATE YY_TOOLS_LIBRARY)
+else()
+    target_compile_definitions(yytools PUBLIC YY_TOOLS_STATIC)
+endif()
 
 target_include_directories(
     yytools
@@ -96,7 +110,6 @@ target_include_directories(
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_compile_definitions(yytools PRIVATE
-    YY_TOOLS_LIBRARY
     # xms 三端都用 LOGI/LOGE（No_*_Output 关掉了 yytools 自带日志宏），
     # 不实例化 LogSaveCtrl 全局对象，--gc-sections 才能剔除整块日志落盘实现。
     YY_LOG_NO_FILE_SAVE
@@ -134,6 +147,12 @@ if(UNIX)
     # QNX 的 libc 已含 pthread，rt 亦不需要（且 QNX 无 librt）。
     if(NOT ANDROID AND NOT QNX AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
         target_link_libraries(yytools PUBLIC pthread rt)
+    endif()
+    if(ANDROID)
+        # share_memory.cpp 在 API>=26 直调 ASharedMemory_create/getSize
+        # （<26 走 dlopen 兼容层）。动态库需要 DT_NEEDED libandroid.so；
+        # 静态库经 --gc-sections 只保留被引用对象，不产生运行时依赖。
+        target_link_libraries(yytools PRIVATE android)
     endif()
 endif()
 

@@ -11,7 +11,7 @@
  * **********************************************************************
  * @remarks
  * - 字符串均使用 ANSI 编码接口（getenv/SetEnvironmentVariableA 等）。
- * - exename 复用 yy::GetSelfProcessName，避免重复实现。
+ * - exename 复用 yy::getSelfProcessName，避免重复实现。
  ************************************************************************/
 #pragma once
 
@@ -29,9 +29,9 @@ namespace os {
  * @return  std::string 变量值，不存在返回空串
  * @date    2026-11-26
  * **********************************************************************
- * @remarks 空串无法区分"不存在"与"值为空"，按需先用 env_set 赋非空值
+ * @remarks 空串无法区分"不存在"与"值为空"，按需先用 envSet 赋非空值
  ************************************************************************/
-YY_API std::string env_get(const std::string& name);
+YY_API std::string envGet( const std::string& name );
 
 /************************************************************************
  * @brief   设置环境变量
@@ -43,7 +43,7 @@ YY_API std::string env_get(const std::string& name);
  * **********************************************************************
  * @remarks 仅影响当前进程及其子进程
  ************************************************************************/
-YY_API bool env_set(const std::string& name, const std::string& value);
+YY_API bool envSet( const std::string& name, const std::string& value );
 
 /************************************************************************
  * @brief   删除环境变量
@@ -54,7 +54,7 @@ YY_API bool env_set(const std::string& name, const std::string& value);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool env_del(const std::string& name);
+YY_API bool envDel( const std::string& name );
 
 /************************************************************************
  * @brief   获取当前用户主目录
@@ -98,7 +98,7 @@ YY_API std::string exedir();
  * @return  std::string 可执行文件名
  * @date    2026-11-26
  * **********************************************************************
- * @remarks 复用 yy::GetSelfProcessName
+ * @remarks 复用 yy::getSelfProcessName
  ************************************************************************/
 YY_API std::string exename();
 
@@ -137,7 +137,7 @@ YY_API int64_t pagesize();
  * **********************************************************************
  * @remarks POSIX 使用 nanosleep，被信号打断时自动继续休眠剩余时间
  ************************************************************************/
-YY_API void sleep_ms(int64_t ms);
+YY_API void sleepMs( int64_t ms );
 
 }  // namespace os
 }  // namespace yy

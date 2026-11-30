@@ -5,18 +5,18 @@
 
 void testSimple()
 {
-    yyFatal("yyFatal:%s %d", "ssss", 12334);
-    yyCritica("yyCritica");
-    yyError("yyError");
-    yyWarning("yyWarning");
-    yyNotice("yyNotice");
-    yyInfo("yyInfo");
-    yyDebug("yyDebug");
-    yyTrace("yyTrace");
+    yyFatal( "yyFatal:%s %d", "ssss", 12334 );
+    yyCritica( "yyCritica" );
+    yyError( "yyError" );
+    yyWarning( "yyWarning" );
+    yyNotice( "yyNotice" );
+    yyInfo( "yyInfo" );
+    yyDebug( "yyDebug" );
+    yyTrace( "yyTrace" );
 }
 
-TEST_CASE("simple debug")
+TEST_CASE( "simple debug" )
 {
     testSimple();
-    CHECK(1 == 1);
+    CHECK( 1 == 1 );
 }

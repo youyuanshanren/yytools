@@ -1,55 +1,57 @@
 #include <iostream>
 
 #include "yy/debug_log.h"
+#include "yy/library_guard.h"
 
 int main()
 {
+    yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
     std::cout << "=== Debug Log Demo ===\n" << std::endl;
 
     // 测试1: 基本日志输出
     std::cout << "[Test 1] Basic log output" << std::endl;
-    yyFatal("This is a fatal message");
-    yyCritica("This is a critical message");
-    yyError("This is an error message");
-    yyWarning("This is a warning message");
-    yyNotice("This is a notice message");
-    yyInfo("This is an info message");
-    yyDebug("This is a debug message");
-    yyTrace("This is a trace message");
+    yyFatal( "This is a fatal message" );
+    yyCritica( "This is a critical message" );
+    yyError( "This is an error message" );
+    yyWarning( "This is a warning message" );
+    yyNotice( "This is a notice message" );
+    yyInfo( "This is an info message" );
+    yyDebug( "This is a debug message" );
+    yyTrace( "This is a trace message" );
     std::cout << std::endl;
 
     // 测试2: 设置日志级别
     std::cout << "[Test 2] Set log level" << std::endl;
-    yyLogLevel(yy::Level_Info);
+    yyLogLevel( yy::Level_Info );
     std::cout << "  Log level set to Level_Info" << std::endl;
-    yyDebug("This debug message should NOT appear");
-    yyInfo("This info message should appear");
+    yyDebug( "This debug message should NOT appear" );
+    yyInfo( "This info message should appear" );
     std::cout << std::endl;
 
     // 测试3: 设置输出类型
     std::cout << "[Test 3] Set output type" << std::endl;
-    yy::MessageLoggerCtrl::setOutType(yy::Out_Console);
+    yy::MessageLoggerCtrl::setOutType( yy::Out_Console );
     std::cout << "  Output type set to console only" << std::endl;
-    yyInfo("Message to console only");
+    yyInfo( "Message to console only" );
     std::cout << std::endl;
 
     // 测试4: 设置全局分类
     std::cout << "[Test 4] Set global category" << std::endl;
-    yy::MessageLoggerCtrl::setGlobalCategory("Demo");
-    yyInfo("Message with category");
+    yy::MessageLoggerCtrl::setGlobalCategory( "Demo" );
+    yyInfo( "Message with category" );
     std::cout << std::endl;
 
     // 测试5: 日志配置
     std::cout << "[Test 5] Configure log file" << std::endl;
     yy::MsgLogCfg cfg;
-    cfg.file_path = "./";
+    cfg.file_path        = "./";
     cfg.file_name_prefix = "demo_log";
-    cfg.name_type = yy::Name_DateTime;
-    cfg.max_file_size = 1024 * 1024;
-    cfg.max_files_num = 5;
-    yy::MessageLoggerCtrl::setMsgLogCfg(cfg);
-    yy::MessageLoggerCtrl::setOutType(yy::Out_ConsoleAndFile);
-    yyInfo("This message goes to both console and file");
+    cfg.name_type        = yy::Name_DateTime;
+    cfg.max_file_size    = 1024 * 1024;
+    cfg.max_files_num    = 5;
+    yy::MessageLoggerCtrl::setMsgLogCfg( cfg );
+    yy::MessageLoggerCtrl::setOutType( yy::Out_ConsoleAndFile );
+    yyInfo( "This message goes to both console and file" );
     std::cout << std::endl;
 
     // 测试6: 刷新日志

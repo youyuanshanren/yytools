@@ -1,14 +1,16 @@
 ﻿#include <iostream>
 
 #include "yy/cmd_line.h"
+#include "yy/library_guard.h"
 
-int main(int argc, const char** argv)
+int main( int argc, const char** argv )
 {
+    yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
     std::cout << "=== CmdLineParser Demo ===\n" << std::endl;
 
     // 测试1: 使用命令行参数初始化
     std::cout << "[Test 1] Parse command line arguments" << std::endl;
-    yy::CmdLineParser args(argc, argv);
+    yy::CmdLineParser args( argc, argv );
 
     std::cout << "  Argument count: " << args.size() << std::endl;
     std::cout << "  Command line: " << args.cmdLine() << std::endl;
@@ -16,16 +18,20 @@ int main(int argc, const char** argv)
 
     // 测试2: 检查参数是否存在
     std::cout << "[Test 2] Check if arguments exist" << std::endl;
-    std::cout << "  Has '-h': " << std::boolalpha << args.has("-h") << std::endl;
-    std::cout << "  Has '--help': " << std::boolalpha << args.has("--help") << std::endl;
-    std::cout << "  Has '--version': " << std::boolalpha << args.has("--version") << std::endl;
+    std::cout << "  Has '-h': " << std::boolalpha << args.has( "-h" )
+              << std::endl;
+    std::cout << "  Has '--help': " << std::boolalpha << args.has( "--help" )
+              << std::endl;
+    std::cout << "  Has '--version': " << std::boolalpha
+              << args.has( "--version" ) << std::endl;
     std::cout << std::endl;
 
     // 测试3: 使用 getArg 获取参数值
     std::cout << "[Test 3] Get argument values with defaults" << std::endl;
-    bool help = args.getArg(false, "-h", "--help", "-?");
-    int verbose = args.getArg(0, "-v", "--verbose");
-    std::string file = args.getArg(std::string("default.txt"), "-f", "--file");
+    bool help   = args.getArg( false, "-h", "--help", "-?" );
+    int verbose = args.getArg( 0, "-v", "--verbose" );
+    std::string file =
+        args.getArg( std::string( "default.txt" ), "-f", "--file" );
 
     std::cout << "  help: " << std::boolalpha << help << std::endl;
     std::cout << "  verbose: " << verbose << std::endl;
@@ -34,22 +40,24 @@ int main(int argc, const char** argv)
 
     // 测试4: 使用 [] 运算符获取参数
     std::cout << "[Test 4] Get arguments using [] operator" << std::endl;
-    std::string val = args["--test"];
+    std::string val = args[ "--test" ];
     std::cout << "  args[\"--test\"]: '" << val << "'" << std::endl;
     std::cout << std::endl;
 
     // 测试5: 使用字符串初始化
     std::cout << "[Test 5] Parse from string" << std::endl;
-    yy::CmdLineParser args2("--name John --age 30 --debug");
-    std::cout << "  Has '--name': " << std::boolalpha << args2.has("--name") << std::endl;
-    std::cout << "  name value: " << args2["--name"] << std::endl;
-    int age = yy::as<int>(args2["--age"]);
+    yy::CmdLineParser args2( "--name John --age 30 --debug" );
+    std::cout << "  Has '--name': " << std::boolalpha << args2.has( "--name" )
+              << std::endl;
+    std::cout << "  name value: " << args2[ "--name" ] << std::endl;
+    int age = yy::as<int>( args2[ "--age" ] );
     std::cout << "  age (int): " << age << std::endl;
     std::cout << std::endl;
 
     // 测试6: 获取系统命令行
     std::cout << "[Test 6] Get system command line" << std::endl;
-    const yy::CmdLineParser& sysArgs = yy::CmdLineParser::getSysDefaultCmdLine();
+    const yy::CmdLineParser& sysArgs =
+        yy::CmdLineParser::getSysDefaultCmdLine();
     std::cout << "  System cmd line: " << sysArgs.cmdLine() << std::endl;
     std::cout << std::endl;
 

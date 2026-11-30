@@ -12,7 +12,7 @@
  * - 键语法 "section.key"（按第一个 '.' 分割，节名不可含 '.'）；
  *   不带 '.' 的键属于默认节（无节头，保存时位于所有 [section] 之前）。
  * - 解析时 ";"/"#" 整行注释被忽略；save 会丢失注释（文档化限制）。
- * - 保存时目标目录不存在会自动 mkdir_p；写入经 yy::SaveFile 原子替换。
+ * - 保存时目标目录不存在会自动 makeDirs；写入经 yy::SaveFile 原子替换。
  * - 行内值不支持引号包裹与转义，值为首尾 trim 后的原样文本。
  ************************************************************************/
 #pragma once
@@ -35,7 +35,7 @@ namespace yy {
  ************************************************************************/
 class YY_API IniSettings
 {
-    DELETE_COPY(IniSettings)
+    DELETE_COPY( IniSettings )
 
 public:
     IniSettings() = default;
@@ -47,7 +47,7 @@ public:
      * **********************************************************************
      * @remarks 文件不存在时得到空配置，path 仍被记录，可直接 set + save
      ************************************************************************/
-    explicit IniSettings(const std::string& path);
+    explicit IniSettings( const std::string& path );
 
     /************************************************************************
      * @brief   加载 INI 文件（覆盖内存中的全部数据）
@@ -58,7 +58,7 @@ public:
      * **********************************************************************
      * @remarks 大小写敏感；";"/"#" 开头行视为注释被忽略
      ************************************************************************/
-    bool load(const std::string& path);
+    bool load( const std::string& path );
 
     /************************************************************************
      * @brief   保存到 INI 文件（原子写入）
@@ -79,7 +79,8 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    std::string get_string(const std::string& key, const std::string& default_value = {}) const;
+    std::string getString( const std::string& key,
+                           const std::string& default_value = {} ) const;
 
     /************************************************************************
      * @brief   读取整数
@@ -90,7 +91,7 @@ public:
      * **********************************************************************
      * @remarks 值必须能被完整解析为整数，否则返回默认值
      ************************************************************************/
-    int64_t get_int(const std::string& key, int64_t default_value = 0) const;
+    int64_t getInt( const std::string& key, int64_t default_value = 0 ) const;
 
     /************************************************************************
      * @brief   读取布尔值
@@ -102,7 +103,7 @@ public:
      * @remarks true/1/yes/on/y/t（不分大小写）为真；
      *          false/0/no/off/n/f 为假；其余返回默认值
      ************************************************************************/
-    bool get_bool(const std::string& key, bool default_value = false) const;
+    bool getBool( const std::string& key, bool default_value = false ) const;
 
     /************************************************************************
      * @brief   读取浮点数
@@ -113,7 +114,8 @@ public:
      * **********************************************************************
      * @remarks 值必须能被完整解析为浮点数，否则返回默认值
      ************************************************************************/
-    double get_double(const std::string& key, double default_value = 0.0) const;
+    double getDouble( const std::string& key,
+                      double default_value = 0.0 ) const;
 
     /************************************************************************
      * @brief   设置字符串
@@ -123,7 +125,7 @@ public:
      * **********************************************************************
      * @remarks 键名为空（如 "section."）时忽略
      ************************************************************************/
-    void set_string(const std::string& key, const std::string& value);
+    void setString( const std::string& key, const std::string& value );
 
     /************************************************************************
      * @brief   设置整数
@@ -133,7 +135,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void set_int(const std::string& key, int64_t value);
+    void setInt( const std::string& key, int64_t value );
 
     /************************************************************************
      * @brief   设置布尔值
@@ -143,7 +145,7 @@ public:
      * **********************************************************************
      * @remarks 保存为 "true"/"false"
      ************************************************************************/
-    void set_bool(const std::string& key, bool value);
+    void setBool( const std::string& key, bool value );
 
     /************************************************************************
      * @brief   设置浮点数
@@ -153,7 +155,7 @@ public:
      * **********************************************************************
      * @remarks 以 %.17g 格式化，保证 double 往返精度
      ************************************************************************/
-    void set_double(const std::string& key, double value);
+    void setDouble( const std::string& key, double value );
 
     /************************************************************************
      * @brief   删除键
@@ -164,7 +166,7 @@ public:
      * **********************************************************************
      * @remarks 节内最后一个键被删除后，空节一并移除
      ************************************************************************/
-    bool remove_key(const std::string& key);
+    bool remove_key( const std::string& key );
 
     /************************************************************************
      * @brief   获取全部节名
@@ -184,7 +186,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    [[nodiscard]] bool contains(const std::string& key) const;
+    [[nodiscard]] bool contains( const std::string& key ) const;
 
     /************************************************************************
      * @brief   清空全部数据（不影响已保存的文件）
@@ -197,15 +199,18 @@ public:
     [[nodiscard]] const std::string& path() const { return _path; }
 
 private:
-    using SectionMap = std::map<std::string, std::map<std::string, std::string>>;
+    using SectionMap =
+        std::map<std::string, std::map<std::string, std::string>>;
 
     // "section.key" → (section, key)；无 '.' 时 section 为空（默认节）
-    static bool split_key(const std::string& key, std::string& section, std::string& name);
+    static bool splitKey( const std::string& key,
+                          std::string& section,
+                          std::string& name );
 
     // 查找键值，不存在返回 nullptr
-    const std::string* find_value(const std::string& key) const;
+    const std::string* findValue( const std::string& key ) const;
 
-    std::string build_text() const;
+    std::string buildText() const;
 
     SectionMap _data;
     std::string _path;

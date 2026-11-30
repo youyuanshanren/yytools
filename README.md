@@ -22,7 +22,6 @@
 yytools/
 ├── CMakeLists.txt              # 顶层 CMake：控制构建选项、子目录
 ├── README.md                   # 本文件
-├── README.en.md                # 英文版 README
 ├── .clang-format               # 代码风格配置
 ├── .gitignore
 │
@@ -38,6 +37,7 @@ yytools/
 │   │   ├── fifo.h              # 命名管道（FIFO）读写
 │   │   ├── frame_pool.h        # 帧槽位池 + 侵入式计数句柄（MessageBus 的定长帧复用）
 │   │   ├── global_macro.h      # 通用宏（类型转换、Pimpl 宏、禁用拷贝等）
+│   │   ├── library_guard.h     # 库生命周期保护类（RAII：构造初始化 / 析构按序释放）
 │   │   ├── loop_task_queue.h   # 循环任务队列（常驻周期任务）
 │   │   ├── message_bus.h       # 进程内消息总线（topic 路由 + 异步回调）
 │   │   ├── serialize.h         # 序列化（类 xpack 风格，支持 C++03~C++20）
@@ -94,10 +94,6 @@ yytools/
 │   ├── clang-format.exe
 │   ├── cmake-format.exe / .json
 │   └── .clang-format
-│
-└── backup/                     # 旧版 db_mid_common 库与 minidump 备份（不参与构建）
-    ├── db_mid_common/
-    └── minidump/
 ```
 
 ---
@@ -114,11 +110,11 @@ yytools/
 
 ### 2. 日期时间 `yy::datatime`（`datatime.h`）
 
-- `GetTimestamp(time_point, type)`：格式化到秒 / 毫秒 / 微秒
-- `GetCurrentTimestamp(format)`：自定义 `strftime` 格式
-- `GetMilliSecondsCount()`、`GetCurrentTimeMinuteCount()`：单调 / 日历时间计数
-- `SetSystemTime(...)`：设置系统时间（Linux 需要 root）
-- `GetWriteReadTimeSecondCount(path)`：获取文件修改时间
+- `getTimestamp(time_point, type)`：格式化到秒 / 毫秒 / 微秒
+- `getCurrentTimestamp(format)`：自定义 `strftime` 格式
+- `getMilliSecondsCount()`、`getCurrentTimeMinuteCount()`：单调 / 日历时间计数
+- `setSystemTime(...)`：设置系统时间（Linux 需要 root）
+- `getWriteReadTimeSecondCount(path)`：获取文件修改时间
 
 ### 3. 分级日志 `yy::MessageLogger` / `MessageLoggerCtrl`（`debug_log.h`）
 
@@ -135,7 +131,7 @@ yytools/
 
 ### 5. 异常处理 `yy::exception`（`exception.h`）
 
-- 统一捕获：`ProcessCatchExeption()` 分类打印 `std::logic_error / runtime_error / system_error / bad_alloc` 等
+- 统一捕获：`processCatchException()` 分类打印 `std::logic_error / runtime_error / system_error / bad_alloc` 等
 - 跨编译器：MSVC / GCC / Clang 的异常信息均能正确输出
 
 ### 6. 任务线程池 `yy::TaskThreadPool`（`task_thread_pool.h`）
@@ -145,14 +141,16 @@ yytools/
 - `tryStop()`：请求停止（不等待）
 - `waitStop()`：请求停止并 join
 - `clearTask()`：清空任务队列
-- `GetDefaultQueue()`：全局默认单线程池（供日志、定时器等内部使用）
+- `getDefaultQueue()`：全局默认单线程池（供日志、定时器等内部使用）
+- 生命周期：默认池对象有意泄漏、不 delete（定时器和 atexit 处理函数可能在静态析构之后仍推送任务）；
+  工作线程由 `yy::LibraryGuard` 析构时统一 join（见 §20）
 
 ### 7. 队列定时器 `yy::QueueTimer`（`timer.h`）
 
 - 单次 / 周期两种模式
 - 可绑定回调 `TimerTask`
 - 内部由 `TimerSystem` 单例管理，按时间排序的多重映射触发
-- `LaterWorkOnce(task, ms)`：静态便捷方法，执行一次后自动释放
+- `laterWorkOnce(task, ms)`：静态便捷方法，执行一次后自动释放
 
 ### 8. 共享内存（参考 zmw/zshm 多平台 shm 设计）
 
@@ -179,9 +177,9 @@ yytools/
 
 ### 10. 字符串工具 `yy::string`（`string.h`）
 
-- `StringSplit` / `StringSplitChar`：按分隔符拆分
-- `GetFileBaseName`：取路径中的文件名
-- `GetSelfProcessName`：获取当前进程可执行文件名（Windows `GetModuleFileName` / Linux `/proc/self/exe`）
+- `stringSplit` / `stringSplitChar`：按分隔符拆分
+- `getFileBaseName`：取路径中的文件名
+- `getSelfProcessName`：获取当前进程可执行文件名（Windows `GetModuleFileName` / Linux `/proc/self/exe`）
 
 ### 11. 序列化 `serialize.h`
 
@@ -252,7 +250,7 @@ bus.close();                            // 排空在途任务后停止（析构�
 
 - `Options`：`workers`（工作线程数，默认 1）、`queue_capacity`（每订阅队列上限，默认 1024）、`overflow`（丢弃策略，默认 DropOldest）
 - `Stats`：`published / delivered / no_subscriber / type_mismatch / callback_errors / dropped`，经 `bus.stats()` 获取快照
-- `Subscription`：RAII 句柄，可移动不可复制；`mismatch_count()` 查询本订阅类型不匹配次数
+- `Subscription`：RAII 句柄，可移动不可复制；`mismatchCount()` 查询本订阅类型不匹配次数
 
 退订方式（均幂等、线程安全，可在回调内调用）：
 
@@ -284,14 +282,14 @@ bus.publish( "raw", std::shared_ptr<const ImageFrame>( std::move( f ) ) );
 // bus.emplace<ImageFrame>( "raw", ... ) 同样自动走池，调用方无感
 
 // 形态 B（热点单跳，稳态 0 分配）：自研侵入式计数句柄，不申请控制块
-auto g = bus.acquire_frame<ImageFrame>();
+auto g = bus.acquireFrame<ImageFrame>();
 g.writable().id = 2;                     // 仅发布前使用（内部断言 ref==1）
 bus.publish( "raw", std::move( g ) );    // publish( topic, Frame<T> ) 重载
-auto sub = bus.subscribe_frame<ImageFrame>( "raw", []( ImageFrame h ) {
+auto sub = bus.subscribeFrame<ImageFrame>( "raw", []( ImageFrame h ) {
     // h->id 只读视图；拷贝仅原子 +1，最后一次析构才归池
 } );
 
-auto ps = bus.pool_stats<ImageFrame>();  // capacity / slots / in_use / recycled / fallback
+auto ps = bus.poolStats<ImageFrame>();  // capacity / slots / inUse / recycled / fallback
 ```
 
 回收定制点（编译期探测，无需注册）：
@@ -362,12 +360,32 @@ conn.disconnect();
 ```
 
 - 连接类型：`Direct`（同步）、`Queued`（异步）、`BlockingQueued`（异步并等待槽完成）、`Auto`（绑定队列时异步，否则同步）。
-- 队列选择优先级：`connect` 显式线程池 > `Receiver` 绑定队列 > `TaskThreadPool::GetDefaultQueue()`；队列已停止时退化为 Direct。
+- 队列选择优先级：`connect` 显式线程池 > `Receiver` 绑定队列 > `TaskThreadPool::getDefaultQueue()`；队列已停止时退化为 Direct。
 - `Receiver` 析构时释放存活令牌，emit 与排队任务执行前均跳过其槽并自动清理连接；`Connection` 可显式 `disconnect()`（析构不自动断连）。
 - 槽参数可少于信号参数（取前 N 个），不兼容类型编译期报错。
 - emit 先拷贝连接快照再调用，槽内 connect / disconnect 不死锁；公开方法线程安全。
 - 槽函数对象按值复制，内部可变状态不跨 emit 累积（需共享状态请捕获 `shared_ptr`）；`BlockingQueued` 槽异常传播到 emit 调用线程，`Queued` 槽异常由线程池兜底。
 - `BlockingQueued` 在槽所属线程池的工作线程内 emit 会死锁，需使用方规避。
+
+### 20. 库生命周期保护 `yy::LibraryGuard`（`library_guard.h`）
+
+在 `main` 栈上创建一个实例即可完成库的初始化与释放，调用时机随作用域自动确定：
+
+```cpp
+int main()
+{
+    yy::LibraryGuard guard;  // 构造 = 初始化库公共资源
+    ...
+    return 0;                // 析构 = 按确定顺序释放
+}
+```
+
+- 构造（init）：日志默认配置（全局分类 / 级别）；预先创建默认线程池。
+- 析构（shutdown，幂等）：停止全局定时器系统（晚到任务的源头）→ 停止并 join
+  默认线程池全部工作线程 → 冲刷日志缓冲。
+- 析构发生在 `main` 内、所有其它栈对象之前，释放顺序确定；`main` 返回后的
+  静态析构不受其管辖，由泄漏的默认池兜底（晚到任务只入队、不崩溃）。
+- 不创建 `LibraryGuard` 时行为与旧版一致：资源惰性创建、有意泄漏，无崩溃风险。
 
 ---
 
@@ -446,7 +464,9 @@ ctest --output-on-failure
 1. Fork 本仓库
 2. 新建 `Feat_xxx` 分支
 3. 提交代码（建议先跑 `tools/format_all.py` 统一格式）
-4. 新建 Pull Request
+4. 命名约定：类型名大写驼峰（`TaskThreadPool`）、函数名小写驼峰（`pushBack`）、
+   宏名全大写（`YY_API`）
+5. 新建 Pull Request
 
 ---
 

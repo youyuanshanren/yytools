@@ -66,7 +66,7 @@ public:
      * @remarks
      * 在 final() 之后再次调用 update() 会自动开始新一轮计算
      ************************************************************************/
-    void update(const void* data, size_t len);
+    void update( const void* data, size_t len );
 
     /************************************************************************
      * @brief   结束本轮计算，返回原始摘要（16 字节字节串）
@@ -96,7 +96,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static std::string digest(const void* data, size_t len);
+    static std::string digest( const void* data, size_t len );
 
     /************************************************************************
      * @brief   一次性计算小写十六进制摘要
@@ -107,17 +107,17 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static std::string hex(const void* data, size_t len);
+    static std::string hex( const void* data, size_t len );
 
 private:
     /// 仅复位流式状态，保留缓存摘要
     void resetStream();
 
-    uint32_t _state[4];   ///< 中间散列状态
-    uint64_t _count;      ///< 已累计的字节数
-    uint8_t _buffer[64];  ///< 未满 64 字节的输入缓存
-    std::string _digest;  ///< final() 缓存的摘要结果
-    bool _finalized;      ///< 是否已收尾
+    uint32_t _state[ 4 ];   ///< 中间散列状态
+    uint64_t _count;        ///< 已累计的字节数
+    uint8_t _buffer[ 64 ];  ///< 未满 64 字节的输入缓存
+    std::string _digest;    ///< final() 缓存的摘要结果
+    bool _finalized;        ///< 是否已收尾
 };
 
 /************************************************************************
@@ -153,7 +153,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void update(const void* data, size_t len);
+    void update( const void* data, size_t len );
 
     /************************************************************************
      * @brief   结束本轮计算，返回原始摘要（20 字节字节串）
@@ -183,7 +183,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static std::string digest(const void* data, size_t len);
+    static std::string digest( const void* data, size_t len );
 
     /************************************************************************
      * @brief   一次性计算小写十六进制摘要
@@ -194,17 +194,17 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static std::string hex(const void* data, size_t len);
+    static std::string hex( const void* data, size_t len );
 
 private:
     /// 仅复位流式状态，保留缓存摘要
     void resetStream();
 
-    uint32_t _state[5];   ///< 中间散列状态
-    uint64_t _count;      ///< 已累计的字节数
-    uint8_t _buffer[64];  ///< 未满 64 字节的输入缓存
-    std::string _digest;  ///< final() 缓存的摘要结果
-    bool _finalized;      ///< 是否已收尾
+    uint32_t _state[ 5 ];   ///< 中间散列状态
+    uint64_t _count;        ///< 已累计的字节数
+    uint8_t _buffer[ 64 ];  ///< 未满 64 字节的输入缓存
+    std::string _digest;    ///< final() 缓存的摘要结果
+    bool _finalized;        ///< 是否已收尾
 };
 
 /************************************************************************
@@ -240,7 +240,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    void update(const void* data, size_t len);
+    void update( const void* data, size_t len );
 
     /************************************************************************
      * @brief   结束本轮计算，返回原始摘要（32 字节字节串）
@@ -270,7 +270,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static std::string digest(const void* data, size_t len);
+    static std::string digest( const void* data, size_t len );
 
     /************************************************************************
      * @brief   一次性计算小写十六进制摘要
@@ -281,17 +281,17 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    static std::string hex(const void* data, size_t len);
+    static std::string hex( const void* data, size_t len );
 
 private:
     /// 仅复位流式状态，保留缓存摘要
     void resetStream();
 
-    uint32_t _state[8];   ///< 中间散列状态
-    uint64_t _count;      ///< 已累计的字节数
-    uint8_t _buffer[64];  ///< 未满 64 字节的输入缓存
-    std::string _digest;  ///< final() 缓存的摘要结果
-    bool _finalized;      ///< 是否已收尾
+    uint32_t _state[ 8 ];   ///< 中间散列状态
+    uint64_t _count;        ///< 已累计的字节数
+    uint8_t _buffer[ 64 ];  ///< 未满 64 字节的输入缓存
+    std::string _digest;    ///< final() 缓存的摘要结果
+    bool _finalized;        ///< 是否已收尾
 };
 
 }  // namespace yy

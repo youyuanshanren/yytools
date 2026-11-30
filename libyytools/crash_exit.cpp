@@ -14,58 +14,60 @@
 #include "crash_exit.h"
 
 #ifdef _WIN32
-#    include <windows.h>
-
-#    include <csignal>
+#include <csignal>
+#include <windows.h>
 #else
 // <sys/signal.h> 是 Linux 专有；QNX / Android 用标准 C++ <csignal>。
-#    include <csignal>
+#include <csignal>
 #endif
 
 namespace yy {
 
-void CrashExit::regeditSigalWork(void* handle, ExitTask&& task)
+void CrashExit::regeditSigalWork( void* handle, ExitTask&& task )
 {
-    std::scoped_lock ul(_mutex);
-    _listTask.emplace(handle, task);
+    std::scoped_lock ul( _mutex );
+    _listTask.emplace( handle, task );
 }
 
-void CrashExit::removeSigaWork(void* handle)
+void CrashExit::removeSigaWork( void* handle )
 {
-    std::lock_guard<std::mutex> ul(_mutex);
-    _listTask.erase(handle);
+    std::lock_guard<std::mutex> ul( _mutex );
+    _listTask.erase( handle );
 }
 
 CrashExit::~CrashExit() = default;
 
-void CrashExit::doWork(int32_t id)
+void CrashExit::doWork( int32_t id )
 {
     // 在持锁状态下把任务移出，随后在不持锁时执行
     // （任务内部可能调用 removeSigaWork，否则会导致死锁）
     std::map<void*, ExitTask> tasks;
     {
-        std::lock_guard<std::mutex> ul(_mutex);
-        tasks.swap(_listTask);
+        std::lock_guard<std::mutex> ul( _mutex );
+        tasks.swap( _listTask );
     }
 
-    for (auto& it : tasks) {
-        it.second(id);
+    for ( auto& it : tasks )
+    {
+        it.second( id );
     }
 }
 
 CrashExit::CrashExit()
 {
-    auto normalExit = []() {
+    auto normalExit = []()
+    {
         auto& crash = CrashExit::getCrashExit();
         crash.doWork();
     };
 
-    ::atexit(normalExit);
+    ::atexit( normalExit );
 
-    auto abnormalExit = [](int32_t id) {
+    auto abnormalExit = []( int32_t id )
+    {
         auto& crash = CrashExit::getCrashExit();
-        crash.doWork(id);
-        exit(id);
+        crash.doWork( id );
+        exit( id );
     };
 
 #ifdef _WIN32
@@ -74,17 +76,21 @@ CrashExit::CrashExit()
         SIGINT, SIGILL, SIGFPE, SIGSEGV, SIGTERM, SIGABRT,
     };
 
-    for (auto i : exit_group) {
-        ::signal(i, abnormalExit);
+    for ( auto i : exit_group )
+    {
+        ::signal( i, abnormalExit );
     }
 
     // 通过 SetUnhandledExceptionFilter 注册 Windows 结构化异常处理
     // 函数，用于捕获访问违例等无法映射到 C 信号的异常
-    ::SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* ep) -> LONG {
-        auto& crash = CrashExit::getCrashExit();
-        crash.doWork(static_cast<int32_t>(ep->ExceptionRecord->ExceptionCode));
-        return EXCEPTION_EXECUTE_HANDLER;
-    });
+    ::SetUnhandledExceptionFilter(
+        []( EXCEPTION_POINTERS* ep ) -> LONG
+        {
+            auto& crash = CrashExit::getCrashExit();
+            crash.doWork(
+                static_cast<int32_t>( ep->ExceptionRecord->ExceptionCode ) );
+            return EXCEPTION_EXECUTE_HANDLER;
+        } );
 #else
     // Linux：注册所有 POSIX 信号的处理函数
     uint8_t exit_group[] = {
@@ -110,8 +116,9 @@ CrashExit::CrashExit()
         SIGVTALRM,
     };
 
-    for (auto i : exit_group) {
-        ::signal(i, abnormalExit);
+    for ( auto i : exit_group )
+    {
+        ::signal( i, abnormalExit );
     }
 #endif
 }

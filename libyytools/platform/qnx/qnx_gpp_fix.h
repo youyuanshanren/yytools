@@ -15,7 +15,7 @@
  * ====================================================================== */
 
 #ifndef _YVALS
-#    include <yvals.h>
+#include <yvals.h>
 #endif
 
 #undef _C2

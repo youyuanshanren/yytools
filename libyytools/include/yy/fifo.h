@@ -22,8 +22,8 @@ namespace yy {
 
 class CFifoWrite
 {
-    DELETE_COPY_MOVE(CFifoWrite)
-    DATA_STRUCT_UNIQUE(CFifoWrite)
+    DELETE_COPY_MOVE( CFifoWrite )
+    DATA_STRUCT_UNIQUE( CFifoWrite )
 
 public:
     CFifoWrite();
@@ -39,7 +39,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    [[nodiscard]] bool init(const char* name);
+    [[nodiscard]] bool init( const char* name );
 
     /************************************************************************
      * @brief   发送数据到管道中
@@ -51,18 +51,18 @@ public:
      * **********************************************************************
      * @remarks 该函数为同步模式
      ************************************************************************/
-    [[nodiscard]] bool send(const void* buff, uint32_t len) const;
+    [[nodiscard]] bool send( const void* buff, uint32_t len ) const;
 
-    [[nodiscard]] bool send(const std::string& buff) const;
+    [[nodiscard]] bool send( const std::string& buff ) const;
 };
 
-using pfReadCallback = std::function<void(const void*, uint32_t)>;
+using pfReadCallback   = std::function<void( const void*, uint32_t )>;
 const uint32_t MAX_LEN = 1024;
 
 class CFifoRead
 {
-    DELETE_COPY_MOVE(CFifoRead)
-    DATA_STRUCT_UNIQUE(CFifoRead)
+    DELETE_COPY_MOVE( CFifoRead )
+    DATA_STRUCT_UNIQUE( CFifoRead )
 
 public:
     CFifoRead();
@@ -80,7 +80,9 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    [[nodiscard]] bool init(const char* name, const pfReadCallback& pf, uint32_t maxLen = MAX_LEN);
+    [[nodiscard]] bool init( const char* name,
+                             const pfReadCallback& pf,
+                             uint32_t maxLen = MAX_LEN );
 
     [[nodiscard]] bool isConnected();
 

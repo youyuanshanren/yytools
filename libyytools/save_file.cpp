@@ -12,7 +12,7 @@
  *          MOVEFILE_REPLACE_EXISTING
  ************************************************************************/
 #ifndef _CRT_SECURE_NO_WARNINGS
-#    define _CRT_SECURE_NO_WARNINGS
+#define _CRT_SECURE_NO_WARNINGS
 #endif
 
 #include "yy/save_file.h"
@@ -22,10 +22,10 @@
 #include "yy/os.h"
 
 #ifdef _WIN32
-#    include <io.h>
-#    include <windows.h>
+#include <io.h>
+#include <windows.h>
 #else
-#    include <unistd.h>
+#include <unistd.h>
 #endif
 
 #include <cstdio>
@@ -38,16 +38,18 @@ SaveFile::~SaveFile()
     cancel();
 }
 
-bool SaveFile::open(const std::string& target_path)
+bool SaveFile::open( const std::string& targetPath )
 {
     cancel();
-    if (target_path.empty()) {
+    if ( targetPath.empty() )
+    {
         return false;
     }
-    _target = target_path;
-    _temp = _target + ".tmp." + std::to_string(os::pid());
-    _f = std::fopen(_temp.c_str(), "wb");
-    if (_f == nullptr) {
+    _target = targetPath;
+    _temp   = _target + ".tmp." + std::to_string( os::pid() );
+    _f      = std::fopen( _temp.c_str(), "wb" );
+    if ( _f == nullptr )
+    {
         _temp.clear();
         _target.clear();
         return false;
@@ -55,53 +57,61 @@ bool SaveFile::open(const std::string& target_path)
     return true;
 }
 
-bool SaveFile::write(const void* data, size_t len)
+bool SaveFile::write( const void* data, size_t len )
 {
-    if (_f == nullptr || (data == nullptr && len > 0)) {
+    if ( _f == nullptr || ( data == nullptr && len > 0 ) )
+    {
         return false;
     }
-    if (len == 0) {
+    if ( len == 0 )
+    {
         return true;
     }
-    if (std::fwrite(data, 1, len, _f) != len) {
+    if ( std::fwrite( data, 1, len, _f ) != len )
+    {
         _failed = true;
         return false;
     }
     return true;
 }
 
-bool SaveFile::write(const std::string& s)
+bool SaveFile::write( const std::string& s )
 {
-    return write(s.data(), s.size());
+    return write( s.data(), s.size() );
 }
 
 bool SaveFile::commit()
 {
-    if (_f == nullptr) {
+    if ( _f == nullptr )
+    {
         return false;
     }
-    if (_failed) {
+    if ( _failed )
+    {
         // 事务已损坏：拒绝提交，保持目标文件原样
         cancel();
         return false;
     }
 
     bool ok = true;
-    if (std::fflush(_f) != 0) {
+    if ( std::fflush( _f ) != 0 )
+    {
         ok = false;
     }
-    if (ok) {
+    if ( ok )
+    {
 #ifdef _WIN32
-        ok = ::_commit(::_fileno(_f)) == 0;  // 刷到磁盘
+        ok = ::_commit( ::_fileno( _f ) ) == 0;  // 刷到磁盘
 #else
-        ok = ::fsync(::fileno(_f)) == 0;
+        ok = ::fsync( ::fileno( _f ) ) == 0;
 #endif
     }
-    std::fclose(_f);
+    std::fclose( _f );
     _f = nullptr;
 
-    if (!ok) {
-        fs::remove_file(_temp);
+    if ( !ok )
+    {
+        fs::removeFile( _temp );
         _temp.clear();
         _target.clear();
         return false;
@@ -109,13 +119,18 @@ bool SaveFile::commit()
 
     // 原子替换目标文件
 #ifdef _WIN32
-    ok = ::MoveFileExA(_temp.c_str(), _target.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+    ok = ::MoveFileExA(
+             _temp.c_str(), _target.c_str(), MOVEFILE_REPLACE_EXISTING )
+         != 0;
 #else
-    ok = ::rename(_temp.c_str(), _target.c_str()) == 0;
+    ok = ::rename( _temp.c_str(), _target.c_str() ) == 0;
 #endif
-    if (!ok) {
-        yyError("save file rename %s -> %s failed", _temp.c_str(), _target.c_str());
-        fs::remove_file(_temp);
+    if ( !ok )
+    {
+        yyError( "save file rename %s -> %s failed",
+                 _temp.c_str(),
+                 _target.c_str() );
+        fs::removeFile( _temp );
     }
     _temp.clear();
     _target.clear();
@@ -124,12 +139,14 @@ bool SaveFile::commit()
 
 void SaveFile::cancel()
 {
-    if (_f != nullptr) {
-        std::fclose(_f);
+    if ( _f != nullptr )
+    {
+        std::fclose( _f );
         _f = nullptr;
     }
-    if (!_temp.empty()) {
-        fs::remove_file(_temp);
+    if ( !_temp.empty() )
+    {
+        fs::removeFile( _temp );
         _temp.clear();
     }
     _target.clear();

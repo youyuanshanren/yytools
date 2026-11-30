@@ -2,7 +2,8 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   RAII 作用域退出执行工具（同类实现：QScopeGuard / co::defer / absl::ScopeGuard）
+ * @brief   RAII 作用域退出执行工具（同类实现：QScopeGuard / co::defer /
+ * absl::ScopeGuard）
  * @file    scope_guard.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -13,14 +14,17 @@
  * 用法：
  *   {
  *       auto g = yy::defer( [] { cleanup(); } );   // 作用域退出时执行
- *       g.dismiss();                               // 取消执行（提前成功返回等场景）
+ *       g.dismiss();                               //
+ * 取消执行（提前成功返回等场景）
  *   }
  *   {
- *       yy::ScopeGuard g( [&] { unlock(); } );     // C++17 CTAD，直接由 lambda 推导
+ *       yy::ScopeGuard g( [&] { unlock(); } );     // C++17 CTAD，直接由 lambda
+ * 推导
  *   }
  * 注意：
  *   - 可移动（转移所有权后原对象自动 dismiss），禁止拷贝；
- *   - 析构时若未 dismiss 则执行回调，回调在析构中抛出异常会导致 terminate（与 QScopeGuard 一致）；
+ *   - 析构时若未 dismiss 则执行回调，回调在析构中抛出异常会导致 terminate（与
+ * QScopeGuard 一致）；
  *   - 头文件内模板实现，不导出符号，故不使用 YY_API。
  ************************************************************************/
 #pragma once
@@ -48,15 +52,15 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit ScopeGuard(Fn&& fn)
-        : _fn(std::move(fn))
-        , _active(true)
+    explicit ScopeGuard( Fn&& fn )
+        : _fn( std::move( fn ) )
+        , _active( true )
     {
     }
 
-    explicit ScopeGuard(const Fn& fn)
-        : _fn(fn)
-        , _active(true)
+    explicit ScopeGuard( const Fn& fn )
+        : _fn( fn )
+        , _active( true )
     {
     }
 
@@ -67,9 +71,10 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    ScopeGuard(ScopeGuard&& other) noexcept(std::is_nothrow_move_constructible<Fn>::value)
-        : _fn(std::move(other._fn))
-        , _active(other._active)
+    ScopeGuard( ScopeGuard&& other ) noexcept(
+        std::is_nothrow_move_constructible<Fn>::value )
+        : _fn( std::move( other._fn ) )
+        , _active( other._active )
     {
         other.dismiss();
     }
@@ -82,21 +87,23 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    ScopeGuard& operator=(ScopeGuard&& other)
+    ScopeGuard& operator=( ScopeGuard&& other )
     {
-        if (this != &other) {
-            if (_active) {
+        if ( this != &other )
+        {
+            if ( _active )
+            {
                 _fn();
             }
-            _fn = std::move(other._fn);
+            _fn     = std::move( other._fn );
             _active = other._active;
             other.dismiss();
         }
         return *this;
     }
 
-    ScopeGuard(const ScopeGuard&) = delete;
-    ScopeGuard& operator=(const ScopeGuard&) = delete;
+    ScopeGuard( const ScopeGuard& )            = delete;
+    ScopeGuard& operator=( const ScopeGuard& ) = delete;
 
     /************************************************************************
      * @brief   析构：未 dismiss 则执行回调
@@ -106,7 +113,8 @@ public:
      ************************************************************************/
     ~ScopeGuard()
     {
-        if (_active) {
+        if ( _active )
+        {
             _fn();
         }
     }
@@ -126,7 +134,7 @@ private:
 
 // C++17 类模板参数推导指引：由 lambda / 函数指针等直接推导 Fn
 template <typename Fn>
-ScopeGuard(Fn&&) -> ScopeGuard<std::decay_t<Fn>>;
+ScopeGuard( Fn&& ) -> ScopeGuard<std::decay_t<Fn>>;
 
 /************************************************************************
  * @brief   便捷函数：创建作用域退出守卫
@@ -138,9 +146,9 @@ ScopeGuard(Fn&&) -> ScopeGuard<std::decay_t<Fn>>;
  * 典型用法：auto g = yy::defer( [] { std::free( p ); } );
  ************************************************************************/
 template <typename Fn>
-[[nodiscard]] ScopeGuard<std::decay_t<Fn>> defer(Fn&& fn)
+[[nodiscard]] ScopeGuard<std::decay_t<Fn>> defer( Fn&& fn )
 {
-    return ScopeGuard<std::decay_t<Fn>>(std::forward<Fn>(fn));
+    return ScopeGuard<std::decay_t<Fn>>( std::forward<Fn>( fn ) );
 }
 
 }  // namespace yy

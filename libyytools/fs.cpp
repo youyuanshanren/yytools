@@ -13,12 +13,12 @@
  *          CreateFile/FindFirstFile/MoveFileEx 等原生接口
  ************************************************************************/
 #ifndef _CRT_SECURE_NO_WARNINGS
-#    define _CRT_SECURE_NO_WARNINGS
+#define _CRT_SECURE_NO_WARNINGS
 #endif
 
 // 大文件支持：32 位平台 stat/fseeko 需要 64 位 off_t（Windows 用 _stat64）
 #ifndef _FILE_OFFSET_BITS
-#    define _FILE_OFFSET_BITS 64
+#define _FILE_OFFSET_BITS 64
 #endif
 
 #include "yy/fs.h"
@@ -27,19 +27,19 @@
 #include "yy/debug_log.h"
 
 #ifdef _WIN32
-#    include <direct.h>
-#    include <fcntl.h>
-#    include <io.h>
-#    include <sys/stat.h>
-#    include <sys/types.h>
-#    include <windows.h>
+#include <direct.h>
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <windows.h>
 #else
-#    include <dirent.h>
-#    include <fcntl.h>
-#    include <stdlib.h>
-#    include <sys/stat.h>
-#    include <sys/types.h>
-#    include <unistd.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
 #endif
 
 #include <atomic>
@@ -59,34 +59,36 @@ namespace fs {
 
 namespace {
 
-constexpr size_t kCopyBufSize = 64 * 1024;  // copy_file 缓冲区大小
+constexpr size_t kCopyBufSize = 64 * 1024;  // copyFile 缓冲区大小
 
 #ifdef _WIN32
 
 using StatStruct = YyFsStat64;
 
 // stat：跟随符号链接/junction
-bool do_stat(const std::string& path, StatStruct& st)
+bool doStat( const std::string& path, StatStruct& st )
 {
-    return ::_stat64(path.c_str(), &st) == 0;
+    return ::_stat64( path.c_str(), &st ) == 0;
 }
 
 // Windows 上模拟 lstat：识别 reparse point（符号链接/junction）
-bool is_reparse_point(const std::string& path)
+bool isReparsePoint( const std::string& path )
 {
-    DWORD attr = ::GetFileAttributesA(path.c_str());
-    if (attr == INVALID_FILE_ATTRIBUTES) {
+    DWORD attr = ::GetFileAttributesA( path.c_str() );
+    if ( attr == INVALID_FILE_ATTRIBUTES )
+    {
         return false;
     }
-    return (attr & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+    return ( attr & FILE_ATTRIBUTE_REPARSE_POINT ) != 0;
 }
 
 // 清除只读属性，否则 DeleteFile/RemoveDirectory 会失败
-void clear_readonly(const std::string& path)
+void clearReadonly( const std::string& path )
 {
-    DWORD attr = ::GetFileAttributesA(path.c_str());
-    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_READONLY)) {
-        ::SetFileAttributesA(path.c_str(), attr & ~FILE_ATTRIBUTE_READONLY);
+    DWORD attr = ::GetFileAttributesA( path.c_str() );
+    if ( attr != INVALID_FILE_ATTRIBUTES && ( attr & FILE_ATTRIBUTE_READONLY ) )
+    {
+        ::SetFileAttributesA( path.c_str(), attr & ~FILE_ATTRIBUTE_READONLY );
     }
 }
 
@@ -95,14 +97,14 @@ void clear_readonly(const std::string& path)
 using StatStruct = struct stat;
 
 // stat：跟随符号链接
-bool do_stat(const std::string& path, StatStruct& st)
+bool doStat( const std::string& path, StatStruct& st )
 {
-    return ::stat(path.c_str(), &st) == 0;
+    return ::stat( path.c_str(), &st ) == 0;
 }
 
 #endif  // _WIN32
 
-bool is_sep(char c)
+bool isSep( char c )
 {
 #ifdef _WIN32
     return c == '/' || c == '\\';
@@ -113,130 +115,154 @@ bool is_sep(char c)
 
 #ifdef _WIN32
 
-bool is_alpha_drive(char c)
+bool isAlphaDrive( char c )
 {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    return ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' );
 }
 
 // Windows 盘符前缀，如 "C:"
-bool get_drive(const std::string& path, std::string& drive)
+bool getDrive( const std::string& path, std::string& drive )
 {
-    if (path.size() >= 2 && path[1] == ':' && is_alpha_drive(path[0])) {
-        drive = path.substr(0, 2);
+    if ( path.size() >= 2 && path[ 1 ] == ':' && isAlphaDrive( path[ 0 ] ) )
+    {
+        drive = path.substr( 0, 2 );
         return true;
     }
     return false;
 }
 
 // 进程内唯一后缀（pid + 时间 + 序列号），供 Windows 临时名循环重试使用
-std::string unique_suffix()
+std::string uniqueSuffix()
 {
-    static std::atomic<uint32_t> seq{0};
-    const uint32_t pid = static_cast<uint32_t>(::GetCurrentProcessId());
-    const uint32_t value =
-        seq.fetch_add(1, std::memory_order_relaxed) ^ static_cast<uint32_t>(::time(nullptr)) ^ pid;
-    char buf[16] = {0};
-    snprintf(buf, sizeof(buf), "%08x", value);
+    static std::atomic<uint32_t> seq { 0 };
+    const uint32_t pid   = static_cast<uint32_t>( ::GetCurrentProcessId() );
+    const uint32_t value = seq.fetch_add( 1, std::memory_order_relaxed )
+                           ^ static_cast<uint32_t>( ::time( nullptr ) ) ^ pid;
+    char buf[ 16 ]       = { 0 };
+    snprintf( buf, sizeof( buf ), "%08x", value );
     return buf;
 }
 
 #endif  // _WIN32
 
 // 目录拷贝（mv 跨设备回退用）：目标目录不存在则创建，符号链接按链接本身复制
-bool copy_dir(const std::string& src, const std::string& dst)
+bool copyDir( const std::string& src, const std::string& dst )
 {
-    if (!mkdir(dst)) {
+    if ( !mkdir( dst ) )
+    {
         return false;
     }
     std::vector<dir::DirEntry> entries;
     {
         dir d;
-        if (!d.open(src)) {
+        if ( !d.open( src ) )
+        {
             return false;
         }
-        for (auto it = d.begin(); it != d.end(); ++it) {
-            entries.push_back(*it);
+        for ( auto it = d.begin(); it != d.end(); ++it )
+        {
+            entries.push_back( *it );
         }
     }
-    for (const auto& e : entries) {
-        const std::string s = path_join(src, e.name);
-        const std::string t = path_join(dst, e.name);
+    for ( const auto& e : entries )
+    {
+        const std::string s = pathJoin( src, e.name );
+        const std::string t = pathJoin( dst, e.name );
 #ifndef _WIN32
         // 符号链接按链接本身复制（重建链接）
-        struct stat st{};
-        if (::lstat(s.c_str(), &st) == 0 && S_ISLNK(st.st_mode)) {
-            char target[4096] = {0};
-            const ssize_t len = ::readlink(s.c_str(), target, sizeof(target) - 1);
-            if (len <= 0 || !fs::symlink(std::string(target, TO_SIZE(len)), t)) {
+        struct stat st {};
+        if ( ::lstat( s.c_str(), &st ) == 0 && S_ISLNK( st.st_mode ) )
+        {
+            char target[ 4096 ] = { 0 };
+            const ssize_t len =
+                ::readlink( s.c_str(), target, sizeof( target ) - 1 );
+            if ( len <= 0
+                 || !fs::symlink( std::string( target, TO_SIZE( len ) ), t ) )
+            {
                 return false;
             }
             continue;
         }
 #endif
-        if (e.is_dir) {
-            if (!copy_dir(s, t)) {
+        if ( e.isDir )
+        {
+            if ( !copyDir( s, t ) )
+            {
                 return false;
             }
-        } else if (!copy_file(s, t)) {
+        }
+        else if ( !copyFile( s, t ) )
+        {
             return false;
         }
     }
     return true;
 }
 
-bool rm_r_impl(const std::string& path)
+bool removeTreeImpl( const std::string& path )
 {
 #ifdef _WIN32
-    DWORD attr = ::GetFileAttributesA(path.c_str());
-    if (attr == INVALID_FILE_ATTRIBUTES) {
+    DWORD attr = ::GetFileAttributesA( path.c_str() );
+    if ( attr == INVALID_FILE_ATTRIBUTES )
+    {
         return false;
     }
-    if ((attr & FILE_ATTRIBUTE_DIRECTORY) && !(attr & FILE_ATTRIBUTE_REPARSE_POINT)) {
+    if ( ( attr & FILE_ATTRIBUTE_DIRECTORY )
+         && !( attr & FILE_ATTRIBUTE_REPARSE_POINT ) )
+    {
         // 先收集子项再删除，避免边遍历边删除导致漏项
         std::vector<std::string> children;
         {
             dir d;
-            if (!d.open(path)) {
+            if ( !d.open( path ) )
+            {
                 return false;
             }
-            for (auto it = d.begin(); it != d.end(); ++it) {
-                children.push_back(path_join(path, it->name));
+            for ( auto it = d.begin(); it != d.end(); ++it )
+            {
+                children.push_back( pathJoin( path, it->name ) );
             }
         }
         bool ok = true;
-        for (const auto& child : children) {
-            ok = rm_r_impl(child) && ok;
+        for ( const auto& child : children )
+        {
+            ok = removeTreeImpl( child ) && ok;
         }
-        clear_readonly(path);
-        return ok && ::RemoveDirectoryA(path.c_str()) != 0;
+        clearReadonly( path );
+        return ok && ::RemoveDirectoryA( path.c_str() ) != 0;
     }
-    clear_readonly(path);
-    return ::DeleteFileA(path.c_str()) != 0;
+    clearReadonly( path );
+    return ::DeleteFileA( path.c_str() ) != 0;
 #else
-    struct stat st{};
-    if (::lstat(path.c_str(), &st) != 0) {
+    struct stat st {};
+    if ( ::lstat( path.c_str(), &st ) != 0 )
+    {
         return false;
     }
-    if (S_ISDIR(st.st_mode)) {
+    if ( S_ISDIR( st.st_mode ) )
+    {
         // 先收集子项再删除，避免边遍历边删除导致漏项
         std::vector<std::string> children;
         {
             dir d;
-            if (!d.open(path)) {
+            if ( !d.open( path ) )
+            {
                 return false;
             }
-            for (auto it = d.begin(); it != d.end(); ++it) {
-                children.push_back(path_join(path, it->name));
+            for ( auto it = d.begin(); it != d.end(); ++it )
+            {
+                children.push_back( pathJoin( path, it->name ) );
             }
         }
         bool ok = true;
-        for (const auto& child : children) {
-            ok = rm_r_impl(child) && ok;
+        for ( const auto& child : children )
+        {
+            ok = removeTreeImpl( child ) && ok;
         }
-        return ok && ::rmdir(path.c_str()) == 0;
+        return ok && ::rmdir( path.c_str() ) == 0;
     }
     // 普通文件/符号链接/设备文件：unlink 均按链接本身处理
-    return ::unlink(path.c_str()) == 0;
+    return ::unlink( path.c_str() ) == 0;
 #endif
 }
 
@@ -246,9 +272,9 @@ bool rm_r_impl(const std::string& path)
  *                            file 类实现
  ************************************************************************/
 
-file::file(const std::string& path, char mode)
+file::file( const std::string& path, char mode )
 {
-    open(path, mode);
+    open( path, mode );
 }
 
 file::~file()
@@ -256,55 +282,58 @@ file::~file()
     close();
 }
 
-file::file(file&& other) noexcept
-    : _f(other._f)
-    , _path(std::move(other._path))
-    , _mode(other._mode)
+file::file( file&& other ) noexcept
+    : _f( other._f )
+    , _path( std::move( other._path ) )
+    , _mode( other._mode )
 {
-    other._f = nullptr;
+    other._f    = nullptr;
     other._mode = 0;
 }
 
-file& file::operator=(file&& other) noexcept
+file& file::operator=( file&& other ) noexcept
 {
-    if (this != &other) {
+    if ( this != &other )
+    {
         close();
-        _f = other._f;
-        _path = std::move(other._path);
-        _mode = other._mode;
-        other._f = nullptr;
+        _f          = other._f;
+        _path       = std::move( other._path );
+        _mode       = other._mode;
+        other._f    = nullptr;
         other._mode = 0;
     }
     return *this;
 }
 
-bool file::open(const std::string& path, char mode)
+bool file::open( const std::string& path, char mode )
 {
     close();
 
     const char* fmode = nullptr;
-    switch (mode) {
-        case 'r':
+    switch ( mode )
+    {
+        case 'r' :
             fmode = "rb";
             break;
-        case 'w':
+        case 'w' :
             fmode = "wb";
             break;
-        case 'a':
+        case 'a' :
             fmode = "ab";
             break;
-        case 'm':
+        case 'm' :
             fmode = "rb+";
             break;
-        case '+':
+        case '+' :
             fmode = "wb+";
             break;
-        default:
+        default :
             return false;
     }
 
-    _f = std::fopen(path.c_str(), fmode);
-    if (_f == nullptr) {
+    _f = std::fopen( path.c_str(), fmode );
+    if ( _f == nullptr )
+    {
         return false;
     }
     _path = path;
@@ -312,100 +341,112 @@ bool file::open(const std::string& path, char mode)
     return true;
 }
 
-size_t file::read(void* buf, size_t n)
+size_t file::read( void* buf, size_t n )
 {
-    if (_f == nullptr || buf == nullptr || n == 0) {
+    if ( _f == nullptr || buf == nullptr || n == 0 )
+    {
         return 0;
     }
-    return std::fread(buf, 1, n, _f);
+    return std::fread( buf, 1, n, _f );
 }
 
-std::string file::read_all()
+std::string file::readAll()
 {
-    if (_f == nullptr) {
+    if ( _f == nullptr )
+    {
         return {};
     }
     std::string out;
-    char buf[kCopyBufSize];
+    char buf[ kCopyBufSize ];
     size_t n = 0;
-    while ((n = std::fread(buf, 1, sizeof(buf), _f)) > 0) {
-        out.append(buf, n);
+    while ( ( n = std::fread( buf, 1, sizeof( buf ), _f ) ) > 0 )
+    {
+        out.append( buf, n );
     }
-    if (std::ferror(_f) != 0) {
+    if ( std::ferror( _f ) != 0 )
+    {
         return {};
     }
     return out;
 }
 
-size_t file::write(const void* buf, size_t n)
+size_t file::write( const void* buf, size_t n )
 {
-    if (_f == nullptr || (buf == nullptr && n > 0)) {
+    if ( _f == nullptr || ( buf == nullptr && n > 0 ) )
+    {
         return 0;
     }
-    if (n == 0) {
+    if ( n == 0 )
+    {
         return 0;
     }
-    return std::fwrite(buf, 1, n, _f);
+    return std::fwrite( buf, 1, n, _f );
 }
 
-size_t file::write(const std::string& s)
+size_t file::write( const std::string& s )
 {
-    return write(s.data(), s.size());
+    return write( s.data(), s.size() );
 }
 
-bool file::seek(int64_t off, char whence)
+bool file::seek( int64_t off, char whence )
 {
-    if (_f == nullptr) {
+    if ( _f == nullptr )
+    {
         return false;
     }
     int seek_whence = SEEK_SET;
-    switch (whence) {
-        case 'b':
+    switch ( whence )
+    {
+        case 'b' :
             seek_whence = SEEK_SET;
             break;
-        case 'c':
+        case 'c' :
             seek_whence = SEEK_CUR;
             break;
-        case 'e':
+        case 'e' :
             seek_whence = SEEK_END;
             break;
-        default:
+        default :
             return false;
     }
 #ifdef _WIN32
-    return ::_fseeki64(_f, off, seek_whence) == 0;
+    return ::_fseeki64( _f, off, seek_whence ) == 0;
 #else
-    return ::fseeko(_f, static_cast<off_t>(off), seek_whence) == 0;
+    return ::fseeko( _f, static_cast<off_t>( off ), seek_whence ) == 0;
 #endif
 }
 
 int64_t file::size()
 {
-    if (_f == nullptr) {
+    if ( _f == nullptr )
+    {
         return -1;
     }
 #ifdef _WIN32
-    const int64_t cur = ::_ftelli64(_f);
-    if (cur < 0 || ::_fseeki64(_f, 0, SEEK_END) != 0) {
+    const int64_t cur = ::_ftelli64( _f );
+    if ( cur < 0 || ::_fseeki64( _f, 0, SEEK_END ) != 0 )
+    {
         return -1;
     }
-    const int64_t sz = ::_ftelli64(_f);
-    ::_fseeki64(_f, cur, SEEK_SET);
+    const int64_t sz = ::_ftelli64( _f );
+    ::_fseeki64( _f, cur, SEEK_SET );
 #else
-    const int64_t cur = static_cast<int64_t>(::ftello(_f));
-    if (cur < 0 || ::fseeko(_f, 0, SEEK_END) != 0) {
+    const int64_t cur = static_cast<int64_t>( ::ftello( _f ) );
+    if ( cur < 0 || ::fseeko( _f, 0, SEEK_END ) != 0 )
+    {
         return -1;
     }
-    const int64_t sz = static_cast<int64_t>(::ftello(_f));
-    ::fseeko(_f, static_cast<off_t>(cur), SEEK_SET);
+    const int64_t sz = static_cast<int64_t>( ::ftello( _f ) );
+    ::fseeko( _f, static_cast<off_t>( cur ), SEEK_SET );
 #endif
     return sz;
 }
 
 void file::close()
 {
-    if (_f != nullptr) {
-        std::fclose(_f);
+    if ( _f != nullptr )
+    {
+        std::fclose( _f );
         _f = nullptr;
     }
     _path.clear();
@@ -425,39 +466,45 @@ struct DirIterState
 {
     std::string base;  // 目录路径
     fs::dir::DirEntry cur;
-    bool valid{false};
+    bool valid { false };
 
 #ifdef _WIN32
-    HANDLE handle{INVALID_HANDLE_VALUE};
-    WIN32_FIND_DATAA data{};
+    HANDLE handle { INVALID_HANDLE_VALUE };
+    WIN32_FIND_DATAA data {};
 
     ~DirIterState()
     {
-        if (handle != INVALID_HANDLE_VALUE) {
-            ::FindClose(handle);
+        if ( handle != INVALID_HANDLE_VALUE )
+        {
+            ::FindClose( handle );
         }
     }
 
     // 过滤当前项：跳过 "." 与 ".."，成功则填充 cur
     bool filter_current()
     {
-        while (std::strcmp(data.cFileName, ".") == 0 || std::strcmp(data.cFileName, "..") == 0) {
-            if (!::FindNextFileA(handle, &data)) {
+        while ( std::strcmp( data.cFileName, "." ) == 0
+                || std::strcmp( data.cFileName, ".." ) == 0 )
+        {
+            if ( !::FindNextFileA( handle, &data ) )
+            {
                 return false;
             }
         }
         cur.name = data.cFileName;
-        // reparse point（符号链接/junction）不计为目录，与 rm_r 语义一致
-        cur.is_dir = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 &&
-                     (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
+        // reparse point（符号链接/junction）不计为目录，与 removeTree 语义一致
+        cur.isDir =
+            ( data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ) != 0
+            && ( data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT ) == 0;
         return true;
     }
 
     bool start()
     {
-        const std::string pattern = path_join(base, "*");
-        handle = ::FindFirstFileA(pattern.c_str(), &data);
-        if (handle == INVALID_HANDLE_VALUE) {
+        const std::string pattern = pathJoin( base, "*" );
+        handle                    = ::FindFirstFileA( pattern.c_str(), &data );
+        if ( handle == INVALID_HANDLE_VALUE )
+        {
             return false;
         }
         return filter_current();
@@ -465,37 +512,41 @@ struct DirIterState
 
     bool next()
     {
-        if (!::FindNextFileA(handle, &data)) {
+        if ( !::FindNextFileA( handle, &data ) )
+        {
             return false;
         }
         return filter_current();
     }
 #else
-    DIR* d{nullptr};
+    DIR* d { nullptr };
 
     ~DirIterState()
     {
-        if (d != nullptr) {
-            ::closedir(d);
+        if ( d != nullptr )
+        {
+            ::closedir( d );
         }
     }
 
-    bool fill_entry(const std::string& name)
+    bool fillEntry( const std::string& name )
     {
-        struct stat st{};
+        struct stat st {};
         // lstat：符号链接不按目录计
-        if (::lstat(path_join(base, name).c_str(), &st) != 0) {
+        if ( ::lstat( pathJoin( base, name ).c_str(), &st ) != 0 )
+        {
             return false;
         }
-        cur.name = name;
-        cur.is_dir = S_ISDIR(st.st_mode);
+        cur.name  = name;
+        cur.isDir = S_ISDIR( st.st_mode );
         return true;
     }
 
     bool start()
     {
-        d = ::opendir(base.c_str());
-        if (d == nullptr) {
+        d = ::opendir( base.c_str() );
+        if ( d == nullptr )
+        {
             return false;
         }
         return next();
@@ -503,15 +554,20 @@ struct DirIterState
 
     bool next()
     {
-        while (true) {
-            struct dirent* ent = ::readdir(d);
-            if (ent == nullptr) {
+        while ( true )
+        {
+            struct dirent* ent = ::readdir( d );
+            if ( ent == nullptr )
+            {
                 return false;
             }
-            if (std::strcmp(ent->d_name, ".") == 0 || std::strcmp(ent->d_name, "..") == 0) {
+            if ( std::strcmp( ent->d_name, "." ) == 0
+                 || std::strcmp( ent->d_name, ".." ) == 0 )
+            {
                 continue;
             }
-            if (!fill_entry(ent->d_name)) {
+            if ( !fillEntry( ent->d_name ) )
+            {
                 continue;  // lstat 失败的项（如竞态删除）直接跳过
             }
             return true;
@@ -520,8 +576,8 @@ struct DirIterState
 #endif  // _WIN32
 };
 
-dir::iterator::iterator(std::shared_ptr<DirIterState> st)
-    : _st(std::move(st))
+dir::iterator::iterator( std::shared_ptr<DirIterState> st )
+    : _st( std::move( st ) )
 {
 }
 
@@ -537,16 +593,18 @@ const dir::DirEntry* dir::iterator::operator->() const
 
 dir::iterator& dir::iterator::operator++()
 {
-    if (_st && !_st->next()) {
+    if ( _st && !_st->next() )
+    {
         _st = nullptr;  // 遍历结束，变成 end
     }
     return *this;
 }
 
-bool dir::open(const std::string& path)
+bool dir::open( const std::string& path )
 {
     close();
-    if (!is_dir(path)) {
+    if ( !isDir( path ) )
+    {
         return false;
     }
     _path = path;
@@ -560,15 +618,17 @@ void dir::close()
 
 dir::iterator dir::begin() const
 {
-    if (_path.empty()) {
+    if ( _path.empty() )
+    {
         return iterator();
     }
-    auto st = std::make_shared<DirIterState>();
+    auto st  = std::make_shared<DirIterState>();
     st->base = _path;
-    if (!st->start()) {
+    if ( !st->start() )
+    {
         return iterator();
     }
-    return iterator(st);
+    return iterator( st );
 }
 
 dir::iterator dir::end() const
@@ -580,70 +640,74 @@ dir::iterator dir::end() const
  *                          文件信息函数
  ************************************************************************/
 
-bool exists(const std::string& path)
+bool exists( const std::string& path )
 {
-    StatStruct st{};
-    return do_stat(path, st);
+    StatStruct st {};
+    return doStat( path, st );
 }
 
-bool is_dir(const std::string& path)
+bool isDir( const std::string& path )
 {
-    StatStruct st{};
-    if (!do_stat(path, st)) {
+    StatStruct st {};
+    if ( !doStat( path, st ) )
+    {
         return false;
     }
 #ifdef _WIN32
-    return (st.st_mode & _S_IFMT) == _S_IFDIR;
+    return ( st.st_mode & _S_IFMT ) == _S_IFDIR;
 #else
-    return S_ISDIR(st.st_mode);
+    return S_ISDIR( st.st_mode );
 #endif
 }
 
-bool is_file(const std::string& path)
+bool isFile( const std::string& path )
 {
-    StatStruct st{};
-    if (!do_stat(path, st)) {
+    StatStruct st {};
+    if ( !doStat( path, st ) )
+    {
         return false;
     }
 #ifdef _WIN32
-    return (st.st_mode & _S_IFMT) == _S_IFREG;
+    return ( st.st_mode & _S_IFMT ) == _S_IFREG;
 #else
-    return S_ISREG(st.st_mode);
+    return S_ISREG( st.st_mode );
 #endif
 }
 
-int64_t fsize(const std::string& path)
+int64_t fsize( const std::string& path )
 {
-    StatStruct st{};
-    if (!do_stat(path, st)) {
+    StatStruct st {};
+    if ( !doStat( path, st ) )
+    {
         return -1;
     }
-    return static_cast<int64_t>(st.st_size);
+    return static_cast<int64_t>( st.st_size );
 }
 
-int64_t mtime(const std::string& path)
+int64_t mtime( const std::string& path )
 {
     // 复用 datatime 模块既有实现，避免重复 stat 代码
-    return yy::GetWriteReadTimeSecondCount(path.c_str());
+    return yy::getWriteReadTimeSecondCount( path.c_str() );
 }
 
-StatInfo get_info(const std::string& path)
+StatInfo getInfo( const std::string& path )
 {
     StatInfo info;
-    StatStruct st{};
-    if (!do_stat(path, st)) {
+    StatStruct st {};
+    if ( !doStat( path, st ) )
+    {
         return info;
     }
 #ifdef _WIN32
-    info.is_dir = (st.st_mode & _S_IFMT) == _S_IFDIR;
-    info.is_file = (st.st_mode & _S_IFMT) == _S_IFREG;
+    info.isDir  = ( st.st_mode & _S_IFMT ) == _S_IFDIR;
+    info.isFile = ( st.st_mode & _S_IFMT ) == _S_IFREG;
 #else
-    info.is_dir = S_ISDIR(st.st_mode) != 0;
-    info.is_file = S_ISREG(st.st_mode) != 0;
+    info.isDir  = S_ISDIR( st.st_mode ) != 0;
+    info.isFile = S_ISREG( st.st_mode ) != 0;
 #endif
-    info.exist = true;
-    info.size = static_cast<uint64_t>(st.st_size);
-    info.mtime_sec = static_cast<int64_t>(st.st_mtime);
+    info.exist     = true;
+    info.size      = static_cast<uint64_t>( st.st_size );
+    info.mtime_sec = static_cast<int64_t>( st.st_mtime );
     return info;
 }
 
@@ -651,190 +715,224 @@ StatInfo get_info(const std::string& path)
  *                          目录/文件操作
  ************************************************************************/
 
-bool mkdir(const std::string& path)
+bool mkdir( const std::string& path )
 {
-    if (path.empty()) {
+    if ( path.empty() )
+    {
         return false;
     }
-    if (is_dir(path)) {
+    if ( isDir( path ) )
+    {
         return true;
     }
 #ifdef _WIN32
-    if (::CreateDirectoryA(path.c_str(), nullptr) != 0) {
+    if ( ::CreateDirectoryA( path.c_str(), nullptr ) != 0 )
+    {
         return true;
     }
-    return ::GetLastError() == ERROR_ALREADY_EXISTS && is_dir(path);
+    return ::GetLastError() == ERROR_ALREADY_EXISTS && isDir( path );
 #else
-    if (::mkdir(path.c_str(), 0755) == 0) {
+    if ( ::mkdir( path.c_str(), 0755 ) == 0 )
+    {
         return true;
     }
-    return errno == EEXIST && is_dir(path);
+    return errno == EEXIST && isDir( path );
 #endif
 }
 
-bool mkdir_p(const std::string& path)
+bool makeDirs( const std::string& path )
 {
-    if (path.empty()) {
+    if ( path.empty() )
+    {
         return false;
     }
-    if (is_dir(path)) {
+    if ( isDir( path ) )
+    {
         return true;
     }
     // 逐级尝试创建前缀目录，已存在的级别忽略错误，最终以目标状态为准
     std::string cur;
     const size_t n = path.size();
-    for (size_t i = 0; i < n; ++i) {
-        if (is_sep(path[i])) {
-            if (i > 0) {
-                cur = path.substr(0, i);
+    for ( size_t i = 0; i < n; ++i )
+    {
+        if ( isSep( path[ i ] ) )
+        {
+            if ( i > 0 )
+            {
+                cur = path.substr( 0, i );
 #ifdef _WIN32
                 // 跳过盘符前缀 "C:"
-                if (!(cur.size() == 2 && cur[1] == ':')) {
-                    mkdir(cur);
+                if ( !( cur.size() == 2 && cur[ 1 ] == ':' ) )
+                {
+                    mkdir( cur );
                 }
 #else
-                mkdir(cur);
+                mkdir( cur );
 #endif
             }
         }
     }
-    mkdir(path);
-    return is_dir(path);
+    mkdir( path );
+    return isDir( path );
 }
 
-bool rmdir(const std::string& path)
+bool rmdir( const std::string& path )
 {
-    if (path.empty()) {
+    if ( path.empty() )
+    {
         return false;
     }
 #ifdef _WIN32
-    return ::RemoveDirectoryA(path.c_str()) != 0;
+    return ::RemoveDirectoryA( path.c_str() ) != 0;
 #else
-    return ::rmdir(path.c_str()) == 0;
+    return ::rmdir( path.c_str() ) == 0;
 #endif
 }
 
-bool remove_file(const std::string& path)
+bool removeFile( const std::string& path )
 {
-    if (path.empty()) {
+    if ( path.empty() )
+    {
         return false;
     }
 #ifdef _WIN32
-    clear_readonly(path);
-    return ::DeleteFileA(path.c_str()) != 0;
+    clearReadonly( path );
+    return ::DeleteFileA( path.c_str() ) != 0;
 #else
     // unlink 不跟随符号链接，删除链接本身
-    return ::unlink(path.c_str()) == 0;
+    return ::unlink( path.c_str() ) == 0;
 #endif
 }
 
-bool rm_r(const std::string& path)
+bool removeTree( const std::string& path )
 {
-    if (path.empty()) {
+    if ( path.empty() )
+    {
         return false;
     }
-    return rm_r_impl(path);
+    return removeTreeImpl( path );
 }
 
-bool copy_file(const std::string& src, const std::string& dst)
+bool copyFile( const std::string& src, const std::string& dst )
 {
-    if (src.empty() || dst.empty()) {
+    if ( src.empty() || dst.empty() )
+    {
         return false;
     }
-    FILE* in = std::fopen(src.c_str(), "rb");
-    if (in == nullptr) {
+    FILE* in = std::fopen( src.c_str(), "rb" );
+    if ( in == nullptr )
+    {
         return false;
     }
-    FILE* out = std::fopen(dst.c_str(), "wb");
-    if (out == nullptr) {
-        std::fclose(in);
+    FILE* out = std::fopen( dst.c_str(), "wb" );
+    if ( out == nullptr )
+    {
+        std::fclose( in );
         return false;
     }
 
-    char buf[kCopyBufSize];
-    bool ok = true;
+    char buf[ kCopyBufSize ];
+    bool ok  = true;
     size_t n = 0;
-    while ((n = std::fread(buf, 1, sizeof(buf), in)) > 0) {
-        if (std::fwrite(buf, 1, n, out) != n) {
+    while ( ( n = std::fread( buf, 1, sizeof( buf ), in ) ) > 0 )
+    {
+        if ( std::fwrite( buf, 1, n, out ) != n )
+        {
             ok = false;
             break;
         }
     }
-    if (ok && std::ferror(in) != 0) {
+    if ( ok && std::ferror( in ) != 0 )
+    {
         ok = false;
     }
 
-    std::fclose(in);
-    if (std::fclose(out) != 0) {
+    std::fclose( in );
+    if ( std::fclose( out ) != 0 )
+    {
         ok = false;
     }
-    if (!ok) {
-        remove_file(dst);  // 失败时清掉半成品
+    if ( !ok )
+    {
+        removeFile( dst );  // 失败时清掉半成品
     }
     return ok;
 }
 
-bool mv(const std::string& from, const std::string& to)
+bool mv( const std::string& from, const std::string& to )
 {
-    if (from.empty() || to.empty()) {
+    if ( from.empty() || to.empty() )
+    {
         return false;
     }
 #ifdef _WIN32
-    if (::MoveFileExA(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING) != 0) {
+    if ( ::MoveFileExA( from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING )
+         != 0 )
+    {
         return true;
     }
 #else
-    if (::rename(from.c_str(), to.c_str()) == 0) {
+    if ( ::rename( from.c_str(), to.c_str() ) == 0 )
+    {
         return true;
     }
-    if (errno != EXDEV) {
+    if ( errno != EXDEV )
+    {
         // 仅跨设备（EXDEV）时回退复制+删除，其他错误直接失败
         return false;
     }
 #endif
     // 跨设备回退：复制 + 删除
-    StatStruct st{};
-    if (!do_stat(from, st)) {
+    StatStruct st {};
+    if ( !doStat( from, st ) )
+    {
         return false;
     }
 #ifdef _WIN32
-    if ((st.st_mode & _S_IFMT) == _S_IFDIR)
+    if ( ( st.st_mode & _S_IFMT ) == _S_IFDIR )
 #else
-    if (S_ISDIR(st.st_mode))
+    if ( S_ISDIR( st.st_mode ) )
 #endif
     {
-        if (copy_dir(from, to)) {
-            return rm_r(from);
+        if ( copyDir( from, to ) )
+        {
+            return removeTree( from );
         }
         return false;
     }
-    if (copy_file(from, to)) {
-        return remove_file(from);
+    if ( copyFile( from, to ) )
+    {
+        return removeFile( from );
     }
     return false;
 }
 
-bool symlink(const std::string& target, const std::string& linkpath)
+bool symlink( const std::string& target, const std::string& linkpath )
 {
-    if (target.empty() || linkpath.empty()) {
+    if ( target.empty() || linkpath.empty() )
+    {
         return false;
     }
 #ifdef _WIN32
-#    ifndef SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
-#        define SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE 0x2
-#    endif
-    const DWORD dir_flag = is_dir(target) ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0;
+#ifndef SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
+#define SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE 0x2
+#endif
+    const DWORD dir_flag = isDir( target ) ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0;
     DWORD flags = dir_flag | SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE;
-    if (::CreateSymbolicLinkA(linkpath.c_str(), target.c_str(), flags) != 0) {
+    if ( ::CreateSymbolicLinkA( linkpath.c_str(), target.c_str(), flags ) != 0 )
+    {
         return true;
     }
     // 老 Windows 不识别 unprivileged 标志会报 ERROR_INVALID_PARAMETER，去掉重试
-    if (::GetLastError() == ERROR_INVALID_PARAMETER) {
-        return ::CreateSymbolicLinkA(linkpath.c_str(), target.c_str(), dir_flag) != 0;
+    if ( ::GetLastError() == ERROR_INVALID_PARAMETER )
+    {
+        return ::CreateSymbolicLinkA(
+                   linkpath.c_str(), target.c_str(), dir_flag )
+               != 0;
     }
     return false;
 #else
-    return ::symlink(target.c_str(), linkpath.c_str()) == 0;
+    return ::symlink( target.c_str(), linkpath.c_str() ) == 0;
 #endif
 }
 
@@ -842,52 +940,63 @@ bool symlink(const std::string& target, const std::string& linkpath)
  *                            路径工具
  ************************************************************************/
 
-std::string norm(const std::string& path)
+std::string norm( const std::string& path )
 {
-    if (path.empty()) {
+    if ( path.empty() )
+    {
         return ".";
     }
 
     std::string p;
     std::string drive;  // Windows 盘符，如 "C:"
     bool absolute = false;
-    bool unc = false;  // Windows UNC 前缀 "//server/share"
+    bool unc      = false;  // Windows UNC 前缀 "//server/share"
 
 #ifdef _WIN32
-    p.reserve(path.size());
-    for (char c : path) {
-        p.push_back(c == '\\' ? '/' : c);
+    p.reserve( path.size() );
+    for ( char c : path )
+    {
+        p.push_back( c == '\\' ? '/' : c );
     }
-    if (p.size() >= 2 && p[0] == '/' && p[1] == '/') {
-        unc = true;
+    if ( p.size() >= 2 && p[ 0 ] == '/' && p[ 1 ] == '/' )
+    {
+        unc      = true;
         absolute = true;
-        p = p.substr(2);
-    } else {
-        if (get_drive(p, drive)) {
-            p = p.substr(2);
+        p        = p.substr( 2 );
+    }
+    else
+    {
+        if ( getDrive( p, drive ) )
+        {
+            p = p.substr( 2 );
         }
-        if (!p.empty() && p[0] == '/') {
+        if ( !p.empty() && p[ 0 ] == '/' )
+        {
             absolute = true;
         }
     }
 #else
-    p = path;
-    absolute = (!p.empty() && p[0] == '/');
+    p        = path;
+    absolute = ( !p.empty() && p[ 0 ] == '/' );
 #endif
 
     // 切分组件（忽略空组件与 "."）
     std::vector<std::string> comps;
     size_t i = 0;
-    while (i < p.size()) {
-        while (i < p.size() && p[i] == '/') {
+    while ( i < p.size() )
+    {
+        while ( i < p.size() && p[ i ] == '/' )
+        {
             ++i;
         }
         size_t j = i;
-        while (j < p.size() && p[j] != '/') {
+        while ( j < p.size() && p[ j ] != '/' )
+        {
             ++j;
         }
-        if (j > i) {
-            comps.push_back(p.substr(i, j - i));
+        if ( j > i )
+        {
+            comps.push_back( p.substr( i, j - i ) );
         }
         i = j;
     }
@@ -895,124 +1004,149 @@ std::string norm(const std::string& path)
     // 折叠 ".."；UNC 前缀 //server/share 前两级不可被 ".." 越界弹出
     size_t fixed = 0;
     std::vector<std::string> out;
-    if (unc && comps.size() >= 2) {
-        out.push_back(comps[0]);
-        out.push_back(comps[1]);
+    if ( unc && comps.size() >= 2 )
+    {
+        out.push_back( comps[ 0 ] );
+        out.push_back( comps[ 1 ] );
         fixed = 2;
-        comps.erase(comps.begin(), comps.begin() + 2);
+        comps.erase( comps.begin(), comps.begin() + 2 );
     }
-    for (const auto& c : comps) {
-        if (c == ".") {
+    for ( const auto& c : comps )
+    {
+        if ( c == "." )
+        {
             continue;
         }
-        if (c == "..") {
-            if (out.size() > fixed && out.back() != "..") {
+        if ( c == ".." )
+        {
+            if ( out.size() > fixed && out.back() != ".." )
+            {
                 out.pop_back();  // 普通组件被 ".." 抵消
-            } else if (out.size() > fixed || !absolute) {
-                out.push_back("..");  // 相对路径无可抵消时保留 ".."
+            }
+            else if ( out.size() > fixed || !absolute )
+            {
+                out.push_back( ".." );  // 相对路径无可抵消时保留 ".."
             }
             // absolute 且无可抵消（根目录之上）：忽略
             continue;
         }
-        out.push_back(c);
+        out.push_back( c );
     }
 
     std::string res;
-    if (unc) {
+    if ( unc )
+    {
         res = "//";
-    } else if (!drive.empty()) {
+    }
+    else if ( !drive.empty() )
+    {
         res = drive;
     }
-    if (absolute || unc) {
+    if ( absolute || unc )
+    {
         res += "/";
     }
-    for (size_t k = 0; k < out.size(); ++k) {
-        if (k > 0) {
+    for ( size_t k = 0; k < out.size(); ++k )
+    {
+        if ( k > 0 )
+        {
             res += '/';
         }
-        res += out[k];
+        res += out[ k ];
     }
-    if (res.empty()) {
+    if ( res.empty() )
+    {
         res = ".";
     }
     return res;
 }
 
-std::string basename(const std::string& path)
+std::string basename( const std::string& path )
 {
 #ifdef _WIN32
     std::string p;
-    p.reserve(path.size());
-    for (char c : path) {
-        p.push_back(c == '\\' ? '/' : c);
+    p.reserve( path.size() );
+    for ( char c : path )
+    {
+        p.push_back( c == '\\' ? '/' : c );
     }
 #else
     const std::string& p = path;
 #endif
-    const size_t end = p.find_last_not_of('/');
-    if (end == std::string::npos) {
-        return p.empty() ? std::string() : std::string("/");
+    const size_t end = p.find_last_not_of( '/' );
+    if ( end == std::string::npos )
+    {
+        return p.empty() ? std::string() : std::string( "/" );
     }
-    const std::string s = p.substr(0, end + 1);
-    const size_t pos = s.find_last_of('/');
-    if (pos == std::string::npos) {
+    const std::string s = p.substr( 0, end + 1 );
+    const size_t pos    = s.find_last_of( '/' );
+    if ( pos == std::string::npos )
+    {
 #ifdef _WIN32
         std::string drive;
-        if (get_drive(s, drive)) {
-            return s.size() > 2 ? s.substr(2) : s;
+        if ( getDrive( s, drive ) )
+        {
+            return s.size() > 2 ? s.substr( 2 ) : s;
         }
 #endif
         return s;
     }
-    return s.substr(pos + 1);
+    return s.substr( pos + 1 );
 }
 
-std::string dirname(const std::string& path)
+std::string dirname( const std::string& path )
 {
 #ifdef _WIN32
     std::string p;
-    p.reserve(path.size());
-    for (char c : path) {
-        p.push_back(c == '\\' ? '/' : c);
+    p.reserve( path.size() );
+    for ( char c : path )
+    {
+        p.push_back( c == '\\' ? '/' : c );
     }
 #else
     const std::string& p = path;
 #endif
-    const size_t end = p.find_last_not_of('/');
-    if (end == std::string::npos) {
-        return p.empty() ? std::string(".") : std::string("/");
+    const size_t end = p.find_last_not_of( '/' );
+    if ( end == std::string::npos )
+    {
+        return p.empty() ? std::string( "." ) : std::string( "/" );
     }
-    const std::string s = p.substr(0, end + 1);
-    const size_t pos = s.find_last_of('/');
-    if (pos == std::string::npos) {
+    const std::string s = p.substr( 0, end + 1 );
+    const size_t pos    = s.find_last_of( '/' );
+    if ( pos == std::string::npos )
+    {
 #ifdef _WIN32
         std::string drive;
-        if (get_drive(s, drive) && s.size() > 2) {
+        if ( getDrive( s, drive ) && s.size() > 2 )
+        {
             return drive;  // "C:foo" → "C:"
         }
 #endif
         return ".";
     }
-    if (pos == 0) {
+    if ( pos == 0 )
+    {
         return "/";
     }
 #ifdef _WIN32
     // "C:/x" → "C:/"（保留根目录的斜杠）
-    if (pos == 2 && s.size() > 2 && s[1] == ':' && is_alpha_drive(s[0])) {
-        return s.substr(0, 3);
+    if ( pos == 2 && s.size() > 2 && s[ 1 ] == ':' && isAlphaDrive( s[ 0 ] ) )
+    {
+        return s.substr( 0, 3 );
     }
 #endif
-    return s.substr(0, pos);
+    return s.substr( 0, pos );
 }
 
-std::string extname(const std::string& path)
+std::string extname( const std::string& path )
 {
-    const std::string b = basename(path);
-    const size_t pos = b.find_last_of('.');
-    if (pos == std::string::npos || pos == 0) {
+    const std::string b = basename( path );
+    const size_t pos    = b.find_last_of( '.' );
+    if ( pos == std::string::npos || pos == 0 )
+    {
         return std::string();
     }
-    return b.substr(pos + 1);
+    return b.substr( pos + 1 );
 }
 
 /************************************************************************
@@ -1021,32 +1155,43 @@ std::string extname(const std::string& path)
 
 #ifdef _WIN32
 
-std::string temp_file(const std::string& dir, const std::string& prefix)
+std::string tempFile( const std::string& dir, const std::string& prefix )
 {
-    for (int i = 0; i < 100; ++i) {
-        const std::string path = path_join(dir, prefix + unique_suffix());
-        HANDLE h = ::CreateFileA(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
-                                 FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (h != INVALID_HANDLE_VALUE) {
-            ::CloseHandle(h);
+    for ( int i = 0; i < 100; ++i )
+    {
+        const std::string path = pathJoin( dir, prefix + uniqueSuffix() );
+        HANDLE h               = ::CreateFileA( path.c_str(),
+                                                GENERIC_WRITE,
+                                                0,
+                                                nullptr,
+                                                CREATE_NEW,
+                                                FILE_ATTRIBUTE_NORMAL,
+                                                nullptr );
+        if ( h != INVALID_HANDLE_VALUE )
+        {
+            ::CloseHandle( h );
             return path;
         }
         const DWORD err = ::GetLastError();
-        if (err != ERROR_FILE_EXISTS && err != ERROR_ACCESS_DENIED) {
+        if ( err != ERROR_FILE_EXISTS && err != ERROR_ACCESS_DENIED )
+        {
             return std::string();
         }
     }
     return std::string();
 }
 
-std::string temp_dir(const std::string& parent, const std::string& prefix)
+std::string tempDir( const std::string& parent, const std::string& prefix )
 {
-    for (int i = 0; i < 100; ++i) {
-        const std::string path = path_join(parent, prefix + unique_suffix());
-        if (::CreateDirectoryA(path.c_str(), nullptr) != 0) {
+    for ( int i = 0; i < 100; ++i )
+    {
+        const std::string path = pathJoin( parent, prefix + uniqueSuffix() );
+        if ( ::CreateDirectoryA( path.c_str(), nullptr ) != 0 )
+        {
             return path;
         }
-        if (::GetLastError() != ERROR_ALREADY_EXISTS) {
+        if ( ::GetLastError() != ERROR_ALREADY_EXISTS )
+        {
             return std::string();
         }
     }
@@ -1055,29 +1200,31 @@ std::string temp_dir(const std::string& parent, const std::string& prefix)
 
 #else
 
-std::string temp_file(const std::string& dir, const std::string& prefix)
+std::string tempFile( const std::string& dir, const std::string& prefix )
 {
     // mkstemp 模板：最后 6 个字符必须为 "XXXXXX"，且就地修改模板
-    const std::string tpl = path_join(dir, prefix + "XXXXXX");
-    std::vector<char> buf(tpl.begin(), tpl.end());
-    buf.push_back('\0');
-    const int fd = ::mkstemp(buf.data());
-    if (fd < 0) {
+    const std::string tpl = pathJoin( dir, prefix + "XXXXXX" );
+    std::vector<char> buf( tpl.begin(), tpl.end() );
+    buf.push_back( '\0' );
+    const int fd = ::mkstemp( buf.data() );
+    if ( fd < 0 )
+    {
         return std::string();
     }
-    ::close(fd);  // 只需要唯一的文件名，句柄立即关闭
-    return std::string(buf.data());
+    ::close( fd );  // 只需要唯一的文件名，句柄立即关闭
+    return std::string( buf.data() );
 }
 
-std::string temp_dir(const std::string& parent, const std::string& prefix)
+std::string tempDir( const std::string& parent, const std::string& prefix )
 {
-    const std::string tpl = path_join(parent, prefix + "XXXXXX");
-    std::vector<char> buf(tpl.begin(), tpl.end());
-    buf.push_back('\0');
-    if (::mkdtemp(buf.data()) == nullptr) {
+    const std::string tpl = pathJoin( parent, prefix + "XXXXXX" );
+    std::vector<char> buf( tpl.begin(), tpl.end() );
+    buf.push_back( '\0' );
+    if ( ::mkdtemp( buf.data() ) == nullptr )
+    {
         return std::string();
     }
-    return std::string(buf.data());
+    return std::string( buf.data() );
 }
 
 #endif  // _WIN32

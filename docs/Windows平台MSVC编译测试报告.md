@@ -59,7 +59,7 @@ tools\build_windows_msvc.bat all
 | `catch_test/test_yy_message_bus.cpp` | lambda `[&bus]` 内使用 `M`，MSVC 报 C3493 | 捕获改为 `[&bus, M]` |
 | `catch_test/test_yy_share_memory.cpp` | `PosixShareMemory` 在 Windows 不存在 | 与 Android 合流，走 `SysvShareMemory`（Windows 内部实现为命名文件映射） |
 | `demo/demo_share_memory.cpp` | `initFromFd`（memfd/dmabuf 接管）Windows 未提供 | `_WIN32` 下跳过并打印说明，保留原演示语义 |
-| `demo/demo_fs.cpp` | demo 在 `mv`/`rm_r` 时仍持有 `dst.txt` 读句柄；Windows 不允许移动/删除已打开文件，于是 `mv` 返回 0、`rm_r` 失败 | 读出内容后 `r.close()`，两个平台结果一致 |
+| `demo/demo_fs.cpp` | demo 在 `mv`/`removeTree` 时仍持有 `dst.txt` 读句柄；Windows 不允许移动/删除已打开文件，于是 `mv` 返回 0、`removeTree` 失败 | 读出内容后 `r.close()`，两个平台结果一致 |
 | `catch_test/test_yy_loop_task_queue.cpp` | ① 4 个工作线程里直接调 `REQUIRE`——Catch2 断言仅限测试主线程，实测触发**堆损坏** `0xC0000374`（并行 ctest 下约 25% 概率崩） ② 20ms/60ms 快慢比断言撞上 Windows 默认 15.6ms 定时器精度，偶发失败 | ① 子线程只累计 `atomic` 失败数，断言回主线程 ② 间隔改为 20ms/100ms |
 
 修复后 `test_yy_loop_task_queue` 在 4 进程并发压力下 24/24 稳定通过。
@@ -78,7 +78,7 @@ tools\build_windows_msvc.bat all
 
 ## 5. 遗留与建议
 
-- `demo_datatime` 的 `GetWriteReadTimeSecondCount` 在 Windows 返回 0（Linux 非 0），属于语义差异，未纳入本次改动，需要的话可单独核对实现。
+- `demo_datatime` 的 `getWriteReadTimeSecondCount` 在 Windows 返回 0（Linux 非 0），属于语义差异，未纳入本次改动，需要的话可单独核对实现。
 - `fs::symlink` 在 Windows 需要管理员或开发者模式，demo 已能优雅跳过。
 - CMake 配置阶段有 `GNUInstallDirs` / `no target architecture is known` 的提示，原因是本机 SDK 探测异常导致 ABI 探测降级，只影响默认 install 目录名（`lib` vs `lib64`），不影响编译产物；如需消除可传 `-DCMAKE_INSTALL_LIBDIR=lib`。
 - 本次改动尚未提交 git，建议按"构建配置 / 库缺陷 / 测试可移植性"拆成 3 个提交，便于回溯。

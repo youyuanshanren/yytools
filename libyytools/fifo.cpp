@@ -17,34 +17,34 @@
 
 #ifndef _WIN32
 
-#    include <fcntl.h>
-#    include <sys/stat.h>
-#    include <sys/types.h>
-#    include <unistd.h>
-
-#    include <atomic>
-#    include <cstdio>
-#    include <cstdlib>
-#    include <cstring>
-#    include <thread>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <thread>
+#include <unistd.h>
 
 namespace yy {
 
-const std::string eixtstr{"@exit"};
+const std::string eixtstr { "@exit" };
 
 // =========================================================================
 // CFifoWriteData（实现隐藏于本 .cpp 文件）
 // =========================================================================
 struct CFifoWriteData
 {
-    DELETE_COPY_MOVE(CFifoWriteData)
+    DELETE_COPY_MOVE( CFifoWriteData )
 
     CFifoWriteData() = default;
 
     ~CFifoWriteData()
     {
-        if (fd != 0) {
-            close(fd);
+        if ( fd != 0 )
+        {
+            close( fd );
             fd = 0;
         }
     }
@@ -53,84 +53,94 @@ struct CFifoWriteData
 };
 
 CFifoWrite::CFifoWrite()
-    : DATA_NEW_UNIQUE(CFifoWrite)
+    : DATA_NEW_UNIQUE( CFifoWrite )
 {
 }
 
 CFifoWrite::~CFifoWrite()
 {
-    if (_pdata->fd != 0) {
-        NO_USED(send(eixtstr));
-        close(_pdata->fd);
+    if ( _pdata->fd != 0 )
+    {
+        NO_USED( send( eixtstr ) );
+        close( _pdata->fd );
         _pdata->fd = 0;
     }
 }
 
-bool CFifoWrite::init(const char* name)
+bool CFifoWrite::init( const char* name )
 {
-    if ((name == nullptr) || (strlen(name) == 0)) {
-        yyError("fifo name error! init false!");
+    if ( ( name == nullptr ) || ( strlen( name ) == 0 ) )
+    {
+        yyError( "fifo name error! init false!" );
         return false;
     }
 
-    remove(name);
-    if (access(name, F_OK) == -1) {
-        yyInfo("Create the fifo pipe");
-        int ret = mkfifo(name, S_IRUSR | S_IWUSR);  // 0666;
+    remove( name );
+    if ( access( name, F_OK ) == -1 )
+    {
+        yyInfo( "Create the fifo pipe" );
+        int ret = mkfifo( name, S_IRUSR | S_IWUSR );  // 0666;
 
-        if (ret != 0) {
-            yyError("Could not create fifo %s", name);
+        if ( ret != 0 )
+        {
+            yyError( "Could not create fifo %s", name );
             return false;
         }
     }
 
     //_fd = open(name, O_WRONLY /*O_RDWR | O_NONBLOCK*/);
-    _pdata->fd = open(name, O_WRONLY | O_NONBLOCK);
-    if (_pdata->fd < 0) {
-        yyError("open fifo error!");
+    _pdata->fd = open( name, O_WRONLY | O_NONBLOCK );
+    if ( _pdata->fd < 0 )
+    {
+        yyError( "open fifo error!" );
         return false;
     }
     return true;
 }
 
-bool CFifoWrite::send(const void* buff, uint32_t len) const
+bool CFifoWrite::send( const void* buff, uint32_t len ) const
 {
-    if ((_pdata->fd == 0) || (buff == nullptr) || (len == 0)) {
-        yyError("parameter invalid!");
+    if ( ( _pdata->fd == 0 ) || ( buff == nullptr ) || ( len == 0 ) )
+    {
+        yyError( "parameter invalid!" );
         return false;
     }
 
-    write(_pdata->fd, buff, len);
+    write( _pdata->fd, buff, len );
     return true;
 }
 
-bool CFifoWrite::send(const std::string& buff) const
+bool CFifoWrite::send( const std::string& buff ) const
 {
-    if ((_pdata->fd == 0) || buff.empty()) {
-        yyError("parameter invalid!");
+    if ( ( _pdata->fd == 0 ) || buff.empty() )
+    {
+        yyError( "parameter invalid!" );
         return false;
     }
 
-    write(_pdata->fd, buff.data(), buff.size());
+    write( _pdata->fd, buff.data(), buff.size() );
     return true;
 }
 
 struct CFifoReadData
 {
-    DELETE_COPY_MOVE(CFifoReadData)
+    DELETE_COPY_MOVE( CFifoReadData )
 
     CFifoReadData() = default;
 
     ~CFifoReadData()
     {
-        if (fd != 0) {
+        if ( fd != 0 )
+        {
             flag_run = false;
             closeFifo();
-            if (td.joinable()) {
+            if ( td.joinable() )
+            {
                 td.join();
             }
 
-            if (buff != nullptr) {
+            if ( buff != nullptr )
+            {
                 delete[] buff;
                 buff = nullptr;
             }
@@ -142,86 +152,102 @@ struct CFifoReadData
 
     void closeFifo()
     {
-        close(fd);
-        fd = 0;
+        close( fd );
+        fd       = 0;
         bConnect = false;
     }
 
     void startReadThread()
     {
-        if (!flag_stop) {
-            yyError("thread ");
+        if ( !flag_stop )
+        {
+            yyError( "thread " );
             return;
         }
 
-        td = std::thread([this]() {
-            flag_stop = false;
-            flag_run = true;
+        td = std::thread(
+            [ this ]()
+            {
+                flag_stop = false;
+                flag_run  = true;
 
-            while (flag_run) {
-                waitForConnect();
+                while ( flag_run )
+                {
+                    waitForConnect();
 
-                while (flag_run && bConnect) {
-                    auto size = read(fd, buff, buff_len);
-                    if (size > 0) {
-                        callback(buff, size);
-                    } else if (size == 0) {
-                        usleep(1000 * 1000);
-                    } else {
-                        bConnect = false;
-                        yyError("read error!");
-                        closeFifo();
+                    while ( flag_run && bConnect )
+                    {
+                        auto size = read( fd, buff, buff_len );
+                        if ( size > 0 )
+                        {
+                            callback( buff, size );
+                        }
+                        else if ( size == 0 )
+                        {
+                            usleep( 1000 * 1000 );
+                        }
+                        else
+                        {
+                            bConnect = false;
+                            yyError( "read error!" );
+                            closeFifo();
+                        }
                     }
                 }
-            }
 
-            flag_stop = true;
-        });
+                flag_stop = true;
+            } );
     }
 
-    bool init(const char* name, const pfReadCallback& pf, uint32_t maxLen)
+    bool init( const char* name, const pfReadCallback& pf, uint32_t maxLen )
     {
-        if ((name == nullptr) || (pf == nullptr)) {
+        if ( ( name == nullptr ) || ( pf == nullptr ) )
+        {
             return false;
         }
 
-        if (access(name, F_OK) == -1) {
-            yyInfo("Create the fifo pipe.");
-            int ret = mkfifo(name, S_IRUSR | S_IWUSR);
+        if ( access( name, F_OK ) == -1 )
+        {
+            yyInfo( "Create the fifo pipe." );
+            int ret = mkfifo( name, S_IRUSR | S_IWUSR );
 
-            if (ret != 0) {
-                yyError("Could not create fifo %s", name);
+            if ( ret != 0 )
+            {
+                yyError( "Could not create fifo %s", name );
                 return false;
             }
         }
 
         fifo_name = name;
 
-        buff = new uint8_t[maxLen];
-        if (buff == nullptr) {
+        buff = new uint8_t[ maxLen ];
+        if ( buff == nullptr )
+        {
             return false;
         }
 
         callback = pf;
         buff_len = maxLen;
 
-        yyInfo("fifo read creak ok!");
+        yyInfo( "fifo read creak ok!" );
         startReadThread();
         return true;
     }
 
     bool waitForConnect()
     {
-        if (fd == 0) {
-            yyInfo("Connecting, waiting....");
+        if ( fd == 0 )
+        {
+            yyInfo( "Connecting, waiting...." );
             // fd = open(fifo_name.c_str(), O_RDONLY | O_NONBLOCK);
-            fd = open(fifo_name.c_str(), O_RDONLY);
-            if (fd < 0) {
-                yyError("open fifo error!");
+            fd = open( fifo_name.c_str(), O_RDONLY );
+            if ( fd < 0 )
+            {
+                yyError( "open fifo error!" );
                 bConnect = false;
                 return false;
             }
-            yyInfo("Connecting ok!");
+            yyInfo( "Connecting ok!" );
             bConnect = true;
         }
         return true;
@@ -231,12 +257,12 @@ struct CFifoReadData
     // 成员数据
     //==============================================================
     pfReadCallback callback = nullptr;
-    int fd = 0;
+    int fd                  = 0;
 
-    uint8_t* buff = nullptr;
+    uint8_t* buff     = nullptr;
     uint32_t buff_len = 0;
 
-    std::atomic_bool flag_run = false;
+    std::atomic_bool flag_run  = false;
     std::atomic_bool flag_stop = true;
     std::thread td;
     std::string fifo_name;
@@ -244,7 +270,7 @@ struct CFifoReadData
 };
 
 CFifoRead::CFifoRead()
-    : DATA_NEW_UNIQUE(CFifoRead)
+    : DATA_NEW_UNIQUE( CFifoRead )
 {
 }
 
@@ -253,9 +279,11 @@ CFifoRead::~CFifoRead()
     stopReadThread();
 }
 
-bool CFifoRead::init(const char* name, const pfReadCallback& pf, uint32_t maxLen)
+bool CFifoRead::init( const char* name,
+                      const pfReadCallback& pf,
+                      uint32_t maxLen )
 {
-    return _pdata->init(name, pf, maxLen);
+    return _pdata->init( name, pf, maxLen );
 }
 
 bool CFifoRead::isConnected()
@@ -276,30 +304,30 @@ void CFifoRead::stopReadThread()
 
 #else  // _WIN32
 
-#    include <windows.h>
-
-#    include <atomic>
-#    include <cstring>
-#    include <string>
-#    include <thread>
+#include <atomic>
+#include <cstring>
+#include <string>
+#include <thread>
+#include <windows.h>
 
 namespace yy {
 
-const std::string eixtstr{"@exit"};
+const std::string eixtstr { "@exit" };
 
 // =========================================================================
 // CFifoWriteData — Windows：命名管道客户端句柄隐藏于此
 // =========================================================================
 struct CFifoWriteData
 {
-    DELETE_COPY_MOVE(CFifoWriteData)
+    DELETE_COPY_MOVE( CFifoWriteData )
 
     CFifoWriteData() = default;
 
     ~CFifoWriteData()
     {
-        if (hPipe != INVALID_HANDLE_VALUE) {
-            ::CloseHandle(hPipe);
+        if ( hPipe != INVALID_HANDLE_VALUE )
+        {
+            ::CloseHandle( hPipe );
             hPipe = INVALID_HANDLE_VALUE;
         }
     }
@@ -308,23 +336,25 @@ struct CFifoWriteData
 };
 
 CFifoWrite::CFifoWrite()
-    : DATA_NEW_UNIQUE(CFifoWrite)
+    : DATA_NEW_UNIQUE( CFifoWrite )
 {
 }
 
 CFifoWrite::~CFifoWrite()
 {
-    if (_pdata->hPipe != INVALID_HANDLE_VALUE) {
-        NO_USED(send(eixtstr));
-        ::CloseHandle(_pdata->hPipe);
+    if ( _pdata->hPipe != INVALID_HANDLE_VALUE )
+    {
+        NO_USED( send( eixtstr ) );
+        ::CloseHandle( _pdata->hPipe );
         _pdata->hPipe = INVALID_HANDLE_VALUE;
     }
 }
 
-bool CFifoWrite::init(const char* name)
+bool CFifoWrite::init( const char* name )
 {
-    if ((name == nullptr) || (strlen(name) == 0)) {
-        yyError("fifo name error! init false!");
+    if ( ( name == nullptr ) || ( strlen( name ) == 0 ) )
+    {
+        yyError( "fifo name error! init false!" );
         return false;
     }
 
@@ -333,56 +363,64 @@ bool CFifoWrite::init(const char* name)
     pipePath += name;
 
     // 等待服务端创建管道
-    if (!::WaitNamedPipeA(pipePath.c_str(), NMPWAIT_USE_DEFAULT_WAIT)) {
-        yyError("WaitNamedPipe(%s) failed, err=%lu", name, ::GetLastError());
+    if ( !::WaitNamedPipeA( pipePath.c_str(), NMPWAIT_USE_DEFAULT_WAIT ) )
+    {
+        yyError( "WaitNamedPipe(%s) failed, err=%lu", name, ::GetLastError() );
         return false;
     }
 
-    _pdata->hPipe = ::CreateFileA(pipePath.c_str(),  // lpFileName
-                                  GENERIC_WRITE,     // dwDesiredAccess
-                                  0,                 // dwShareMode（独占）
-                                  nullptr,           // lpSecurityAttributes
-                                  OPEN_EXISTING,     // dwCreationDisposition
-                                  0,                 // dwFlagsAndAttributes
-                                  nullptr);          // hTemplateFile
+    _pdata->hPipe = ::CreateFileA( pipePath.c_str(),  // lpFileName
+                                   GENERIC_WRITE,     // dwDesiredAccess
+                                   0,                 // dwShareMode（独占）
+                                   nullptr,           // lpSecurityAttributes
+                                   OPEN_EXISTING,     // dwCreationDisposition
+                                   0,                 // dwFlagsAndAttributes
+                                   nullptr );         // hTemplateFile
 
-    if (_pdata->hPipe == INVALID_HANDLE_VALUE) {
-        yyError("CreateFile(pipe %s) failed, err=%lu", name, ::GetLastError());
+    if ( _pdata->hPipe == INVALID_HANDLE_VALUE )
+    {
+        yyError(
+            "CreateFile(pipe %s) failed, err=%lu", name, ::GetLastError() );
         return false;
     }
 
     // 切换为消息读取模式，使每次写入都是一条独立的消息
     DWORD mode = PIPE_READMODE_MESSAGE | PIPE_WAIT;
-    ::SetNamedPipeHandleState(_pdata->hPipe, &mode, nullptr, nullptr);
+    ::SetNamedPipeHandleState( _pdata->hPipe, &mode, nullptr, nullptr );
 
     return true;
 }
 
-bool CFifoWrite::send(const void* buff, uint32_t len) const
+bool CFifoWrite::send( const void* buff, uint32_t len ) const
 {
-    if ((_pdata->hPipe == INVALID_HANDLE_VALUE) || (buff == nullptr) || (len == 0)) {
-        yyError("parameter invalid!");
+    if ( ( _pdata->hPipe == INVALID_HANDLE_VALUE ) || ( buff == nullptr )
+         || ( len == 0 ) )
+    {
+        yyError( "parameter invalid!" );
         return false;
     }
 
     DWORD written = 0;
-    BOOL ok = ::WriteFile(_pdata->hPipe, buff, static_cast<DWORD>(len), &written, nullptr);
+    BOOL ok       = ::WriteFile(
+        _pdata->hPipe, buff, static_cast<DWORD>( len ), &written, nullptr );
 
-    if (!ok) {
-        yyError("WriteFile failed, err=%lu", ::GetLastError());
+    if ( !ok )
+    {
+        yyError( "WriteFile failed, err=%lu", ::GetLastError() );
         return false;
     }
     return true;
 }
 
-bool CFifoWrite::send(const std::string& buff) const
+bool CFifoWrite::send( const std::string& buff ) const
 {
-    if ((_pdata->hPipe == INVALID_HANDLE_VALUE) || buff.empty()) {
-        yyError("parameter invalid!");
+    if ( ( _pdata->hPipe == INVALID_HANDLE_VALUE ) || buff.empty() )
+    {
+        yyError( "parameter invalid!" );
         return false;
     }
 
-    return send(buff.data(), static_cast<uint32_t>(buff.size()));
+    return send( buff.data(), static_cast<uint32_t>( buff.size() ) );
 }
 
 // =========================================================================
@@ -391,21 +429,24 @@ bool CFifoWrite::send(const std::string& buff) const
 
 struct CFifoReadData
 {
-    DELETE_COPY_MOVE(CFifoReadData)
+    DELETE_COPY_MOVE( CFifoReadData )
 
     CFifoReadData() = default;
 
     ~CFifoReadData()
     {
-        if (hPipe != INVALID_HANDLE_VALUE) {
+        if ( hPipe != INVALID_HANDLE_VALUE )
+        {
             flag_run = false;
-            ::CancelIoEx(hPipe, nullptr);  // 解除挂起 I/O 的阻塞
+            ::CancelIoEx( hPipe, nullptr );  // 解除挂起 I/O 的阻塞
             closePipe();
-            if (td.joinable()) {
+            if ( td.joinable() )
+            {
                 td.join();
             }
 
-            if (buff != nullptr) {
+            if ( buff != nullptr )
+            {
                 delete[] buff;
                 buff = nullptr;
             }
@@ -414,109 +455,132 @@ struct CFifoReadData
 
     void closePipe()
     {
-        ::DisconnectNamedPipe(hPipe);
-        ::CloseHandle(hPipe);
-        hPipe = INVALID_HANDLE_VALUE;
+        ::DisconnectNamedPipe( hPipe );
+        ::CloseHandle( hPipe );
+        hPipe    = INVALID_HANDLE_VALUE;
         bConnect = false;
     }
 
     void startReadThread()
     {
-        if (!flag_stop) {
-            yyError("read thread already running");
+        if ( !flag_stop )
+        {
+            yyError( "read thread already running" );
             return;
         }
 
-        td = std::thread([this]() {
-            flag_stop = false;
-            flag_run = true;
+        td = std::thread(
+            [ this ]()
+            {
+                flag_stop = false;
+                flag_run  = true;
 
-            while (flag_run) {
-                waitForConnect();
+                while ( flag_run )
+                {
+                    waitForConnect();
 
-                while (flag_run && bConnect) {
-                    DWORD bytesRead = 0;
-                    BOOL ok =
-                        ::ReadFile(hPipe, buff, static_cast<DWORD>(buff_len), &bytesRead, nullptr);
+                    while ( flag_run && bConnect )
+                    {
+                        DWORD bytesRead = 0;
+                        BOOL ok = ::ReadFile( hPipe,
+                                              buff,
+                                              static_cast<DWORD>( buff_len ),
+                                              &bytesRead,
+                                              nullptr );
 
-                    if (ok && bytesRead > 0) {
-                        callback(buff, bytesRead);
-                    } else {
-                        DWORD err = ::GetLastError();
-                        if (err == ERROR_BROKEN_PIPE || err == ERROR_NO_DATA) {
-                            // 客户端已断开
-                            bConnect = false;
-                            yyInfo("pipe client disconnected");
-                        } else if (err != ERROR_OPERATION_ABORTED) {
-                            yyError("ReadFile failed, err=%lu", err);
-                            bConnect = false;
+                        if ( ok && bytesRead > 0 )
+                        {
+                            callback( buff, bytesRead );
                         }
-                        closePipe();
+                        else
+                        {
+                            DWORD err = ::GetLastError();
+                            if ( err == ERROR_BROKEN_PIPE
+                                 || err == ERROR_NO_DATA )
+                            {
+                                // 客户端已断开
+                                bConnect = false;
+                                yyInfo( "pipe client disconnected" );
+                            }
+                            else if ( err != ERROR_OPERATION_ABORTED )
+                            {
+                                yyError( "ReadFile failed, err=%lu", err );
+                                bConnect = false;
+                            }
+                            closePipe();
+                        }
                     }
                 }
-            }
 
-            flag_stop = true;
-        });
+                flag_stop = true;
+            } );
     }
 
-    bool init(const char* name, const pfReadCallback& pf, uint32_t maxLen)
+    bool init( const char* name, const pfReadCallback& pf, uint32_t maxLen )
     {
-        if ((name == nullptr) || (pf == nullptr)) {
+        if ( ( name == nullptr ) || ( pf == nullptr ) )
+        {
             return false;
         }
 
         fifo_name = name;
 
-        buff = new uint8_t[maxLen];
-        if (buff == nullptr) {
+        buff = new uint8_t[ maxLen ];
+        if ( buff == nullptr )
+        {
             return false;
         }
 
         callback = pf;
         buff_len = maxLen;
 
-        yyInfo("fifo read create ok!");
+        yyInfo( "fifo read create ok!" );
         startReadThread();
         return true;
     }
 
     bool waitForConnect()
     {
-        if (hPipe == INVALID_HANDLE_VALUE) {
-            yyInfo("Connecting, waiting....");
+        if ( hPipe == INVALID_HANDLE_VALUE )
+        {
+            yyInfo( "Connecting, waiting...." );
 
             // 构造完整管道路径：\\.\pipe\<name>
             std::string pipePath = R"(\\.\pipe\)";
             pipePath += fifo_name;
 
-            hPipe = ::CreateNamedPipeA(pipePath.c_str(),     // lpName
-                                       PIPE_ACCESS_INBOUND,  // dwOpenMode
-                                       PIPE_TYPE_MESSAGE |   // 消息型管道
-                                           PIPE_READMODE_MESSAGE | PIPE_WAIT,
-                                       PIPE_UNLIMITED_INSTANCES,      // nMaxInstances
-                                       static_cast<DWORD>(buff_len),  // nOutBufferSize
-                                       static_cast<DWORD>(buff_len),  // nInBufferSize
-                                       0,                             // nDefaultTimeOut
-                                       nullptr);                      // lpSecurityAttributes
+            hPipe = ::CreateNamedPipeA(
+                pipePath.c_str(),     // lpName
+                PIPE_ACCESS_INBOUND,  // dwOpenMode
+                PIPE_TYPE_MESSAGE |   // 消息型管道
+                    PIPE_READMODE_MESSAGE | PIPE_WAIT,
+                PIPE_UNLIMITED_INSTANCES,        // nMaxInstances
+                static_cast<DWORD>( buff_len ),  // nOutBufferSize
+                static_cast<DWORD>( buff_len ),  // nInBufferSize
+                0,                               // nDefaultTimeOut
+                nullptr );                       // lpSecurityAttributes
 
-            if (hPipe == INVALID_HANDLE_VALUE) {
-                yyError("CreateNamedPipe(%s) failed, err=%lu", fifo_name.c_str(), ::GetLastError());
+            if ( hPipe == INVALID_HANDLE_VALUE )
+            {
+                yyError( "CreateNamedPipe(%s) failed, err=%lu",
+                         fifo_name.c_str(),
+                         ::GetLastError() );
                 bConnect = false;
                 return false;
             }
 
             // 阻塞直到客户端连接
-            BOOL connected = ::ConnectNamedPipe(hPipe, nullptr);
-            if (!connected && ::GetLastError() != ERROR_PIPE_CONNECTED) {
-                yyError("ConnectNamedPipe failed, err=%lu", ::GetLastError());
-                ::CloseHandle(hPipe);
-                hPipe = INVALID_HANDLE_VALUE;
+            BOOL connected = ::ConnectNamedPipe( hPipe, nullptr );
+            if ( !connected && ::GetLastError() != ERROR_PIPE_CONNECTED )
+            {
+                yyError( "ConnectNamedPipe failed, err=%lu", ::GetLastError() );
+                ::CloseHandle( hPipe );
+                hPipe    = INVALID_HANDLE_VALUE;
                 bConnect = false;
                 return false;
             }
 
-            yyInfo("Connecting ok!");
+            yyInfo( "Connecting ok!" );
             bConnect = true;
         }
         return true;
@@ -524,12 +588,12 @@ struct CFifoReadData
 
     // ---- 数据 ----
     pfReadCallback callback = nullptr;
-    HANDLE hPipe = INVALID_HANDLE_VALUE;
+    HANDLE hPipe            = INVALID_HANDLE_VALUE;
 
-    uint8_t* buff = nullptr;
+    uint8_t* buff     = nullptr;
     uint32_t buff_len = 0;
 
-    std::atomic_bool flag_run = false;
+    std::atomic_bool flag_run  = false;
     std::atomic_bool flag_stop = true;
     std::thread td;
     std::string fifo_name;
@@ -537,7 +601,7 @@ struct CFifoReadData
 };
 
 CFifoRead::CFifoRead()
-    : DATA_NEW_UNIQUE(CFifoRead)
+    : DATA_NEW_UNIQUE( CFifoRead )
 {
 }
 
@@ -546,9 +610,11 @@ CFifoRead::~CFifoRead()
     stopReadThread();
 }
 
-bool CFifoRead::init(const char* name, const pfReadCallback& pf, uint32_t maxLen)
+bool CFifoRead::init( const char* name,
+                      const pfReadCallback& pf,
+                      uint32_t maxLen )
 {
-    return _pdata->init(name, pf, maxLen);
+    return _pdata->init( name, pf, maxLen );
 }
 
 bool CFifoRead::isConnected()

@@ -8,7 +8,7 @@
 #   ├── README.md                 集成包说明
 #   ├── MANIFEST.txt              来源 commit + sha256 清单（自动生成）
 #   ├── include/yy/               头文件
-#   ├── lib/<platform>/           libyytools.a
+#   ├── lib/<platform>/           libyytools.a + libyytools.so（两种链接模式）
 #   └── cmake/yytools/            find_package(yytools) 配置
 #
 # 用法:
@@ -66,42 +66,52 @@ _SRC_COMMIT="$(git -C "$_PROJ_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
 _SRC_DESC="$(git -C "$_PROJ_DIR" log -1 --pretty=%s 2>/dev/null || echo unknown)"
 _VERSION="$(grep -m1 -A5 '^project(' "$_PROJ_DIR/CMakeLists.txt" | sed -n 's/.*VERSION[[:space:]]*\([0-9.]*\).*/\1/p' | head -1)"
 
-# 通用构建（yytools 为纯静态库）
+# 通用构建（YYTOOLS_BUILD_SHARED: ON=动态 / OFF=静态）
 _build() {
-    local _platform="$1" _bdir="$2"; shift 2
-    echo "[pkg] configure $_platform -> $_bdir"
+    local _platform="$1" _bdir="$2" _shared="$3"; shift 3
+    echo "[pkg] configure $_platform ($_shared) -> $_bdir"
     cmake -S "$_PROJ_DIR" -B "$_bdir" \
         -DCMAKE_BUILD_TYPE=Release \
+        -DYYTOOLS_BUILD_SHARED="$_shared" \
         -DBUILD_DEMO=OFF -DBUILD_TESTS=OFF \
         "$@" || { echo "[pkg] ERROR: cmake 配置失败" >&2; exit 1; }
     cmake --build "$_bdir" -j"$(nproc)" || { echo "[pkg] ERROR: 编译失败" >&2; exit 1; }
 }
 
-# 收集产物到 dist/lib/<platform>
+# 收集产物到 dist/lib/<platform>（shared 出 .so，static 出 .a）
 _collect() {
     local _platform="$1" _bdir="$2"
     local _libdir="$_DIST_DIR/lib/$_platform"
     mkdir -p "$_libdir"
-    find "$_bdir" -name "libyytools.a" -type f -exec cp {} "$_libdir/" \; \
-        || { echo "[pkg] ERROR: 未找到 libyytools.a" >&2; exit 1; }
+    find "$_bdir" \( -name "libyytools.a" -o -name "libyytools.so" \) -type f \
+        -exec cp {} "$_libdir/" \; \
+        || { echo "[pkg] ERROR: 未找到 libyytools.a/.so" >&2; exit 1; }
     ls -l "$_libdir"
 }
 
 # ------------------------------- linux-x64 ----------------------------------
 _pkg_linux() {
-    _build linux-x64 "$_PROJ_DIR/build-pkg/linux-x64"
-    _collect linux-x64 "$_PROJ_DIR/build-pkg/linux-x64"
+    local _broot="$_PROJ_DIR/build-pkg/linux-x64"
+    _build linux-x64 "$_broot/shared" ON
+    _build linux-x64 "$_broot/static" OFF
+    _collect linux-x64 "$_broot/shared"
+    _collect linux-x64 "$_broot/static"
 }
 
 # ------------------------------ android-arm64 -------------------------------
 _pkg_android() {
     [ -f "$ANDROID_NDK/build/cmake/android.toolchain.cmake" ] || {
         echo "[pkg] ERROR: 缺 $ANDROID_NDK/build/cmake/android.toolchain.cmake" >&2; exit 1; }
-    _build android-arm64 "$_PROJ_DIR/build-pkg/android-arm64" \
+    local _broot="$_PROJ_DIR/build-pkg/android-arm64"
+    _build android-arm64 "$_broot/shared" ON \
+        -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+        -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="$ANDROID_PLATFORM"
+    _build android-arm64 "$_broot/static" OFF \
         -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="$ANDROID_PLATFORM" \
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-    _collect android-arm64 "$_PROJ_DIR/build-pkg/android-arm64"
+    _collect android-arm64 "$_broot/shared"
+    _collect android-arm64 "$_broot/static"
 }
 
 # ------------------------------- qnx-aarch64 --------------------------------
@@ -110,10 +120,14 @@ _pkg_qnx() {
         echo "[pkg] ERROR: qnxsdp-env.sh 不存在: $HQX_TOOLCHAIN_PATH" >&2; exit 1; }
     # shellcheck disable=SC1091
     source "$HQX_TOOLCHAIN_PATH/qnxsdp-env.sh"
-    _build qnx-aarch64 "$_PROJ_DIR/build-pkg/qnx-aarch64" \
-        -DCMAKE_TOOLCHAIN_FILE="$_PROJ_DIR/cmake/qnx-aarch64.toolchain.cmake" \
-        -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-    _collect qnx-aarch64 "$_PROJ_DIR/build-pkg/qnx-aarch64"
+    local _broot="$_PROJ_DIR/build-pkg/qnx-aarch64"
+    local _tc="$_PROJ_DIR/cmake/qnx-aarch64.toolchain.cmake"
+    _build qnx-aarch64 "$_broot/shared" ON \
+        -DCMAKE_TOOLCHAIN_FILE="$_tc"
+    _build qnx-aarch64 "$_broot/static" OFF \
+        -DCMAKE_TOOLCHAIN_FILE="$_tc" -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+    _collect qnx-aarch64 "$_broot/shared"
+    _collect qnx-aarch64 "$_broot/static"
 }
 
 # ------------------------------ 主流程 ---------------------------------------
@@ -149,10 +163,10 @@ echo "[pkg] 生成 MANIFEST.txt ..."
     echo "build_date    : $(date +%F)"
     echo "package_ver   : $_VERSION"
     echo
-    echo "# 构建配置（各平台均为 Release，纯静态库）："
-    echo "#   linux-x64      build-pkg/linux-x64"
-    echo "#   android-arm64  build-pkg/android-arm64  NDK arm64-v8a $ANDROID_PLATFORM"
-    echo "#   qnx-aarch64    build-pkg/qnx-aarch64   qcc gcc_ntoaarch64le_gpp（-include qnx_gpp_fix.h）"
+    echo "# 构建配置（各平台均为 Release，shared + static 双模式）："
+    echo "#   linux-x64      build-pkg/linux-x64/{shared,static}"
+    echo "#   android-arm64  build-pkg/android-arm64/{shared,static}  NDK arm64-v8a $ANDROID_PLATFORM"
+    echo "#   qnx-aarch64    build-pkg/qnx-aarch64/{shared,static}   qcc gcc_ntoaarch64le_gpp（-include qnx_gpp_fix.h）"
     echo
     echo "# 产物校验（sha256）："
     (cd "$_DIST_DIR" && find lib -type f | sort | xargs sha256sum)

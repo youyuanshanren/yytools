@@ -89,7 +89,7 @@ yytools 实用工具类开发
 #### P0-1.3 UUID `[x]`
 
 - **目标**：生成 UUID（会话 ID、报文去重）。
-- **接口**：`yy::uuid_generate()`（v4），参考 `QUuid` / `co::uuid`。
+- **接口**：`yy::uuidGenerate()`（v4），参考 `QUuid` / `co::uuid`。
 - **验收**：单测校验格式与唯一性（批量生成不重复）。
 
 #### P0-1.4 位图 bit_array `[x]`
@@ -109,7 +109,7 @@ yytools 实用工具类开发
 ### P0-2 字符串工具集（优先级：P0，决策 2）
 
 **约束**：**不新增字符串类**，全部基于 `std::string` 封装函数/轻量 helper；传入传出一律 `std::string`。
-**注意**：yytools 已有 `string.h`（`StringSplit` / `GetFileBaseName`），本任务为**扩展增强**，避免重复建设。
+**注意**：yytools 已有 `string.h`（`stringSplit` / `getFileBaseName`），本任务为**扩展增强**，避免重复建设。
 
 依赖：无（可与 P0-1 并行）。
 
@@ -142,7 +142,7 @@ yytools 实用工具类开发
 
 - **目标**：获取文本编码方式并支持互相转码。**验证结论：标准 C++ 确有此坑**——`std::codecvt` / `std::wstring_convert` 自 **C++17 起已废弃（deprecated）**，且标准库只提供 UTF-8/UTF-16/UCS 系列互转，**不支持 GBK 等本地码页**，因此完全规避，自行封装。
 - **接口**（`encoding.h` / `encoding.cpp`）：
-  - `TextEncoding detect(data, len)` / `detect_file(path)`：BOM 嗅探 + UTF-8 严格校验 + GBK 双字节启发式；
+  - `TextEncoding detect(data, len)` / `detectFile(path)`：BOM 嗅探 + UTF-8 严格校验 + GBK 双字节启发式；
   - `convert(in, out, from, to)`：UTF8↔GBK、UTF8↔UTF16LE/BE、Latin1↔UTF8；Linux/QNX 用 iconv、Windows 用 MultiByteToWideChar（GBK=936）；Android（bionic 无 iconv）暂不支持 GBK/UTF-16，返回 false 并注明。
 - **验收**：单测覆盖 GBK "中文测试"↔UTF8 往返一致、BOM 样本检测正确。
 
@@ -160,7 +160,7 @@ yytools 实用工具类开发
 
 #### P0-3.2 编码：base64 / hex `[x]`
 
-- **接口**：`yy::base64_encode` / `yy::base64_decode`（含带换行/不带）、`yy::hex_encode` / `yy::hex_decode`。
+- **接口**：`yy::base64Encode` / `yy::base64Decode`（含带换行/不带）、`yy::hex_encode` / `yy::hex_decode`。
 - **验收**：单测覆盖往返一致性、非法输入。
 
 #### P0-3.3 HMAC（可选） `[ ]`
@@ -265,8 +265,8 @@ yytools 实用工具类开发
 #### P1-1.6 补充项：文件锁 / 临时文件 / 临时目录 / 文件信息 `[x]`
 
 - **文件锁**：`yy::LockFile`（`lock_file.h/.cpp`，与 P0-5.3 同一实现：O_EXCL + PID 存活检测 + mtime 心跳超时抢占）。
-- **临时文件/目录**：`fs::temp_file` / `fs::temp_dir`（mkstemp/mkdtemp）+ RAII `fs::TempDir` / `fs::TempFile`（析构自动清理）。
-- **文件信息**：`fs::get_info(path)` 返回 `StatInfo { exist, is_dir, is_file, size, mtime_sec }`。
+- **临时文件/目录**：`fs::tempFile` / `fs::tempDir`（mkstemp/mkdtemp）+ RAII `fs::TempDir` / `fs::TempFile`（析构自动清理）。
+- **文件信息**：`fs::getInfo(path)` 返回 `StatInfo { exist, isDir, isFile, size, mtime_sec }`。
 - **验收**：单测覆盖（test_fs / test_lock_file），均使用 TempDir 隔离测试目录。
 
 ---

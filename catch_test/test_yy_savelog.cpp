@@ -15,34 +15,35 @@ void init()
 {
     MsgLogCfg cfg;
     cfg.file_name_prefix = "test_debug";
-    cfg.name_type = Name_FixedOrder;
-    cfg.file_path = "/tmp/bstlog";
-    cfg.max_file_size = 10000;
-    cfg.max_files_num = 5;
+    cfg.name_type        = Name_FixedOrder;
+    cfg.file_path        = "/tmp/bstlog";
+    cfg.max_file_size    = 10000;
+    cfg.max_files_num    = 5;
 
-    MessageLoggerCtrl::setOutType(Out_All);
-    MessageLoggerCtrl::setMsgLogCfg(cfg);
+    MessageLoggerCtrl::setOutType( Out_All );
+    MessageLoggerCtrl::setMsgLogCfg( cfg );
 }
 
 void wirtelog()
 {
-    for (auto i = 0; i < 100; ++i) {
-        yyFatal("yyFatal:%s %d", "ssss", 12334);
-        yyCritica("yyCritica");
-        yyError("yyError");
-        yyWarning("yyWarning");
-        yyNotice("yyNotice");
-        yyInfo("yyInfo");
-        yyDebug("yyDebug");
-        yyTrace("yyTrace");
-        this_thread::sleep_for(10ms);
+    for ( auto i = 0; i < 100; ++i )
+    {
+        yyFatal( "yyFatal:%s %d", "ssss", 12334 );
+        yyCritica( "yyCritica" );
+        yyError( "yyError" );
+        yyWarning( "yyWarning" );
+        yyNotice( "yyNotice" );
+        yyInfo( "yyInfo" );
+        yyDebug( "yyDebug" );
+        yyTrace( "yyTrace" );
+        this_thread::sleep_for( 10ms );
     }
 }
 
-TEST_CASE("simple debug")
+TEST_CASE( "simple debug" )
 {
     init();
     wirtelog();
     MessageLoggerCtrl::flush();
-    CHECK(1 == 1);
+    CHECK( 1 == 1 );
 }

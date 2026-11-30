@@ -63,7 +63,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    virtual void transform(uint8_t* buf, size_t len, uint64_t seq) = 0;
+    virtual void transform( uint8_t* buf, size_t len, uint64_t seq ) = 0;
 };
 
 /************************************************************************
@@ -84,7 +84,7 @@ struct FileCipherOptions
     /// 密钥（可为空串，此时内建 XOR 退化为固定 keystream，不建议）
     std::string key;
     /// 进度回调，返回 false 中止
-    std::function<bool(size_t done, size_t total)> progress;
+    std::function<bool( size_t done, size_t total )> progress;
     /// 自定义流式加密器（可选），为空时使用内建实现
     StreamCipher* cipher = nullptr;
 };
@@ -119,8 +119,10 @@ public:
      * @remarks
      * 进度回调 total 为输入明文文件总字节数
      ************************************************************************/
-    static bool encrypt(const std::string& in_path, const std::string& out_path,
-                        const FileCipherOptions& options, std::string* err = nullptr);
+    static bool encrypt( const std::string& in_path,
+                         const std::string& out_path,
+                         const FileCipherOptions& options,
+                         std::string* err = nullptr );
 
     /************************************************************************
      * @brief   解密整个文件（流式分段），完成后校验 SHA256
@@ -136,8 +138,10 @@ public:
      * @remarks
      * 进度回调 total 为文件头中记录的原始明文字节数
      ************************************************************************/
-    static bool decrypt(const std::string& in_path, const std::string& out_path,
-                        const FileCipherOptions& options, std::string* err = nullptr);
+    static bool decrypt( const std::string& in_path,
+                         const std::string& out_path,
+                         const FileCipherOptions& options,
+                         std::string* err = nullptr );
 };
 
 }  // namespace yy

@@ -70,10 +70,10 @@ constexpr bool is_smart_ptr_v = is_shared_ptr_v<T> || is_unique_ptr_v<T>;
 template <typename T>
 class TripleBuffer
 {
-    TripleBuffer(const TripleBuffer&) = delete;
-    TripleBuffer& operator=(const TripleBuffer&) = delete;
-    TripleBuffer(TripleBuffer&&) = delete;
-    TripleBuffer& operator=(TripleBuffer&&) = delete;
+    TripleBuffer( const TripleBuffer& )            = delete;
+    TripleBuffer& operator=( const TripleBuffer& ) = delete;
+    TripleBuffer( TripleBuffer&& )                 = delete;
+    TripleBuffer& operator=( TripleBuffer&& )      = delete;
 
 public:
     /************************************************************************
@@ -84,10 +84,11 @@ public:
      ************************************************************************/
     TripleBuffer()
     {
-        if constexpr (!detail::is_smart_ptr_v<T>) {
-            _buffers[0] = new T();
-            _buffers[1] = new T();
-            _buffers[2] = new T();
+        if constexpr ( !detail::is_smart_ptr_v<T> )
+        {
+            _buffers[ 0 ] = new T();
+            _buffers[ 1 ] = new T();
+            _buffers[ 2 ] = new T();
         }
     }
 
@@ -99,10 +100,11 @@ public:
      ************************************************************************/
     ~TripleBuffer()
     {
-        if constexpr (!detail::is_smart_ptr_v<T>) {
-            delete _buffers[0];
-            delete _buffers[1];
-            delete _buffers[2];
+        if constexpr ( !detail::is_smart_ptr_v<T> )
+        {
+            delete _buffers[ 0 ];
+            delete _buffers[ 1 ];
+            delete _buffers[ 2 ];
         }
     }
 
@@ -114,15 +116,18 @@ public:
      * @remarks 工作线程调用此函数写入数据
      *          普通类型：进行一次拷贝；智能指针类型：仅存储指针
      ************************************************************************/
-    void write(const T& data)
+    void write( const T& data )
     {
-        if constexpr (detail::is_smart_ptr_v<T>) {
-            _buffers[_writeIndex] = data;
-        } else {
-            *_buffers[_writeIndex] = data;
+        if constexpr ( detail::is_smart_ptr_v<T> )
+        {
+            _buffers[ _writeIndex ] = data;
         }
-        std::atomic_thread_fence(std::memory_order_acq_rel);
-        std::swap(_writeIndex, _freeIndex);
+        else
+        {
+            *_buffers[ _writeIndex ] = data;
+        }
+        std::atomic_thread_fence( std::memory_order_acq_rel );
+        std::swap( _writeIndex, _freeIndex );
     }
 
     /************************************************************************
@@ -134,13 +139,16 @@ public:
      ************************************************************************/
     auto read()
     {
-        std::atomic_thread_fence(std::memory_order_acq_rel);
-        std::swap(_readIndex, _freeIndex);
+        std::atomic_thread_fence( std::memory_order_acq_rel );
+        std::swap( _readIndex, _freeIndex );
 
-        if constexpr (detail::is_smart_ptr_v<T>) {
-            return _buffers[_readIndex];
-        } else {
-            return static_cast<const T*>(_buffers[_readIndex]);
+        if constexpr ( detail::is_smart_ptr_v<T> )
+        {
+            return _buffers[ _readIndex ];
+        }
+        else
+        {
+            return static_cast<const T*>( _buffers[ _readIndex ] );
         }
     }
 
@@ -151,10 +159,10 @@ private:
      ************************************************************************/
     using BufferType = std::conditional_t<detail::is_smart_ptr_v<T>, T, T*>;
 
-    BufferType _buffers[3]{};  ///< 三个缓冲区
-    uint8_t _writeIndex = 0;   ///< 写缓冲区索引
-    uint8_t _readIndex = 1;    ///< 读缓冲区索引
-    uint8_t _freeIndex = 2;    ///< 空闲缓冲区索引
+    BufferType _buffers[ 3 ] {};  ///< 三个缓冲区
+    uint8_t _writeIndex = 0;      ///< 写缓冲区索引
+    uint8_t _readIndex  = 1;      ///< 读缓冲区索引
+    uint8_t _freeIndex  = 2;      ///< 空闲缓冲区索引
 };
 
 }  // namespace yy

@@ -28,59 +28,64 @@ namespace fs = std::filesystem;
 
 struct LogFile
 {
-    DELETE_COPY_MOVE(LogFile)
+    DELETE_COPY_MOVE( LogFile )
 
     LogFile() = default;
 
     ~LogFile() { outfile.close(); }
 
-    void setFileName(std::string&& fullFileName)
+    void setFileName( std::string&& fullFileName )
     {
-        if (filename != fullFileName) {
+        if ( filename != fullFileName )
+        {
             filename = fullFileName;
-        } else {
+        }
+        else
+        {
             return;
         }
 
         static uint32_t num = 0;
-        yyInfo("set file name:%s, times:%u", fullFileName.c_str(), ++num);
-        if (outfile.is_open()) {
+        yyInfo( "set file name:%s, times:%u", fullFileName.c_str(), ++num );
+        if ( outfile.is_open() )
+        {
             outfile.flush();
             outfile.close();
         }
 
-        outfile.open(fullFileName, std::ios::out | std::ios::app);
-        std::string filehead =
-            "\n##########################\n"
-            "#log file begin\n"
-            "##########################\n";
+        outfile.open( fullFileName, std::ios::out | std::ios::app );
+        std::string filehead = "\n##########################\n"
+                               "#log file begin\n"
+                               "##########################\n";
 
-        current_size = fs::file_size(fullFileName) + filehead.size();
+        current_size = fs::file_size( fullFileName ) + filehead.size();
         outfile << filehead;
     }
 
-    void write(const char* buff, uint64_t len)
+    void write( const char* buff, uint64_t len )
     {
-        if (outfile.is_open()) {
-            outfile.write(buff, TO_LONG(len));
+        if ( outfile.is_open() )
+        {
+            outfile.write( buff, TO_LONG( len ) );
             current_size += len;
         }
     }
 
     void flush()
     {
-        if (outfile.is_open()) {
+        if ( outfile.is_open() )
+        {
             outfile.flush();
         }
     }
 
     std::string filename;
     std::ofstream outfile;
-    uint64_t current_size{0};
+    uint64_t current_size { 0 };
 };
 
 LogSaveCtrl::LogSaveCtrl() noexcept
-    : _file(new LogFile)
+    : _file( new LogFile )
 {
 }
 
@@ -92,48 +97,52 @@ LogSaveCtrl::~LogSaveCtrl()
 
 bool LogSaveCtrl::init()
 {
-    if (_bInit) {
+    if ( _bInit )
+    {
         return true;
     }
 
-    if (!fs::exists(_cfg.file_path)) {
-        auto err = fs::create_directories(_cfg.file_path);
-        if (!err) {
-            yyError("log file save path create error!");
+    if ( !fs::exists( _cfg.file_path ) )
+    {
+        auto err = fs::create_directories( _cfg.file_path );
+        if ( !err )
+        {
+            yyError( "log file save path create error!" );
             return false;
         }
     }
 
-    switch (_cfg.name_type) {
-        case Name_Fixed:
-            _file->setFileName(_cfg.file_path + "/" + getCurrentFileName());
-            _check_size = false;
+    switch ( _cfg.name_type )
+    {
+        case Name_Fixed :
+            _file->setFileName( _cfg.file_path + "/" + getCurrentFileName() );
+            _check_size     = false;
             _check_file_num = false;
             yyInfo(
                 "The log file name is fixed. The size and number of files are"
-                "not checked");
+                "not checked" );
             return _bInit = true;
 
-        case Name_Date:
+        case Name_Date :
             _check_size = false;
-            yyInfo(
-                "The log file name by date. The size of files are not "
-                "checked");
+            yyInfo( "The log file name by date. The size of files are not "
+                    "checked" );
             initDataType();
             timeChangeFile();
             break;
 
-        case Name_FixedOrder:
-        case Name_DateTime:
+        case Name_FixedOrder :
+        case Name_DateTime :
             _check_size = _cfg.max_file_size > 0;
-            _file->setFileName(_cfg.file_path + "/" + getCurrentFileName());
+            _file->setFileName( _cfg.file_path + "/" + getCurrentFileName() );
             break;
 
-        default:
+        default :
             break;
     }
 
-    if (_cfg.max_files_num > 1) {
+    if ( _cfg.max_files_num > 1 )
+    {
         _check_file_num = true;
         checkLogFileNum();
     }
@@ -141,17 +150,19 @@ bool LogSaveCtrl::init()
     return _bInit = true;
 }
 
-void LogSaveCtrl::saveMessage(const char* buff, uint64_t len)
+void LogSaveCtrl::saveMessage( const char* buff, uint64_t len )
 {
-    if (_check_size && _file->current_size + len > _cfg.max_file_size) {
-        _file->setFileName(_cfg.file_path + "/" + getCurrentFileName());
+    if ( _check_size && _file->current_size + len > _cfg.max_file_size )
+    {
+        _file->setFileName( _cfg.file_path + "/" + getCurrentFileName() );
 
-        if (_check_file_num) {
+        if ( _check_file_num )
+        {
             checkLogFileNum();
         }
     }
 
-    _file->write(buff, len);
+    _file->write( buff, len );
 }
 
 void LogSaveCtrl::flush()
@@ -161,37 +172,44 @@ void LogSaveCtrl::flush()
 
 std::string LogSaveCtrl::getCurrentFileName()
 {
-    std::string data;  // = GetCurrentTimestamp("");
-    if (_cfg.file_name_prefix.empty()) {
-        _cfg.file_name_prefix = GetSelfProcessName() + ".log";
+    std::string data;  // = getCurrentTimestamp("");
+    if ( _cfg.file_name_prefix.empty() )
+    {
+        _cfg.file_name_prefix = getSelfProcessName() + ".log";
     }
 
-    switch (_cfg.name_type) {
-        case Name_Fixed:
+    switch ( _cfg.name_type )
+    {
+        case Name_Fixed :
             return _cfg.file_name_prefix;
 
-        case Name_FixedOrder:
-            if (_file_max_id < 0) {
+        case Name_FixedOrder :
+            if ( _file_max_id < 0 )
+            {
                 checkCurrentLogList();
                 FileIdInfo info = getMaxFileID();
-                _file_max_id = info.id;
-                if (info.size >= _cfg.max_file_size) {
+                _file_max_id    = info.id;
+                if ( info.size >= _cfg.max_file_size )
+                {
                     ++_file_max_id;
                 }
-            } else {
+            }
+            else
+            {
                 ++_file_max_id;
             }
-            return _cfg.file_name_prefix + "_" + std::to_string(_file_max_id) + ".log";
+            return _cfg.file_name_prefix + "_" + std::to_string( _file_max_id )
+                   + ".log";
 
-        case Name_Date:
-            data = GetCurrentTimestamp("%Y%m%d");
+        case Name_Date :
+            data = getCurrentTimestamp( "%Y%m%d" );
             break;
 
-        case Name_DateTime:
-            data = GetCurrentTimestamp("%Y%m%d%H%M%S");
+        case Name_DateTime :
+            data = getCurrentTimestamp( "%Y%m%d%H%M%S" );
             break;
 
-        default:
+        default :
             break;
     }
 
@@ -200,30 +218,36 @@ std::string LogSaveCtrl::getCurrentFileName()
 
 void LogSaveCtrl::checkCurrentLogList()
 {
-    fs::directory_iterator entry(_cfg.file_path);
+    fs::directory_iterator entry( _cfg.file_path );
     _logList.clear();
 
-    for (const auto& it : entry) {
+    for ( const auto& it : entry )
+    {
         const auto& path = it.path();
-        if (path.extension() == ".log") {
-            auto time = GetWriteReadTimeSecondCount(path.string().c_str());
-            _logList.emplace(time, path.string());
+        if ( path.extension() == ".log" )
+        {
+            auto time = getWriteReadTimeSecondCount( path.string().c_str() );
+            _logList.emplace( time, path.string() );
         }
     }
 
-    yyInfo("check log file num:%ld", _logList.size());
+    yyInfo( "check log file num:%ld", _logList.size() );
 }
 
 void LogSaveCtrl::deleteLogFile()
 {
-    if (_cfg.max_files_num < _logList.size()) {
-        uint32_t delete_num = static_cast<uint32_t>(_logList.size()) - _cfg.max_files_num;
+    if ( _cfg.max_files_num < _logList.size() )
+    {
+        uint32_t delete_num =
+            static_cast<uint32_t>( _logList.size() ) - _cfg.max_files_num;
 
-        for (uint32_t i = 0; i < delete_num; ++i) {
+        for ( uint32_t i = 0; i < delete_num; ++i )
+        {
             auto it = _logList.begin();
-            yyInfo("Too many log files. Delete the earliest log files:[%s]", it->second.c_str());
-            fs::remove(it->second);
-            _logList.erase(it);
+            yyInfo( "Too many log files. Delete the earliest log files:[%s]",
+                    it->second.c_str() );
+            fs::remove( it->second );
+            _logList.erase( it );
         }
     }
 }
@@ -238,7 +262,7 @@ void LogSaveCtrl::timeChangeFile()
 {
     // TODO (wyl): 按日期自动重命名文件
     // 重启次日定时器
-    _file->setFileName(_cfg.file_path + "/" + getCurrentFileName());
+    _file->setFileName( _cfg.file_path + "/" + getCurrentFileName() );
 }
 
 void LogSaveCtrl::initDataType()
@@ -249,29 +273,35 @@ void LogSaveCtrl::initDataType()
 FileIdInfo LogSaveCtrl::getMaxFileID()
 {
     FileIdInfo info;
-    const std::regex ver_reg(R"(_\d+)");
+    const std::regex ver_reg( R"(_\d+)" );
     std::smatch pieces_match;
     std::string name;
 
-    for (const auto& it : _logList) {
+    for ( const auto& it : _logList )
+    {
         // auto name = it.second
-        if (std::regex_search(it.second, pieces_match, ver_reg)) {
+        if ( std::regex_search( it.second, pieces_match, ver_reg ) )
+        {
             int32_t id = 0;
-            auto str = pieces_match[0].str();
-            std::from_chars(str.data() + 1, str.data() + str.length(), id);
+            auto str   = pieces_match[ 0 ].str();
+            std::from_chars( str.data() + 1, str.data() + str.length(), id );
 
-            if (id > info.id) {
+            if ( id > info.id )
+            {
                 info.id = id;
-                name = it.second;
+                name    = it.second;
             }
         }
     }
 
-    if (info.id < 0) {
+    if ( info.id < 0 )
+    {
         info.size = 0;
-        info.id = 0;
-    } else {
-        info.size = fs::file_size(name);
+        info.id   = 0;
+    }
+    else
+    {
+        info.size = fs::file_size( name );
     }
 
     return info;

@@ -2,57 +2,65 @@
 #include <stdexcept>
 
 #include "yy/exception.h"
+#include "yy/library_guard.h"
 
-void risky_operation(int value)
+void riskyOperation( int value )
 {
-    if (value < 0) {
-        throw std::invalid_argument("Negative value not allowed");
+    if ( value < 0 )
+    {
+        throw std::invalid_argument( "Negative value not allowed" );
     }
-    if (value == 0) {
-        throw std::runtime_error("Zero value error");
+    if ( value == 0 )
+    {
+        throw std::runtime_error( "Zero value error" );
     }
     std::cout << "Operation successful with value: " << value << std::endl;
 }
 
-void nested_risky()
+void nestedRisky()
 {
-    risky_operation(-1);
+    riskyOperation( -1 );
 }
 
 int main()
 {
+    yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
     std::cout << "=== Exception Handling Demo ===\n" << std::endl;
 
     // 测试1: 使用 TRY_CATCH 宏
     std::cout << "[Test 1] Using TRY_CATCH macro" << std::endl;
-    TRY_CATCH({
+    TRY_CATCH( {
         std::cout << "  Trying risky operation..." << std::endl;
-        risky_operation(-5);
-    });
+        riskyOperation( -5 );
+    } );
     std::cout << "  After TRY_CATCH block" << std::endl;
     std::cout << std::endl;
 
     // 测试2: 正常操作
     std::cout << "[Test 2] Normal operation" << std::endl;
-    TRY_CATCH({ risky_operation(42); });
+    TRY_CATCH( { riskyOperation( 42 ); } );
     std::cout << std::endl;
 
     // 测试3: 嵌套函数调用
     std::cout << "[Test 3] Nested function call" << std::endl;
-    TRY_CATCH({
-        std::cout << "  Calling nested_risky..." << std::endl;
-        nested_risky();
-    });
+    TRY_CATCH( {
+        std::cout << "  Calling nestedRisky..." << std::endl;
+        nestedRisky();
+    } );
     std::cout << "  After nested call" << std::endl;
     std::cout << std::endl;
 
-    // 测试4: 手动调用 ProcessCatchExeption
+    // 测试4: 手动调用 processCatchException
     std::cout << "[Test 4] Manual exception handling" << std::endl;
-    try {
-        risky_operation(0);
-    } catch (...) {
-        std::cout << "  Caught exception, calling ProcessCatchExeption..." << std::endl;
-        yy::ProcessCatchExeption();
+    try
+    {
+        riskyOperation( 0 );
+    }
+    catch ( ... )
+    {
+        std::cout << "  Caught exception, calling processCatchException..."
+                  << std::endl;
+        yy::processCatchException();
     }
     std::cout << std::endl;
 

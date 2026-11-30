@@ -18,7 +18,8 @@
 
 namespace yy {
 
-enum ETimestampType {
+enum ETimestampType
+{
     E_DayTime,    // 2023-05-04 12:12:21
     E_DayTimeMs,  // 2023-05-04 12:12:21:234
     E_DayTimeUs,  // 2023-05-04 12:12:21:234345
@@ -37,7 +38,8 @@ using TimePoint = std::chrono::time_point<std::chrono::system_clock>;
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API const char* GetTimestamp(TimePoint& time, ETimestampType type = E_DayTime);
+YY_API const char* getTimestamp( TimePoint& time,
+                                 ETimestampType type = E_DayTime );
 
 /************************************************************************
  * @brief   获取当前时间戳
@@ -49,7 +51,7 @@ YY_API const char* GetTimestamp(TimePoint& time, ETimestampType type = E_DayTime
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API const char* GetCurrentTimestamp(ETimestampType type = E_DayTime);
+YY_API const char* getCurrentTimestamp( ETimestampType type = E_DayTime );
 
 /************************************************************************
  * @brief   获取当前时间字符串
@@ -81,7 +83,7 @@ YY_API const char* GetCurrentTimestamp(ETimestampType type = E_DayTime);
  * %Z    时区的名称或缩写    CDT
  * %%    一个 % 符号    %
  ************************************************************************/
-YY_API const char* GetCurrentTimestamp(const char* format);
+YY_API const char* getCurrentTimestamp( const char* format );
 
 /************************************************************************
  * @brief   返回当前时间距离的纪元间的毫秒时间量
@@ -90,11 +92,11 @@ YY_API const char* GetCurrentTimestamp(const char* format);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API int64_t GetMilliSecondsCount();
+YY_API int64_t getMilliSecondsCount();
 
-YY_API int GetCurrentTimeMinuteCount();
+YY_API int getCurrentTimeMinuteCount();
 
-YY_API int64_t GetWriteReadTimeSecondCount(const char* path);
+YY_API int64_t getWriteReadTimeSecondCount( const char* path );
 
 /************************************************************************
  * @brief   设置linux系统时钟
@@ -109,6 +111,11 @@ YY_API int64_t GetWriteReadTimeSecondCount(const char* path);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool SetSystemTime(int year, int month, int day, int hour, int minute, int second);
+YY_API bool setSystemTime( int year,
+                           int month,
+                           int day,
+                           int hour,
+                           int minute,
+                           int second );
 
 }  // namespace yy

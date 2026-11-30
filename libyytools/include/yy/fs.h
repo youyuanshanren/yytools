@@ -34,18 +34,18 @@ namespace fs {
 struct DirIterState;
 
 /************************************************************************
- * @brief   文件状态信息（get_info 返回结果）
+ * @brief   文件状态信息（getInfo 返回结果）
  * @date    2026-11-26
  * **********************************************************************
  * @remarks exist 为 false 时其余字段均保持默认值；数据来自 stat（跟随符号链接）
  ************************************************************************/
 struct StatInfo
 {
-    bool exist{false};
-    bool is_dir{false};
-    bool is_file{false};
-    uint64_t size{0};
-    int64_t mtime_sec{0};
+    bool exist { false };
+    bool isDir { false };
+    bool isFile { false };
+    uint64_t size { 0 };
+    int64_t mtime_sec { 0 };
 };
 
 /************************************************************************
@@ -61,7 +61,7 @@ struct StatInfo
  ************************************************************************/
 class YY_API file
 {
-    DELETE_COPY(file)
+    DELETE_COPY( file )
 
 public:
     file() = default;
@@ -74,13 +74,13 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    file(const std::string& path, char mode);
+    file( const std::string& path, char mode );
 
     ~file();
 
-    file(file&& other) noexcept;
+    file( file&& other ) noexcept;
 
-    file& operator=(file&& other) noexcept;
+    file& operator=( file&& other ) noexcept;
 
     /************************************************************************
      * @brief   打开文件
@@ -92,7 +92,7 @@ public:
      * **********************************************************************
      * @remarks 重复 open 会先关闭已打开的文件
      ************************************************************************/
-    bool open(const std::string& path, char mode);
+    bool open( const std::string& path, char mode );
 
     /************************************************************************
      * @brief   读取数据
@@ -103,7 +103,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    size_t read(void* buf, size_t n);
+    size_t read( void* buf, size_t n );
 
     /************************************************************************
      * @brief   读取整个文件内容
@@ -112,7 +112,7 @@ public:
      * **********************************************************************
      * @remarks 从当前位置读到文件尾；不适用于无限流
      ************************************************************************/
-    [[nodiscard]] std::string read_all();
+    [[nodiscard]] std::string readAll();
 
     /************************************************************************
      * @brief   写入数据
@@ -123,7 +123,7 @@ public:
      * **********************************************************************
      * @remarks 'a' 模式下忽略当前位置始终追加到文件尾
      ************************************************************************/
-    size_t write(const void* buf, size_t n);
+    size_t write( const void* buf, size_t n );
 
     /************************************************************************
      * @brief   写入字符串
@@ -133,7 +133,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    size_t write(const std::string& s);
+    size_t write( const std::string& s );
 
     /************************************************************************
      * @brief   移动读写位置
@@ -145,7 +145,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    bool seek(int64_t off, char whence = 'b');
+    bool seek( int64_t off, char whence = 'b' );
 
     /************************************************************************
      * @brief   获取文件大小（字节）
@@ -177,9 +177,9 @@ public:
     [[nodiscard]] const std::string& path() const { return _path; }
 
 private:
-    FILE* _f{nullptr};
+    FILE* _f { nullptr };
     std::string _path;
-    char _mode{0};
+    char _mode { 0 };
 };
 
 /************************************************************************
@@ -187,7 +187,7 @@ private:
  * @date    2026-11-26
  * **********************************************************************
  * @remarks POSIX 用 opendir/readdir，Windows 用 FindFirstFile/FindNextFile；
- *          迭代自动跳过 "." 与 ".."；entry.is_dir 不把符号链接视为目录
+ *          迭代自动跳过 "." 与 ".."；entry.isDir 不把符号链接视为目录
  ************************************************************************/
 class YY_API dir
 {
@@ -201,7 +201,7 @@ public:
     struct DirEntry
     {
         std::string name;  // 文件名（不含目录部分）
-        bool is_dir{false};
+        bool isDir { false };
     };
 
     /************************************************************************
@@ -214,10 +214,10 @@ public:
     {
     public:
         using iterator_category = std::input_iterator_tag;
-        using value_type = DirEntry;
-        using difference_type = std::ptrdiff_t;
-        using pointer = const DirEntry*;
-        using reference = const DirEntry&;
+        using value_type        = DirEntry;
+        using difference_type   = std::ptrdiff_t;
+        using pointer           = const DirEntry*;
+        using reference         = const DirEntry&;
 
         iterator() = default;
 
@@ -227,14 +227,20 @@ public:
 
         iterator& operator++();
 
-        bool operator==(const iterator& other) const { return _st == other._st; }
+        bool operator==( const iterator& other ) const
+        {
+            return _st == other._st;
+        }
 
-        bool operator!=(const iterator& other) const { return _st != other._st; }
+        bool operator!=( const iterator& other ) const
+        {
+            return _st != other._st;
+        }
 
     private:
         friend class dir;
 
-        explicit iterator(std::shared_ptr<DirIterState> st);
+        explicit iterator( std::shared_ptr<DirIterState> st );
 
         std::shared_ptr<DirIterState> _st;
     };
@@ -252,7 +258,7 @@ public:
      * **********************************************************************
      * @remarks 符号链接指向目录时同样可打开（跟随链接）
      ************************************************************************/
-    bool open(const std::string& path);
+    bool open( const std::string& path );
 
     /************************************************************************
      * @brief   关闭目录（重置路径）
@@ -305,7 +311,7 @@ private:
  * **********************************************************************
  * @remarks 符号链接跟随其目标
  ************************************************************************/
-YY_API bool exists(const std::string& path);
+YY_API bool exists( const std::string& path );
 
 /************************************************************************
  * @brief   判断路径是否为目录
@@ -316,7 +322,7 @@ YY_API bool exists(const std::string& path);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool is_dir(const std::string& path);
+YY_API bool isDir( const std::string& path );
 
 /************************************************************************
  * @brief   判断路径是否为普通文件
@@ -327,7 +333,7 @@ YY_API bool is_dir(const std::string& path);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool is_file(const std::string& path);
+YY_API bool isFile( const std::string& path );
 
 /************************************************************************
  * @brief   获取文件大小
@@ -337,7 +343,7 @@ YY_API bool is_file(const std::string& path);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API int64_t fsize(const std::string& path);
+YY_API int64_t fsize( const std::string& path );
 
 /************************************************************************
  * @brief   获取文件修改时间
@@ -345,9 +351,9 @@ YY_API int64_t fsize(const std::string& path);
  * @return  int64_t 距纪元的秒数，失败返回 0
  * @date    2026-11-26
  * **********************************************************************
- * @remarks 复用 yy::GetWriteReadTimeSecondCount，避免重复实现
+ * @remarks 复用 yy::getWriteReadTimeSecondCount，避免重复实现
  ************************************************************************/
-YY_API int64_t mtime(const std::string& path);
+YY_API int64_t mtime( const std::string& path );
 
 /************************************************************************
  * @brief   获取文件信息
@@ -357,7 +363,7 @@ YY_API int64_t mtime(const std::string& path);
  * **********************************************************************
  * @remarks 信息不存在时仅 exist 为 false
  ************************************************************************/
-YY_API StatInfo get_info(const std::string& path);
+YY_API StatInfo getInfo( const std::string& path );
 
 /************************************************************************
  * @brief   创建单级目录
@@ -366,9 +372,9 @@ YY_API StatInfo get_info(const std::string& path);
  * @return  false 创建失败
  * @date    2026-11-26
  * **********************************************************************
- * @remarks 父目录不存在时失败，需递归创建请用 mkdir_p
+ * @remarks 父目录不存在时失败，需递归创建请用 makeDirs
  ************************************************************************/
-YY_API bool mkdir(const std::string& path);
+YY_API bool mkdir( const std::string& path );
 
 /************************************************************************
  * @brief   递归创建目录（等价 mkdir -p）
@@ -379,7 +385,7 @@ YY_API bool mkdir(const std::string& path);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool mkdir_p(const std::string& path);
+YY_API bool makeDirs( const std::string& path );
 
 /************************************************************************
  * @brief   删除空目录
@@ -390,7 +396,7 @@ YY_API bool mkdir_p(const std::string& path);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool rmdir(const std::string& path);
+YY_API bool rmdir( const std::string& path );
 
 /************************************************************************
  * @brief   删除文件（或符号链接本身）
@@ -401,7 +407,7 @@ YY_API bool rmdir(const std::string& path);
  * **********************************************************************
  * @remarks 不跟随符号链接，删除的是链接本身
  ************************************************************************/
-YY_API bool remove_file(const std::string& path);
+YY_API bool removeFile( const std::string& path );
 
 /************************************************************************
  * @brief   递归删除文件或目录（等价 rm -rf）
@@ -412,7 +418,7 @@ YY_API bool remove_file(const std::string& path);
  * **********************************************************************
  * @remarks 不跟随符号链接：链接按普通文件删除，不递归其目标
  ************************************************************************/
-YY_API bool rm_r(const std::string& path);
+YY_API bool removeTree( const std::string& path );
 
 /************************************************************************
  * @brief   移动/重命名文件或目录
@@ -425,7 +431,7 @@ YY_API bool rm_r(const std::string& path);
  * @remarks 同一文件系统内为原子 rename；跨设备失败时回退为
  *          复制+删除（Windows 的 MoveFileEx 本身支持跨卷）
  ************************************************************************/
-YY_API bool mv(const std::string& from, const std::string& to);
+YY_API bool mv( const std::string& from, const std::string& to );
 
 /************************************************************************
  * @brief   复制文件（覆盖已存在的目标）
@@ -437,7 +443,7 @@ YY_API bool mv(const std::string& from, const std::string& to);
  * **********************************************************************
  * @remarks
  ************************************************************************/
-YY_API bool copy_file(const std::string& src, const std::string& dst);
+YY_API bool copyFile( const std::string& src, const std::string& dst );
 
 /************************************************************************
  * @brief   创建符号链接
@@ -451,7 +457,7 @@ YY_API bool copy_file(const std::string& src, const std::string& dst);
  *          相对 target 以链接所在目录为基准解析（POSIX 语义），跨目录引用
  *          建议传绝对路径
  ************************************************************************/
-YY_API bool symlink(const std::string& target, const std::string& linkpath);
+YY_API bool symlink( const std::string& target, const std::string& linkpath );
 
 /************************************************************************
  * @brief   规范化路径：折叠 "./" 与 ".."，不解析符号链接
@@ -463,7 +469,7 @@ YY_API bool symlink(const std::string& target, const std::string& linkpath);
  *          Windows 下 '\' 统一转为 '/'，并保留 "C:/" 盘符与 "//server/share"
  *          UNC 前缀
  ************************************************************************/
-YY_API std::string norm(const std::string& path);
+YY_API std::string norm( const std::string& path );
 
 /************************************************************************
  * @brief   获取路径最后一级名称
@@ -473,7 +479,7 @@ YY_API std::string norm(const std::string& path);
  * **********************************************************************
  * @remarks 末尾分隔符会被忽略："a/b/" 与 "a/b" 结果一致；无分隔符返回原串
  ************************************************************************/
-YY_API std::string basename(const std::string& path);
+YY_API std::string basename( const std::string& path );
 
 /************************************************************************
  * @brief   获取父目录路径
@@ -483,7 +489,7 @@ YY_API std::string basename(const std::string& path);
  * **********************************************************************
  * @remarks 无分隔符返回 "."；根目录返回 "/"；末尾分隔符忽略
  ************************************************************************/
-YY_API std::string dirname(const std::string& path);
+YY_API std::string dirname( const std::string& path );
 
 /************************************************************************
  * @brief   获取扩展名（不含点）
@@ -491,10 +497,11 @@ YY_API std::string dirname(const std::string& path);
  * @return  std::string 扩展名，无扩展名返回空串
  * @date    2026-11-26
  * **********************************************************************
- * @remarks "a.txt"→"txt"，"a.tar.gz"→"gz"，".gitignore"→""（隐藏文件无扩展名）；
+ * @remarks
+ * "a.txt"→"txt"，"a.tar.gz"→"gz"，".gitignore"→""（隐藏文件无扩展名）；
  *          不做大小写转换，平台大小写敏感性见文件头 remarks
  ************************************************************************/
-YY_API std::string extname(const std::string& path);
+YY_API std::string extname( const std::string& path );
 
 /************************************************************************
  * @brief   创建唯一临时文件（mkstemp 风格，创建后立即关闭句柄）
@@ -505,7 +512,8 @@ YY_API std::string extname(const std::string& path);
  * **********************************************************************
  * @remarks POSIX 使用 mkstemp（权限 0600）；Windows 以 CREATE_NEW 循环重试
  ************************************************************************/
-YY_API std::string temp_file(const std::string& dir, const std::string& prefix);
+YY_API std::string tempFile( const std::string& dir,
+                             const std::string& prefix );
 
 /************************************************************************
  * @brief   创建唯一临时目录（mkdtemp 风格）
@@ -517,7 +525,8 @@ YY_API std::string temp_file(const std::string& dir, const std::string& prefix);
  * @remarks POSIX 使用 mkdtemp（权限 0700）；Windows 以 CreateDirectoryA
  *          随机名循环重试
  ************************************************************************/
-YY_API std::string temp_dir(const std::string& parent, const std::string& prefix);
+YY_API std::string tempDir( const std::string& parent,
+                            const std::string& prefix );
 
 /************************************************************************
  * @brief   RAII 临时目录：析构时递归删除整个目录
@@ -527,20 +536,21 @@ YY_API std::string temp_dir(const std::string& parent, const std::string& prefix
  ************************************************************************/
 class TempDir
 {
-    DELETE_COPY(TempDir)
+    DELETE_COPY( TempDir )
 
 public:
     TempDir() = default;
 
-    TempDir(const std::string& parent, const std::string& prefix)
+    TempDir( const std::string& parent, const std::string& prefix )
     {
-        _path = temp_dir(parent, prefix);
+        _path = tempDir( parent, prefix );
     }
 
     ~TempDir()
     {
-        if (!_path.empty()) {
-            rm_r(_path);
+        if ( !_path.empty() )
+        {
+            removeTree( _path );
         }
     }
 
@@ -560,17 +570,21 @@ private:
  ************************************************************************/
 class TempFile
 {
-    DELETE_COPY(TempFile)
+    DELETE_COPY( TempFile )
 
 public:
     TempFile() = default;
 
-    TempFile(const std::string& dir, const std::string& prefix) { _path = temp_file(dir, prefix); }
+    TempFile( const std::string& dir, const std::string& prefix )
+    {
+        _path = tempFile( dir, prefix );
+    }
 
     ~TempFile()
     {
-        if (!_path.empty()) {
-            remove_file(_path);
+        if ( !_path.empty() )
+        {
+            removeFile( _path );
         }
     }
 
@@ -584,39 +598,45 @@ private:
 
 namespace detail {
 
-// path_join 内部实现：非空片段之间插入 '/' 分隔符
-inline void path_append(std::string& out, const char* part)
+// pathJoin 内部实现：非空片段之间插入 '/' 分隔符
+inline void pathAppend( std::string& out, const char* part )
 {
-    if (part == nullptr || part[0] == '\0') {
+    if ( part == nullptr || part[ 0 ] == '\0' )
+    {
         return;
     }
-    if (!out.empty() && out.back() != '/') {
+    if ( !out.empty() && out.back() != '/' )
+    {
         out += '/';
     }
     out += part;
 }
 
-inline void path_append(std::string& out, const std::string& part)
+inline void pathAppend( std::string& out, const std::string& part )
 {
-    if (part.empty()) {
+    if ( part.empty() )
+    {
         return;
     }
-    if (!out.empty() && out.back() != '/') {
+    if ( !out.empty() && out.back() != '/' )
+    {
         out += '/';
     }
     out += part;
 }
 
-inline void path_join_impl(std::string&)
+inline void pathJoinImpl( std::string& )
 {
     // 递归终止
 }
 
 template <typename First, typename... Rest>
-inline void path_join_impl(std::string& out, const First& first, const Rest&... rest)
+inline void pathJoinImpl( std::string& out,
+                          const First& first,
+                          const Rest&... rest )
 {
-    path_append(out, first);
-    path_join_impl(out, rest...);
+    pathAppend( out, first );
+    pathJoinImpl( out, rest... );
 }
 
 }  // namespace detail
@@ -630,10 +650,10 @@ inline void path_join_impl(std::string& out, const First& first, const Rest&... 
  * @remarks 头文件内联模板实现
  ************************************************************************/
 template <typename... Args>
-inline std::string path_join(const Args&... args)
+inline std::string pathJoin( const Args&... args )
 {
     std::string out;
-    detail::path_join_impl(out, args...);
+    detail::pathJoinImpl( out, args... );
     return out;
 }
 

@@ -42,42 +42,44 @@
 namespace yy {
 
 template <typename T>
-inline T as(const std::string& self)
+inline T as( const std::string& self )
 {
     T temp;
-    return (std::istringstream(self) >> temp)
+    return ( std::istringstream( self ) >> temp )
                ? temp
-               : static_cast<T>(!self.empty() && (self != "0") && (self != "false"));
+               : static_cast<T>( !self.empty() && ( self != "0" )
+                                 && ( self != "false" ) );
 }
 
 template <>
-inline char as(const std::string& self)
+inline char as( const std::string& self )
 {
-    return self.size() == 1 ? static_cast<char>(self.at(0)) : static_cast<char>(as<int>(self));
+    return self.size() == 1 ? static_cast<char>( self.at( 0 ) )
+                            : static_cast<char>( as<int>( self ) );
 }
 
 template <>
-inline signed char as(const std::string& self)
+inline signed char as( const std::string& self )
 {
-    return self.size() == 1 ? static_cast<signed char>(self.at(0))
-                            : static_cast<signed char>(as<int>(self));
+    return self.size() == 1 ? static_cast<signed char>( self.at( 0 ) )
+                            : static_cast<signed char>( as<int>( self ) );
 }
 
 template <>
-inline unsigned char as(const std::string& self)
+inline unsigned char as( const std::string& self )
 {
-    return self.size() == 1 ? static_cast<unsigned char>(self.at(0))
-                            : static_cast<unsigned char>(as<int>(self));
+    return self.size() == 1 ? static_cast<unsigned char>( self.at( 0 ) )
+                            : static_cast<unsigned char>( as<int>( self ) );
 }
 
 template <>
-inline const char* as(const std::string& self)
+inline const char* as( const std::string& self )
 {
     return self.c_str();
 }
 
 template <>
-inline std::string as(const std::string& self)
+inline std::string as( const std::string& self )
 {
     return self;
 }
@@ -92,7 +94,7 @@ using StringList = std::vector<std::string>;
  */
 class YY_API CmdLineParser
 {
-    DELETE_COPY_MOVE(CmdLineParser)
+    DELETE_COPY_MOVE( CmdLineParser )
 
 public:
     ~CmdLineParser() = default;
@@ -105,7 +107,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    CmdLineParser(int argc, const char** argv);
+    CmdLineParser( int argc, const char** argv );
 
     /************************************************************************
      * @brief   构造新的 CmdLineParser 对象
@@ -114,7 +116,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit CmdLineParser(const StringList& cmd_list);
+    explicit CmdLineParser( const StringList& cmd_list );
 
     /************************************************************************
      * @brief   构造新的 CmdLineParser 对象
@@ -123,7 +125,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit CmdLineParser(const char* cmdline);
+    explicit CmdLineParser( const char* cmdline );
 
     /************************************************************************
      * @brief   判断是否包含指定
@@ -133,7 +135,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    [[nodiscard]] bool has(const std::string& opt) const;
+    [[nodiscard]] bool has( const std::string& opt ) const;
 
     /************************************************************************
      * @brief   获取参数数量
@@ -170,7 +172,7 @@ public:
      * **********************************************************************
      * @remarks 如果key不存在则返回空字符串
      ************************************************************************/
-    std::string& operator[](const std::string& key) { return _cmdMap[key]; }
+    std::string& operator[]( const std::string& key ) { return _cmdMap[ key ]; }
 
     /************************************************************************
      * @brief   获取参数值
@@ -181,26 +183,26 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    inline const char* getArg(const char* defaults, const char* argv);
+    inline const char* getArg( const char* defaults, const char* argv );
 
     template <typename T>
-    T getArg(const T& defaults, const char* argv)
+    T getArg( const T& defaults, const char* argv )
     {
-        return has(argv) ? as<T>(_cmdMap[argv]) : defaults;
+        return has( argv ) ? as<T>( _cmdMap[ argv ] ) : defaults;
     }
 
     template <typename T, typename... Args>
-    T getArg(const T& defaults, const char* arg0, Args... argv)
+    T getArg( const T& defaults, const char* arg0, Args... argv )
     {
-        T temp = getArg<T>(defaults, arg0);
-        return temp == defaults ? getArg<T>(defaults, argv...) : temp;
+        T temp = getArg<T>( defaults, arg0 );
+        return temp == defaults ? getArg<T>( defaults, argv... ) : temp;
     }
 
     template <typename... Args>
-    const char* getArg(const char* defaults, const char* arg0, Args... argv)
+    const char* getArg( const char* defaults, const char* arg0, Args... argv )
     {
-        const char* temp = getArg(defaults, arg0);
-        return temp == defaults ? getArg(defaults, argv...) : temp;
+        const char* temp = getArg( defaults, arg0 );
+        return temp == defaults ? getArg( defaults, argv... ) : temp;
     }
 
     /************************************************************************
@@ -221,16 +223,16 @@ public:
      ************************************************************************/
     static const CmdLineParser& getSysDefaultCmdLine()
     {
-        static CmdLineParser const cmd(getSysCmdline());
+        static CmdLineParser const cmd( getSysCmdline() );
         return cmd;
     }
 
 protected:
-    void _splitKeyValue(int argc, const char** argv);
+    void _splitKeyValue( int argc, const char** argv );
 
-    void _splitKeyValue(const char* cmdline);
+    void _splitKeyValue( const char* cmdline );
 
-    void _splitKeyValue(const StringList& cmd_list);
+    void _splitKeyValue( const StringList& cmd_list );
 
 private:
     using CmdGroup = std::map<std::string, std::string>;

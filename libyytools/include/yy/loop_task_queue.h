@@ -50,16 +50,17 @@ namespace yy {
  ************************************************************************/
 class YY_API LoopTaskQueue
 {
-    DELETE_COPY_MOVE(LoopTaskQueue)
-    DATA_STRUCT_UNIQUE(LoopTaskQueue)
+    DELETE_COPY_MOVE( LoopTaskQueue )
+    DATA_STRUCT_UNIQUE( LoopTaskQueue )
 
 public:
     /************************************************************************
      * @brief   构造循环任务队列（不自动启动，需调用 start()）
-     * @param   cycle_idle_ms 每圈之间的最小休眠 ms（默认 1，防空转；0 = 不休眠）
+     * @param   cycle_idle_ms 每圈之间的最小休眠 ms（默认 1，防空转；0 =
+     * 不休眠）
      * @date    2026-11-20 15:00
      ************************************************************************/
-    explicit LoopTaskQueue(uint32_t cycle_idle_ms = 1);
+    explicit LoopTaskQueue( uint32_t cycle_idle_ms = 1 );
 
     /************************************************************************
      * @brief   销毁队列，自动 stop()
@@ -97,7 +98,7 @@ public:
      * @remarks 首次注册立即到期；运行中注册下一圈即生效。
      *          可在任务回调内调用。
      ************************************************************************/
-    std::uint64_t addTask(LoopTask task, uint32_t intervalms = 0);
+    std::uint64_t addTask( LoopTask task, uint32_t intervalms = 0 );
 
     /************************************************************************
      * @brief   按 id 移除任务
@@ -107,7 +108,7 @@ public:
      * @remarks 正在执行的任务当次跑完，之后不再执行。可在任务回调内
      *          调用（含自删除）。
      ************************************************************************/
-    bool removeTask(std::uint64_t id);
+    bool removeTask( std::uint64_t id );
 
     /************************************************************************
      * @brief   当前注册的任务数量
@@ -118,7 +119,7 @@ public:
     struct Stats
     {
         std::uint64_t executed = 0;  // 成功执行的任务次数
-        std::uint64_t errors = 0;    // 任务抛异常次数
+        std::uint64_t errors   = 0;  // 任务抛异常次数
     };
 
     /************************************************************************

@@ -9,10 +9,10 @@
  * @date    2026-11-26
  * **********************************************************************
  * @remarks
- * - 锁文件内容为 "pid 时间戳"，try_lock 通过 O_CREAT|O_EXCL 原子创建。
+ * - 锁文件内容为 "pid 时间戳"，tryLock 通过 O_CREAT|O_EXCL 原子创建。
  * - 锁文件已存在时判定陈旧锁并抢占：持有进程已退出，或 mtime 心跳超时。
  * - 持有方若长期持锁，请定期调用 touch() 刷新心跳，否则超过 stale 超时
- *   （默认 10s，可配）可能被其他进程抢占；set_stale_timeout(0) 可关闭
+ *   （默认 10s，可配）可能被其他进程抢占；setStaleTimeout(0) 可关闭
  *   mtime 心跳检查（进程存活检查始终生效）。
  ************************************************************************/
 #pragma once
@@ -33,7 +33,7 @@ namespace yy {
  ************************************************************************/
 class YY_API LockFile
 {
-    DELETE_COPY_MOVE(LockFile)
+    DELETE_COPY_MOVE( LockFile )
 
 public:
     /************************************************************************
@@ -41,9 +41,9 @@ public:
      * @param   path 锁文件路径
      * @date    2026-11-26
      * **********************************************************************
-     * @remarks 构造不加锁，需显式 try_lock
+     * @remarks 构造不加锁，需显式 tryLock
      ************************************************************************/
-    explicit LockFile(const std::string& path);
+    explicit LockFile( const std::string& path );
 
     ~LockFile();
 
@@ -56,7 +56,7 @@ public:
      * **********************************************************************
      * @remarks 本实例已持锁时直接返回 true
      ************************************************************************/
-    [[nodiscard]] bool try_lock(int64_t timeout_ms = 0);
+    [[nodiscard]] bool tryLock( int64_t timeout_ms = 0 );
 
     /************************************************************************
      * @brief   解锁（删除锁文件）
@@ -74,7 +74,7 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    [[nodiscard]] bool is_locked() const { return _locked; }
+    [[nodiscard]] bool isLocked() const { return _locked; }
 
     /************************************************************************
      * @brief   刷新锁文件 mtime 心跳（重写内容，保持 pid 不变）
@@ -93,7 +93,7 @@ public:
      * **********************************************************************
      * @remarks 持有进程已退出的判定不受该值影响，始终生效
      ************************************************************************/
-    void set_stale_timeout(int64_t ms) { _stale_ms = ms; }
+    void setStaleTimeout( int64_t ms ) { _stale_ms = ms; }
 
     [[nodiscard]] const std::string& path() const { return _path; }
 
@@ -101,8 +101,8 @@ private:
     int attempt();
 
     std::string _path;
-    int64_t _stale_ms{10000};
-    bool _locked{false};
+    int64_t _stale_ms { 10000 };
+    bool _locked { false };
 };
 
 }  // namespace yy
