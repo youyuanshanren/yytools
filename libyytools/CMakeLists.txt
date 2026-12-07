@@ -1,28 +1,28 @@
 set(YYTOOLS_SOURCES
-    cmd_line.cpp
-    crash_exit.cpp
-    datatime.cpp
-    debug_log.cpp
-    encoding.cpp
-    exception.cpp
-    fifo.cpp
-    file_cipher.cpp
-    frame_pool.cpp
-    fs.cpp
-    hash.cpp
-    library_guard.cpp
-    lock_file.cpp
-    loop_task_queue.cpp
-    memory.cpp
-    message_bus.cpp
-    os.cpp
-    save_file.cpp
-    settings.cpp
-    share_memory.cpp
-    string.cpp
-    task_thread_pool.cpp
-    timer.cpp
-    version.cpp)
+    src/cmd_line.cpp
+    src/crash_exit.cpp
+    src/datatime.cpp
+    src/debug_log.cpp
+    src/encoding.cpp
+    src/exception.cpp
+    src/fifo.cpp
+    src/file_cipher.cpp
+    src/frame_pool.cpp
+    src/fs.cpp
+    src/hash.cpp
+    src/library_guard.cpp
+    src/lock_file.cpp
+    src/loop_task_queue.cpp
+    src/memory.cpp
+    src/message_bus.cpp
+    src/os.cpp
+    src/save_file.cpp
+    src/settings.cpp
+    src/share_memory.cpp
+    src/string.cpp
+    src/task_thread_pool.cpp
+    src/timer.cpp
+    src/version.cpp)
 
 # debug_log_save.cpp 依赖 std::filesystem，QNX libc++ 8 无 filesystem_error 的
 # typeinfo（见 3rd/README.md），QNX 上改用空实现 stub 满足 debug_log.cpp 的链接。
@@ -35,9 +35,9 @@ if(QNX OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
     # 严格 c++17 下 <chrono>/<mutex> 解析异常（ratio/steady_clock::period
     # 报错），需启用 gnu++17 扩展（与 zmw 的 zmwOptions.cmake 一致）。
     set(CMAKE_CXX_EXTENSIONS ON)
-    list(APPEND YYTOOLS_SOURCES debug_log_save_stub.cpp)
+    list(APPEND YYTOOLS_SOURCES src/debug_log_save_stub.cpp)
 else()
-    list(APPEND YYTOOLS_SOURCES debug_log_save.cpp)
+    list(APPEND YYTOOLS_SOURCES src/debug_log_save.cpp)
 endif()
 
 set(YYTOOLS_HEADERS
@@ -107,7 +107,7 @@ target_include_directories(
            # ../third_party/nlohmann/LICENSE.MIT），供 include/yy/json.h 使用
            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/nlohmann>
            $<INSTALL_INTERFACE:include>
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 target_compile_definitions(yytools PRIVATE
     # xms 三端都用 LOGI/LOGE（No_*_Output 关掉了 yytools 自带日志宏），
@@ -167,7 +167,7 @@ install(DIRECTORY include/yy DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 # json.h 为纯头文件适配层，安装时需连带第三方单头文件，消费端才能 include
 install(DIRECTORY ../third_party/nlohmann/nlohmann
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(FILES crash_exit.h debug_log_save.h
+install(FILES src/crash_exit.h src/debug_log_save.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/yy)
 
 # ---- find_package(yytools) 支持 ----

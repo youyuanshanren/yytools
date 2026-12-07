@@ -51,9 +51,34 @@ yytools/
 │   │   ├── triple_buffer.h     # 无锁三缓冲（读写分离）
 │   │   └── version.h           # 版本号比较
 │   │
-│   ├── *.cpp                   # 库实现（cmd_line, datatime, debug_log, ...）
-│   ├── crash_exit.cpp/h        # 崩溃 / 正常退出时的清理回调（信号 + atexit）
-│   └── debug_log_save.cpp/h    # 日志文件落盘 + 轮转实现
+│   ├── src/                    # 库实现（全部 .cpp + 内部私有 .h）
+│   │   ├── cmd_line.cpp
+│   │   ├── crash_exit.cpp/h    # 崩溃 / 正常退出时的清理回调（信号 + atexit）
+│   │   ├── datatime.cpp
+│   │   ├── debug_log.cpp
+│   │   ├── debug_log_save.cpp/h       # 日志文件落盘 + 轮转实现
+│   │   ├── debug_log_save_stub.cpp    # QNX 用空实现（无 std::filesystem）
+│   │   ├── encoding.cpp
+│   │   ├── exception.cpp
+│   │   ├── fifo.cpp
+│   │   ├── file_cipher.cpp
+│   │   ├── frame_pool.cpp
+│   │   ├── fs.cpp
+│   │   ├── hash.cpp
+│   │   ├── library_guard.cpp
+│   │   ├── lock_file.cpp
+│   │   ├── loop_task_queue.cpp
+│   │   ├── memory.cpp
+│   │   ├── message_bus.cpp
+│   │   ├── os.cpp
+│   │   ├── save_file.cpp
+│   │   ├── settings.cpp
+│   │   ├── share_memory.cpp
+│   │   ├── string.cpp
+│   │   ├── task_thread_pool.cpp
+│   │   ├── timer.cpp
+│   │   └── version.cpp
+│   └── platform/qnx/qnx_gpp_fix.h     # QNX <yvals.h> _C2 宏冲突修复
 │
 ├── catch_test/                 # 单元测试（Catch2）
 │   ├── catch/catch.hpp         # Catch2 单头文件
