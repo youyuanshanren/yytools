@@ -1,4 +1,17 @@
-﻿#include <atomic>
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   源码文件：test_yy_timer.cpp
+ * @file    test_yy_timer.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include <atomic>
 #include <thread>
 
 #include "yy/debug_simple.h"

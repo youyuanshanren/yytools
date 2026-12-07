@@ -1,4 +1,17 @@
-﻿#include <iostream>
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   测试1: 使用 TRY_CATCH 宏
+ * @file    demo_exception.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include <iostream>
 #include <stdexcept>
 
 #include "yy/exception.h"

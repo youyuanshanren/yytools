@@ -1,4 +1,17 @@
-﻿#define DEFINE_MOD_NAME "test"
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   源码文件：test_yy_debug_log.cpp
+ * @file    test_yy_debug_log.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#define DEFINE_MOD_NAME "test"
 #include "yy/debug_log.h"
 
 #define CATCH_CONFIG_MAIN

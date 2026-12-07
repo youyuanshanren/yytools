@@ -1,4 +1,17 @@
-﻿#include <iostream>
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   RAII 临时目录隔离演示区，析构自动 removeTree，不污染仓库
+ * @file    demo_fs.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include <iostream>
 #include <string>
 
 #include "yy/fs.h"

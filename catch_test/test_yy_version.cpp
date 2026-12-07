@@ -1,3 +1,16 @@
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   源码文件：test_yy_version.cpp
+ * @file    test_yy_version.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
 #include "yy/version.h"
 
 #define CATCH_CONFIG_MAIN

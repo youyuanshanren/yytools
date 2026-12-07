@@ -1,4 +1,4 @@
-﻿/************************************************************************
+/************************************************************************
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
@@ -30,10 +30,9 @@ using json = nlohmann::json;
 /************************************************************************
  * @brief   解析 JSON 文本（非抛式）
  * @param   text 待解析的 JSON 文本
- * @param   out  解析成功时写入结果；失败时保持原值不变
- * @param   err  可选，失败时写入错误描述，成功时清空
+ * @param   out 解析成功时写入结果；失败时保持原值不变
+ * @param   err 可选，失败时写入错误描述，成功时清空
  * @return  bool 解析成功返回 true
- * @date    2026-11-26 10:56
  * **********************************************************************
  * @remarks
  * 内部 try/catch 包住 nlohmann 的 parse 异常，保证不向外抛异常
@@ -71,11 +70,10 @@ inline bool jsonParse( const std::string& text,
 
 /************************************************************************
  * @brief   序列化 json 对象为字符串（非抛式）
- * @param   j      待序列化的 json 对象
+ * @param   j 待序列化的 json 对象
  * @param   pretty true 时以 4 空格缩进格式化输出
- * @param   err    可选，失败时写入错误描述，成功时清空
+ * @param   err 可选，失败时写入错误描述，成功时清空
  * @return  std::string 序列化结果；失败时返回空串
- * @date    2026-11-26 10:56
  * **********************************************************************
  * @remarks
  * 非法 UTF-8 内容等情况 dump 会抛 type_error，此处转为返回空串
@@ -112,13 +110,12 @@ inline std::string jsonDump( const json& j,
 
 /************************************************************************
  * @brief   按 "a.b.c" 点路径逐级下钻查找 json 节点
- * @param   j    被查找的 json 对象
+ * @param   j 被查找的 json 对象
  * @param   path 点路径，如 "device.baudrate"
  * @return  const json* 命中的节点指针；路径不存在、中间层不是对象或
- *          路径含空段（如 "a..b"）时返回 nullptr
- * @date    2026-11-26 10:56
  * **********************************************************************
  * @remarks
+ * 路径含空段（如 "a..b"）时返回 nullptr
  * 查找过程不抛异常；返回指针指向 j 内部，调用方不得长期持有
  ************************************************************************/
 inline const json* jsonFind( const json& j, const std::string& path )
@@ -167,6 +164,17 @@ inline const json* jsonFind( const json& j, const std::string& path )
  * 返回 false，out 不被修改
  ************************************************************************/
 template <class T>
+
+/************************************************************************
+ * @brief   按点路径取值并转换为目标类型写入 out（非抛式）
+ * @tparam T 目标值类型
+ * @param   j 被查找的 json 对象
+ * @param   key 点路径，如 device.baudrate
+ * @param   out 成功时写入取值结果
+ * @return  取值并转换成功返回 true；路径不存在或类型不符返回 false 且 out 不变
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
 inline bool jsonGet( const json& j, const std::string& key, T& out )
 {
     const json* node = jsonFind( j, key );
@@ -197,6 +205,17 @@ inline bool jsonGet( const json& j, const std::string& key, T& out )
  * 不存在/类型不符均返回默认值，不抛异常
  ************************************************************************/
 template <class T>
+
+/************************************************************************
+ * @brief   按点路径取值，失败时回退默认值（非抛式）
+ * @tparam T 返回值类型
+ * @param   j 被查找的 json 对象
+ * @param   key 点路径，如 device.baudrate
+ * @param   default_value 路径不存在或类型不符时的默认值
+ * @return  取到的值，失败时返回 default_value
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
 inline T jsonValue( const json& j, const std::string& key, T default_value )
 {
     T result = std::move( default_value );

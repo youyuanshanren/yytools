@@ -50,7 +50,6 @@ constexpr size_t k_probe_size = 64U * 1024U;
  * @param   all_latin 输出：非 ASCII 码点是否全部位于 U+00A0~U+024F 拉丁区
  * @return  true  字节流是严格合法的 UTF-8（拒绝超长编码/代理区/越界码点）
  * @return  false 存在非法或截断的 UTF-8 序列
- * @date    2026-11-26
  * **********************************************************************
  * @remarks
  ************************************************************************/
@@ -153,7 +152,6 @@ bool utf8Scan( const char* data, size_t len, bool& has_cjk, bool& all_latin )
  * @param   len
  * @return  true  所有 ≥0x80 字节均构成合法 GBK 双字节对
  * @return  false 存在无法配对的字节
- * @date    2026-11-26
  * **********************************************************************
  * @remarks
  * GBK 首字节 0x81~0xFE，尾字节 0x40~0x7E 或 0x80~0xFE。
@@ -194,7 +192,6 @@ bool isValidGbk( const char* data, size_t len )
  * @param   is_le 输出：true=UTF-16LE，false=UTF-16BE
  * @return  true  判定为 UTF-16
  * @return  false 无法判定
- * @date    2026-11-26
  * **********************************************************************
  * @remarks
  * 仅对 ASCII 范围内容有效；CJK 的 UTF-16 字节流不含 0 字节，无法据此判定。
@@ -243,7 +240,6 @@ bool utf16Scan( const char* data, size_t len, bool& is_le )
  * @param   out
  * @param   err
  * @return  bool 恒为 true（Latin-1 任何字节均可表示为 UTF-8）
- * @date    2026-11-26
  * **********************************************************************
  * @remarks
  ************************************************************************/
@@ -273,7 +269,6 @@ bool latin1ToUtf8( const std::string& in, std::string& out, std::string* err )
  * @param   out
  * @param   err
  * @return  bool
- * @date    2026-11-26
  * **********************************************************************
  * @remarks
  * 3/4 字节序列在 Latin-1 中均无法表示，按失败处理。
@@ -318,7 +313,6 @@ bool utf8ToLatin1( const std::string& in, std::string& out, std::string* err )
  * @brief   iconv 使用的编码字符集名称
  * @param   enc
  * @return  const char* 不参与 iconv 的编码返回 nullptr
- * @date    2026-11-26
  * **********************************************************************
  * @remarks
  ************************************************************************/
@@ -351,7 +345,6 @@ const char* iconvName( TextEncoding enc )
  * @param   to
  * @param   err
  * @return  bool
- * @date    2026-11-26
  * **********************************************************************
  * @remarks
  ************************************************************************/
@@ -446,7 +439,6 @@ bool convertIconv( const std::string& in,
  * @brief   Windows 代码页
  * @param   enc
  * @return  UINT 0 表示不支持
- * @date    2026-11-26
  * **********************************************************************
  * @remarks
  ************************************************************************/
@@ -475,7 +467,6 @@ UINT winCodepage( TextEncoding enc )
  * @brief   是否为 UTF-16 系列编码（宽字符目标）
  * @param   enc
  * @return  bool
- * @date    2026-11-27
  * **********************************************************************
  * @remarks
  ************************************************************************/
@@ -489,9 +480,9 @@ inline bool isUtf16Enc( TextEncoding enc )
  * @param   in          UTF-16 原始字节
  * @param   big_endian  输入是否为大端
  * @param   wide        输出宽字符序列
- * @date    2026-11-27
  * **********************************************************************
- * @remarks 只按 UTF-16 码元拷贝，不做代理对校验（与 iconv 段行为一致）；
+ * @remarks
+ * 只按 UTF-16 码元拷贝，不做代理对校验（与 iconv 段行为一致）；
  *          奇数字节尾部被忽略。
  ************************************************************************/
 void wideFromBytes( const std::string& in, bool big_endian, std::wstring& wide )
@@ -516,7 +507,6 @@ void wideFromBytes( const std::string& in, bool big_endian, std::wstring& wide )
  * @param   wide        宽字符序列
  * @param   big_endian  输出是否为大端
  * @param   out         输出字节
- * @date    2026-11-27
  * **********************************************************************
  * @remarks
  ************************************************************************/
@@ -544,9 +534,9 @@ void bytesFromWide( const std::wstring& wide,
  * @param   to
  * @param   err
  * @return  bool
- * @date    2026-11-26
  * **********************************************************************
- * @remarks UTF-16LE/BE 不是「代码页」：MultiByteToWideChar 不能处理 1200/12001
+ * @remarks
+ * UTF-16LE/BE 不是「代码页」：MultiByteToWideChar 不能处理 1200/12001
  *          作为源，WideCharToMultiByte 也不能以它们为目标（恒返回 0）。所以
  *          UTF-16 两端必须自己按码元拼装/拆解字节，只有 ANSI 代码页之间
  *          才交给 WinAPI。

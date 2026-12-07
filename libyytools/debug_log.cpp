@@ -1,4 +1,17 @@
-﻿#include "yy/debug_log.h"
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   此处有意不包含 "yy/debug_simple.h"，因为其宏（如 yyFatal）与
+ * @file    debug_log.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include "yy/debug_log.h"
 
 #ifdef _WIN32
 #include <process.h>
@@ -126,9 +139,9 @@ inline int64_t getTid()
  * @brief   获取文件名对象
  * @param   file
  * @return  std::string_view
- * @date    2023-05-11 10:42
  * **********************************************************************
- * @remarks 如果没有使用cmake重定义FILE_BASE_NAME_，则使用函数来计算文件名
+ * @remarks
+ * 如果没有使用cmake重定义FILE_BASE_NAME_，则使用函数来计算文件名
  ************************************************************************/
 std::string_view getFileName( const char* file )
 {

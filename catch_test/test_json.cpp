@@ -1,3 +1,16 @@
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   紧凑序列化与原文一致
+ * @file    test_json.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
 #include <string>
 #include <vector>
 
@@ -149,10 +162,10 @@ TEST_CASE( "json dump error reported via err" )
 
     // 正常对象不受影响
     out = yy::jsonDump( yy::json::object( {
-                             { "k", 1 }
+                            { "k", 1 }
     } ),
-                         false,
-                         &err );
+                        false,
+                        &err );
     CHECK( out == R"({"k":1})" );
     CHECK( err.empty() );
 }

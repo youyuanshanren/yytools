@@ -1,4 +1,17 @@
-﻿#include <chrono>
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   Windows 的 <windows.h> 也有全局函数 ::LockFile（文件加锁 API），与
+ * @file    test_lock_file.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include <chrono>
 #include <string>
 #include <thread>
 
@@ -143,7 +156,7 @@ TEST_CASE( "lock file stale takeover" )
             f.write( std::to_string( os::pid() ) + " 1000000000\n" );
         }
         yy::LockFile thief( path );
-        thief.setStaleTimeout( 1000 );     // 1 秒心跳超时
+        thief.setStaleTimeout( 1000 );      // 1 秒心跳超时
         CHECK( thief.tryLock() == false );  // 心跳未过期且进程存活
         std::this_thread::sleep_for( std::chrono::milliseconds( 1100 ) );
         CHECK( thief.tryLock() == true );  // 心跳超时后抢占成功

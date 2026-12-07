@@ -1,6 +1,20 @@
 /************************************************************************
- * @brief QNX 平台 LogSaveCtrl 空实现
- *
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   源码文件：debug_log_save_stub.cpp
+ * @file    debug_log_save_stub.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+/************************************************************************
+ * @brief   QNX 平台 LogSaveCtrl 空实现
+ * **********************************************************************
+ * @remarks
  * QNX libc++ 8 无 std::filesystem::filesystem_error 的 typeinfo（见
  * 3rd/README.md）， debug_log_save.cpp 无法在 QNX 编译；但 debug_log.cpp 的
  * MessageLogger 仍引用 LogSaveCtrl

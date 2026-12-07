@@ -1,4 +1,17 @@
-﻿#include <iostream>
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   测试1: 使用命令行参数初始化
+ * @file    demo_cmd_line.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include <iostream>
 
 #include "yy/cmd_line.h"
 #include "yy/library_guard.h"

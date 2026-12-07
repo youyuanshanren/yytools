@@ -1,4 +1,17 @@
-﻿#include "yy/version.h"
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   若无法完成转换，则抛出 invalid_argument
+ * @file    version.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include "yy/version.h"
 
 #include <regex>
 #include <sstream>

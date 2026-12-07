@@ -469,8 +469,7 @@ TEST_CASE( "message_bus pooled acquire" )
     REQUIRE( p1 == p2 );  // 两个订阅者共享同一份数据
     REQUIRE( p1 == raw );
     REQUIRE( bus.stats().pool_acquire == 1 );
-    REQUIRE(
-        waitUntil( [ & ] { return bus.poolStats<Img>().inUse == 0; } ) );
+    REQUIRE( waitUntil( [ & ] { return bus.poolStats<Img>().inUse == 0; } ) );
 
     auto ps = bus.poolStats<Img>();
     REQUIRE( ps.slots == 1 );  // 只开了一个槽位
@@ -522,8 +521,7 @@ TEST_CASE( "message_bus emplace uses pool and falls back" )
         std::lock_guard<std::mutex> lk( m );
         held.clear();
     }
-    REQUIRE(
-        waitUntil( [ & ] { return bus.poolStats<Img>().inUse == 0; } ) );
+    REQUIRE( waitUntil( [ & ] { return bus.poolStats<Img>().inUse == 0; } ) );
 }
 
 // 17. 形态 B：acquireFrame + publish(Frame) + subscribeFrame 端到端
@@ -533,11 +531,11 @@ TEST_CASE( "message_bus frame handle path" )
     std::atomic<int> got { 0 };
     std::atomic<int> last { -1 };
     auto sub = bus.subscribeFrame<Img>( "f",
-                                         [ & ]( Frame<Img> f )
-                                         {
-                                             last.store( f->id );
-                                             got.fetch_add( 1 );
-                                         } );
+                                        [ & ]( Frame<Img> f )
+                                        {
+                                            last.store( f->id );
+                                            got.fetch_add( 1 );
+                                        } );
 
     for ( int i = 0; i < 10; ++i )
     {
@@ -554,7 +552,7 @@ TEST_CASE( "message_bus frame handle path" )
     REQUIRE(
         waitUntil( [ & ] { return bus.poolStats<Img>().recycled == 10; } ) );
     auto ps = bus.poolStats<Img>();
-    REQUIRE( ps.inUse == 0 );    // 全部归池
+    REQUIRE( ps.inUse == 0 );     // 全部归池
     REQUIRE( ps.fallback == 0 );  // 未超容量
     REQUIRE( bus.stats().type_mismatch == 0 );
 }
@@ -653,21 +651,21 @@ TEST_CASE( "message_bus reentrant frame publish" )
     MessageBus bus( opts( 2 ) );
     std::atomic<int> pong { 0 };
     auto p = bus.subscribeFrame<Img>( "pong",
-                                       [ & ]( Frame<Img> f )
-                                       {
-                                           if ( f->id == 1 )
-                                           {
-                                               pong.fetch_add( 1 );
-                                           }
-                                       } );
+                                      [ & ]( Frame<Img> f )
+                                      {
+                                          if ( f->id == 1 )
+                                          {
+                                              pong.fetch_add( 1 );
+                                          }
+                                      } );
     auto q =
         bus.subscribeFrame<Img>( "ping",
-                                  [ & ]( Frame<Img> f )
-                                  {
-                                      auto next = bus.acquireFrame<Img>();
-                                      next.writable().id = f->id + 1;
-                                      bus.publish( "pong", std::move( next ) );
-                                  } );
+                                 [ & ]( Frame<Img> f )
+                                 {
+                                     auto next = bus.acquireFrame<Img>();
+                                     next.writable().id = f->id + 1;
+                                     bus.publish( "pong", std::move( next ) );
+                                 } );
 
     auto f          = bus.acquireFrame<Img>();
     f.writable().id = 0;
@@ -675,8 +673,7 @@ TEST_CASE( "message_bus reentrant frame publish" )
 
     REQUIRE( waitUntil( [ & ] { return pong.load() == 1; } ) );
     REQUIRE( bus.stats().callback_errors == 0 );
-    REQUIRE(
-        waitUntil( [ & ] { return bus.poolStats<Img>().inUse == 0; } ) );
+    REQUIRE( waitUntil( [ & ] { return bus.poolStats<Img>().inUse == 0; } ) );
 }
 
 // 22. 注册表并发首用：多线程同时首次取帧，每类型只建一个池、帧不串槽
@@ -708,29 +705,29 @@ TEST_CASE( "message_bus pool registry concurrent first use" )
     constexpr int kEach    = 200;
     std::atomic<int> na { 0 }, nb { 0 }, nc { 0 };
     auto sa = bus.subscribeFrame<PA>( "a",
-                                       [ & ]( Frame<PA> f )
-                                       {
-                                           if ( f->v == 7 )
-                                           {
-                                               na.fetch_add( 1 );
-                                           }
-                                       } );
+                                      [ & ]( Frame<PA> f )
+                                      {
+                                          if ( f->v == 7 )
+                                          {
+                                              na.fetch_add( 1 );
+                                          }
+                                      } );
     auto sb = bus.subscribeFrame<PB>( "b",
-                                       [ & ]( Frame<PB> f )
-                                       {
-                                           if ( f->v == 7 )
-                                           {
-                                               nb.fetch_add( 1 );
-                                           }
-                                       } );
+                                      [ & ]( Frame<PB> f )
+                                      {
+                                          if ( f->v == 7 )
+                                          {
+                                              nb.fetch_add( 1 );
+                                          }
+                                      } );
     auto sc = bus.subscribeFrame<PC>( "c",
-                                       [ & ]( Frame<PC> f )
-                                       {
-                                           if ( f->v == 7 )
-                                           {
-                                               nc.fetch_add( 1 );
-                                           }
-                                       } );
+                                      [ & ]( Frame<PC> f )
+                                      {
+                                          if ( f->v == 7 )
+                                          {
+                                              nc.fetch_add( 1 );
+                                          }
+                                      } );
 
     std::vector<std::thread> ts;
     for ( int t = 0; t < kThreads; ++t )

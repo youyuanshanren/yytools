@@ -1,4 +1,17 @@
-﻿#include <thread>
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   Android bionic 不支持 POSIX shm_open；Windows 无 shm_open，
+ * @file    test_yy_share_memory.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include <thread>
 
 #include "yy/cmd_line.h"
 #include "yy/debug_log.h"

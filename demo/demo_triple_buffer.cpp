@@ -1,3 +1,16 @@
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   写线程：模拟传感器数据采集，每 50ms 写入一次
+ * @file    demo_triple_buffer.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -17,7 +30,9 @@ struct SensorData
 
 /************************************************************************
  * @brief   普通类型 TripleBuffer 测试
- * @remarks 演示 TripleBuffer<SensorData> 的使用方式，write 拷贝数据，read 返回
+ * **********************************************************************
+ * @remarks
+ * 演示 TripleBuffer<SensorData> 的使用方式，write 拷贝数据，read 返回
  * const T*
  ************************************************************************/
 void demoPlainType()
@@ -96,7 +111,9 @@ void demoPlainType()
 
 /************************************************************************
  * @brief   智能指针类型 TripleBuffer 测试
- * @remarks 演示 TripleBuffer<std::shared_ptr<SensorData>> 的使用方式，
+ * **********************************************************************
+ * @remarks
+ * 演示 TripleBuffer<std::shared_ptr<SensorData>> 的使用方式，
  *          write 仅存储指针（零拷贝），read 返回 shared_ptr
  ************************************************************************/
 void demoSmartPtrType()

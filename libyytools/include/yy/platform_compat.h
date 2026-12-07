@@ -38,15 +38,32 @@ namespace compat {
 
 namespace detail {
 #if !defined( _WIN32 )
-// pthread_t 在 Android(bionic) 上是 long（整型），在 QNX 上是指针类型；
-// 用重载同时兼容两者，避免 reinterpret_cast 整型时的编译错误。
-// Windows 无 pthread_t 类型（线程 ID 直接取
-// GetCurrentThreadId），不参与此重载。
+
+/************************************************************************
+ * @brief   将整型 pthread_t 线程 ID 转换为 int64_t
+ * @param   t pthread_t 线程 ID（整型版本重载）
+ * @return  线程 ID 的 int64_t 表示
+ * **********************************************************************
+ * @remarks
+ * pthread_t 在 Android(bionic) 上是 long 整型，在 QNX 上是指针类型
+ * 用重载同时兼容两者，避免对整型做 reinterpret_cast 的编译错误
+ * Windows 无 pthread_t 类型，不参与此重载
+ ************************************************************************/
 inline int64_t pthreadIdToInt( pthread_t t )
 {
     return static_cast<int64_t>( t );
 }
 
+/************************************************************************
+ * @brief   将指针型 pthread_t 线程 ID 转换为 int64_t
+ * @param   p pthread_t 线程 ID（指针版本重载）
+ * @return  线程 ID 的 int64_t 表示
+ * **********************************************************************
+ * @remarks
+ * pthread_t 在 Android(bionic) 上是 long 整型，在 QNX 上是指针类型
+ * 用重载同时兼容两者，避免对整型做 reinterpret_cast 的编译错误
+ * Windows 无 pthread_t 类型，不参与此重载
+ ************************************************************************/
 inline int64_t pthreadIdToInt( void* p )
 {
     return static_cast<int64_t>( reinterpret_cast<uintptr_t>( p ) );
@@ -54,6 +71,14 @@ inline int64_t pthreadIdToInt( void* p )
 #endif
 }  // namespace detail
 
+/************************************************************************
+ * @brief   跨平台获取当前线程的 ID 标识
+ * @return  当前线程的 int64_t 标识（仅用于日志 TID，不用于调度或信号）
+ * **********************************************************************
+ * @remarks
+ * Windows 取 GetCurrentThreadId，QNX/Android 取 pthread_self，Linux glibc
+ * 取内核 TID
+ ************************************************************************/
 inline int64_t currentThreadId()
 {
 #ifdef _WIN32

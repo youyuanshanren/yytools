@@ -1,4 +1,17 @@
-﻿#include "yy/library_guard.h"
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   预先创建默认线程池，把惰性构造提前到已知时机
+ * @file    library_guard.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include "yy/library_guard.h"
 
 #include "yy/debug_log.h"
 #include "yy/task_thread_pool.h"

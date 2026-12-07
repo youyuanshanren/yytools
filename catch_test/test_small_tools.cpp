@@ -1,3 +1,16 @@
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   移动构造：接管所有权，原守卫失效
+ * @file    test_small_tools.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
 #include <functional>
 #include <set>
 #include <string>
@@ -165,9 +178,8 @@ TEST_CASE( "uuid test" )
     CHECK( yy::isUuid( u ) );
     CHECK( yy::isUuid( "F47AC10B-58CC-4372-A567-0E02B2C3D479" ) );  // 大写
     CHECK_FALSE( yy::isUuid( "" ) );
-    CHECK_FALSE( yy::isUuid( "f47ac10b-58cc-4372-a567-0e02b2c3d47" ) );  // 35
-    CHECK_FALSE(
-        yy::isUuid( "f47ac10b-58cc-4372-a567-0e02b2c3d4799" ) );  // 37
+    CHECK_FALSE( yy::isUuid( "f47ac10b-58cc-4372-a567-0e02b2c3d47" ) );    // 35
+    CHECK_FALSE( yy::isUuid( "f47ac10b-58cc-4372-a567-0e02b2c3d4799" ) );  // 37
     CHECK_FALSE(
         yy::isUuid( "f47ac10b-58cc-4372-g567-0e02b2c3d479" ) );  // 非 hex
     CHECK_FALSE(

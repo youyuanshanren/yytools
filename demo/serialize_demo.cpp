@@ -1,4 +1,17 @@
-﻿#include <iostream>
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   定义一个简单的结构体（使用xpack风格）
+ * @file    serialize_demo.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include <iostream>
 #include <map>
 #include <string>
 #include <vector>

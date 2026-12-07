@@ -1,4 +1,17 @@
-﻿#include <atomic>
+﻿/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   / 计数 receiver：计数器放在 shared_ptr 里，对象析构后仍可断言
+ * @file    test_yy_signal_slot.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-07
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+
+#include <atomic>
 #include <chrono>
 #include <future>
 #include <stdexcept>
