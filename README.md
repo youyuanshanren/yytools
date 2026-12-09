@@ -1,14 +1,16 @@
 # yytools
 
-一个跨平台（Windows / Linux）的 C++20 基础工具库，把常用的小功能（日志、命令行解析、字符串、日期时间、线程池、循环任务队列、定时器、共享内存、FIFO、序列化、树、无锁三缓冲、进程内消息总线、结构化打印、版本比较、异常处理等）封装成可直接复用的模块。
+一个跨平台（Windows / Linux / Android / QNX）的 C++17 基础工具库，把常用的小功能（日志、命令行解析、字符串、日期时间、线程池、循环任务队列、定时器、共享内存、FIFO、序列化、树、无锁三缓冲、进程内消息总线、结构化打印、版本比较、异常处理等）封装成可直接复用的模块。
 
 #### 特性
 
-- **跨平台**：同一套 API，Windows 与 Linux 自动切换底层实现（共享内存、FIFO、线程 ID、进程路径等）。
-- **C++20**：使用 `std::filesystem`、`std::shared_mutex`、`std::atomic`、`std::chrono`、`std::format` 友好的 API。
+- **跨平台**：同一套 API，Windows 与 Linux/Android 自动切换底层实现（共享内存、FIFO、线程 ID、进程路径、文件监听等）。
+- **C++17 基线**：全工程统一 C++17（QNX 7.1 libc++8 / Android NDK / MSVC 均可编译）；C++20 专属代码（`struct_out_str.h` 的 concepts + `std::format`）用 `YY_HAS_CXX20` 宏隔离，C++17 下自动退化为兼容实现。
+- **零第三方依赖**：仅内置 nlohmann/json（MIT，单头文件）一个第三方组件；加密（AES）、哈希、CSV、缓存、限流等全部自研实现。
+- **不依赖 std::filesystem**：文件系统能力基于 POSIX / WinAPI 原生 API 实现，以兼容 QNX libc++8。
 - **Pimpl 风格**：头文件稳定、二进制兼容；对外接口与实现解耦。
 - **异步日志 + 文件轮转**：独立的日志线程，支持按大小/日期/序号轮转，支持控制台彩色输出。
-- **线程安全**：线程池、定时器、共享内存、FIFO 均考虑了并发场景。
+- **线程安全**：线程池、定时器、共享内存、FIFO、令牌桶限流器均考虑了并发场景。
 - **无锁三缓冲**：适用于"写线程高频更新、读线程按需取最新"的场景（渲染/采集）。
 - **进程内消息总线**：单主对象 topic 路由，零拷贝扇出、每订阅串行 FIFO、回调可重入，工作线程池复用 `TaskThreadPool`。
 - **信号槽**：纯头文件实现（C++17+），支持 Direct / Queued / BlockingQueued / Auto，复用 `TaskThreadPool` 投递，`Receiver` 析构自动断连。
@@ -28,32 +30,67 @@ yytools/
 ├── libyytools/                 # 核心库
 │   ├── CMakeLists.txt          # 库构建配置
 │   ├── include/yy/             # 公共头文件（对外 API）
+│   │   ├── aes.h               # AES-128/192/256 自研实现 + CTR/CFB 流式模式
+│   │   ├── backtrace.h         # 调用栈回溯（崩溃现场定位）
+│   │   ├── base64.h            # Base64 编解码（RFC 4648）
+│   │   ├── bit_array.h         # 位图 / 位标志集合
+│   │   ├── blocking_queue.h    # 阻塞队列（生产者-消费者）
+│   │   ├── cache.h             # LRU 缓存 + TTL 缓存（纯头模板）
+│   │   ├── checksum.h          # 校验和算法（CRC 等）
 │   │   ├── cmd_line.h          # 命令行参数解析
+│   │   ├── csv.h               # CSV 读写（引号/转义/字段内换行）
+│   │   ├── daemon.h            # 守护进程化（double-fork + pidfile）
 │   │   ├── datatime.h          # 日期时间 / 时间戳
 │   │   ├── debug_log.h         # 分级日志（控制台 + 文件）
 │   │   ├── debug_simple.h      # 轻量级调试打印（无文件落盘）
+│   │   ├── encoding.h          # 编码检测与转换（GBK/UTF-8/UTF-16/Latin1）
 │   │   ├── exception.h         # 异常分类与统一处理
 │   │   ├── export.h            # 导出宏（YY_API）
 │   │   ├── fifo.h              # 命名管道（FIFO）读写
+│   │   ├── file_cipher.h       # 整文件流式加解密（AES-CTR + SHA256 校验）
 │   │   ├── frame_pool.h        # 帧槽位池 + 侵入式计数句柄（MessageBus 的定长帧复用）
+│   │   ├── fs.h                # 文件系统（file/dir/路径/临时文件/权限）
+│   │   ├── fs_ext.h            # 文件系统扩展（递归遍历/通配符/目录复制）
+│   │   ├── fs_watcher.h        # 文件系统监听（inotify / ReadDirectoryChangesW）
 │   │   ├── global_macro.h      # 通用宏（类型转换、Pimpl 宏、禁用拷贝等）
+│   │   ├── hash.h              # MD5 / SHA1 / SHA256（流式）
+│   │   ├── json.h              # nlohmann/json 适配层（异常封装）
 │   │   ├── library_guard.h     # 库生命周期保护类（RAII：构造初始化 / 析构按序释放）
+│   │   ├── lock_file.h         # 跨进程文件锁（PID + 心跳，陈旧锁抢占）
 │   │   ├── loop_task_queue.h   # 循环任务队列（常驻周期任务）
+│   │   ├── mapped_file.h       # 内存映射文件 mmap（RAII）
+│   │   ├── memory.h            # 内存分配器 + STL 分配器封装
 │   │   ├── message_bus.h       # 进程内消息总线（topic 路由 + 异步回调）
+│   │   ├── os.h                # 系统信息（env/homedir/exepath/pid/cpu/页大小）
+│   │   ├── platform_compat.h   # 平台兼容宏
+│   │   ├── process.h           # 子进程启动 / 捕获输出 / 超时控制
+│   │   ├── random.h            # 随机数（可播种、线程安全）
+│   │   ├── rate_limit.h        # 令牌桶限流器（纯头模板）
+│   │   ├── save_file.h         # 原子写文件（临时文件 + rename）
+│   │   ├── scope_guard.h       # 作用域守卫 / defer
 │   │   ├── serialize.h         # 序列化（类 xpack 风格，支持 C++03~C++20）
-│   │   ├── share_memory.h      # 共享内存（POSIX / SysV / Windows FileMapping）
+│   │   ├── settings.h          # INI 配置读写（QSettings 风格）
+│   │   ├── share_memory.h      # 共享内存（POSIX / SysV / 匿名 / DMA / fd 传递）
 │   │   ├── signal_slot.h       # 信号槽（Direct / Queued / BlockingQueued / Auto）
+│   │   ├── stop_watch.h        # 计时器（RAII 作用域计时）
 │   │   ├── string.h            # 字符串工具（分割、路径、转义等）
-│   │   ├── struct_out_str.h    # 结构体 → 字符串（XPACK_EXT_STR）
+│   │   ├── struct_out_str.h    # 结构体 → 字符串（XPACK_EXT_STR，C++20 专属）
+│   │   ├── sys_info.h          # 内存信息 / 磁盘空间 / 标准路径定位
 │   │   ├── task_thread_pool.h  # 任务线程池
 │   │   ├── timer.h             # 队列定时器（单次 / 周期）
 │   │   ├── tree.h              # 多叉树（迭代器遍历）
 │   │   ├── triple_buffer.h     # 无锁三缓冲（读写分离）
+│   │   ├── url.h               # URL 解析与编解码
+│   │   ├── uuid.h              # UUID v4 生成
 │   │   └── version.h           # 版本号比较
 │   │
 │   ├── src/                    # 库实现（全部 .cpp + 内部私有 .h）
+│   │   ├── aes.cpp
+│   │   ├── backtrace.cpp
 │   │   ├── cmd_line.cpp
 │   │   ├── crash_exit.cpp/h    # 崩溃 / 正常退出时的清理回调（信号 + atexit）
+│   │   ├── csv.cpp
+│   │   ├── daemon.cpp
 │   │   ├── datatime.cpp
 │   │   ├── debug_log.cpp
 │   │   ├── debug_log_save.cpp/h       # 日志文件落盘 + 轮转实现
@@ -64,54 +101,81 @@ yytools/
 │   │   ├── file_cipher.cpp
 │   │   ├── frame_pool.cpp
 │   │   ├── fs.cpp
+│   │   ├── fs_ext.cpp
+│   │   ├── fs_watcher.cpp
 │   │   ├── hash.cpp
 │   │   ├── library_guard.cpp
 │   │   ├── lock_file.cpp
 │   │   ├── loop_task_queue.cpp
+│   │   ├── mapped_file.cpp
 │   │   ├── memory.cpp
 │   │   ├── message_bus.cpp
 │   │   ├── os.cpp
+│   │   ├── process.cpp
 │   │   ├── save_file.cpp
 │   │   ├── settings.cpp
 │   │   ├── share_memory.cpp
 │   │   ├── string.cpp
+│   │   ├── sys_info.cpp
 │   │   ├── task_thread_pool.cpp
 │   │   ├── timer.cpp
+│   │   ├── url.cpp
 │   │   └── version.cpp
 │   └── platform/qnx/qnx_gpp_fix.h     # QNX <yvals.h> _C2 宏冲突修复
 │
-├── catch_test/                 # 单元测试（Catch2）
+├── third_party/                # 第三方源码（仅 nlohmann/json，MIT）
+│   └── nlohmann/
+│       ├── LICENSE.MIT
+│       └── nlohmann/json.hpp
+│
+├── catch_test/                 # 单元测试（Catch2，单头文件，编译较慢）
 │   ├── catch/catch.hpp         # Catch2 单头文件
 │   ├── CMakeLists.txt          # 自动为每个 test_*.cpp 生成独立可执行文件
-│   ├── test_yy_cmd_line.cpp
-│   ├── test_yy_debug_log.cpp
-│   ├── test_yy_frame_pool.cpp
-│   ├── test_yy_loop_task_queue.cpp
-│   ├── test_yy_message_bus.cpp
-│   ├── test_yy_savelog.cpp
-│   ├── test_yy_share_memory.cpp
-│   ├── test_yy_signal_slot.cpp
-│   ├── test_yy_simple_debug.cpp
-│   ├── test_yy_task_thread_pool.cpp
-│   ├── test_yy_timer.cpp
-│   └── test_yy_version.cpp
+│   └── test_*.cpp
 │
 ├── demo/                       # 示例程序（每个 demo_*.cpp 对应一个可执行）
-│   ├── CMakeLists.txt
+│   ├── CMakeLists.txt          # file(GLOB) 自动纳入全部 demo_*.cpp
+│   ├── demo_aes.cpp
+│   ├── demo_backtrace.cpp
+│   ├── demo_cache.cpp
 │   ├── demo_cmd_line.cpp
+│   ├── demo_csv.cpp
+│   ├── demo_daemon.cpp
 │   ├── demo_datatime.cpp
 │   ├── demo_debug_log.cpp
+│   ├── demo_encoding.cpp
 │   ├── demo_exception.cpp
+│   ├── demo_fs.cpp
+│   ├── demo_fs_ext.cpp
+│   ├── demo_fs_watcher.cpp
+│   ├── demo_hash_base64.cpp
+│   ├── demo_json.cpp
 │   ├── demo_loop_task_queue.cpp
+│   ├── demo_mapped_file.cpp
+│   ├── demo_memory.cpp
 │   ├── demo_message_bus.cpp
+│   ├── demo_process.cpp
+│   ├── demo_rate_limit.cpp
+│   ├── demo_settings.cpp
+│   ├── demo_share_memory.cpp
 │   ├── demo_signal_slot.cpp
+│   ├── demo_small_tools.cpp
 │   ├── demo_string.cpp
 │   ├── demo_struct_out_str.cpp
+│   ├── demo_sys_info.cpp
 │   ├── demo_task_thread_pool.cpp
 │   ├── demo_timer.cpp
 │   ├── demo_tree.cpp
 │   ├── demo_triple_buffer.cpp
+│   ├── demo_url.cpp
 │   └── serialize_demo.cpp
+│
+├── docs/                       # 设计文档与测试报告
+│   ├── Qt与coost实用工具类汇总.md
+│   ├── Windows平台MSVC编译测试报告.md
+│   ├── yytools工具类开发任务清单.md
+│   ├── yytools功能缺口清单.md
+│   └── yytools双端编译测试报告.md
 │
 ├── tools/                      # 辅助脚本
 │   ├── format_all.py           # 批量 clang-format
@@ -412,6 +476,243 @@ int main()
   静态析构不受其管辖，由泄漏的默认池兜底（晚到任务只入队、不崩溃）。
 - 不创建 `LibraryGuard` 时行为与旧版一致：资源惰性创建、有意泄漏，无崩溃风险。
 
+### 21. 递归遍历与通配符 `yy::fs::walkDir` / `glob`（`fs_ext.h`）
+
+补齐 `fs.h` 只有单层 `dir` 迭代的短板，提供递归遍历与 fnmatch 风格匹配。
+
+```cpp
+#include "yy/fs_ext.h"
+
+// 递归遍历：深度优先，回调每个条目
+yy::fs::WalkOptions opt;
+opt.skipHidden = true;
+opt.maxDepth   = 3;
+yy::fs::walkDir( "/var/log", []( const std::string& path,
+                                const std::string& name,
+                                bool isDir, int depth ) {
+    std::printf( "%*s%s\n", depth * 2, "", name.c_str() );
+}, opt );
+
+// 通配符查找："**" 跨目录，"*" 不跨 '/'
+auto files = yy::fs::glob( "/project/**/*.cpp" );   // 返回已排序的路径列表
+
+// 独立的模式匹配
+yy::fs::matchPattern( "report_2024.csv", "report_*.csv" );  // true
+```
+
+- `walkDir` 通过回调返回条目总数（失败为 0）；`WalkOptions` 可控制是否跟随符号链接、
+  是否包含目录 / 文件、最大深度、是否跳过隐藏项（以 `.` 开头）。
+- `glob` 的 pattern 按最后一个 `/` 拆分为"目录前缀 + 文件名模式"；文件名模式含 `**` 时
+  退化为对前缀目录做递归遍历再逐个匹配。
+- 遍历不跟随符号链接进入子目录（避免环路），`followSymlinks` 可显式开启。
+
+### 22. 目录递归复制与文件权限（`fs_ext.h`）
+
+```cpp
+#include "yy/fs_ext.h"
+
+// 递归复制目录树（dst 不存在会自动创建）
+yy::fs::copyTree( "/data/src", "/data/dst", /*overwrite=*/true );
+
+// 权限设置与检测
+yy::fs::chmod( "/data/app.sh", 0755 );
+bool can = yy::fs::access( "/data/app.sh", yy::fs::AccessMode::Execute );
+
+// 读取权限位（StatInfo::mode，POSIX 风格 0777）
+auto info = yy::fs::getInfo( "/data/app.sh" );
+std::printf( "%s\n", yy::fs::modeToString( info.mode ).c_str() );  // rwxr-xr-x
+```
+
+- `copyTree` 递归创建子目录并复制文件内容；`overwrite=false` 时保留已存在的目标文件。
+- 复制过程**不跟随符号链接**（链接按普通文件处理），避免复制出环路。
+- `chmod` 在 POSIX 用 `chmod(2)`，Windows 用 `_chmod`（仅读写属性可映射）。
+- `access` 在 POSIX 用 `access(2)`；Windows 的 `_access` 不支持执行位，
+  故 `AccessMode::Execute` 在 Windows 上恒为 false 并记录日志。
+- `StatInfo::mode` 为 POSIX 权限位；Windows 上由只读 / 可写属性映射为 0400 / 0200。
+
+### 23. 内存映射文件 `yy::MappedFile`（`mapped_file.h`）
+
+大文件零拷贝读、共享配置映射的 RAII 封装，析构自动 `munmap` / `UnmapViewOfFile`。
+
+```cpp
+#include "yy/mapped_file.h"
+
+yy::MappedFile mf;
+if ( mf.open( "config.bin", 4096, /*writable=*/true ) )
+{
+    std::memcpy( mf.data(), payload, payload_size );
+    mf.flush();                       // 刷回磁盘
+}
+// 析构自动解除映射并关闭句柄
+```
+
+- 只读：`open( path )`；读写：`open( path, size, writable )`，写映射会先把文件扩展到 `size`。
+- 支持移动构造 / 移动赋值（移动后源对象失效），禁止拷贝。
+- POSIX 用 `open` + `mmap`，Windows 用 `CreateFileMapping` + `MapViewOfFile`；
+  QNX / Android 走 POSIX 分支（bionic 提供 `sys/mman.h`）。
+- `flush()` 走 `msync(MS_SYNC)` / `FlushViewOfFile`，仅写映射有效。
+
+### 24. 内存 / 磁盘 / 标准路径（`sys_info.h`）
+
+```cpp
+#include "yy/sys_info.h"
+
+// 内存信息（总量 / 可用 / 空闲 / 进程 RSS / swap）
+auto mem = yy::os::memInfo();
+std::printf( "total=%.2f GiB rss=%.2f MiB\n",
+             mem.totalBytes / 1073741824.0,
+             mem.rssBytes / 1048576.0 );
+
+// 指定路径所在卷的剩余空间
+auto disk = yy::os::diskFree( "/var" );
+
+// 标准路径定位（QStandardPaths 风格）
+std::string cfg = yy::os::stdPath( yy::os::StdPath::ConfigDir );
+```
+
+| 能力 | Linux / Android | Windows | QNX |
+| --- | --- | --- | --- |
+| `memInfo` | `sysinfo()` + `/proc/self/statm` 取 RSS | `GlobalMemoryStatusEx` | 解析 `/proc/meminfo`，不可用时置 0 |
+| `diskFree` | `statvfs`（区分 free / available） | `GetDiskFreeSpaceExW` | `statvfs` |
+| `stdPath` | XDG 变量（`XDG_CONFIG_HOME` 等） | `%APPDATA%` / `%LOCALAPPDATA%` | XDG 变量，RuntimeDir 回退 `/tmp` |
+
+- Android 上建议由宿主注入 `YY_ANDROID_APP_HOME` 环境变量指向应用私有目录；
+  未设置时回退到 `/data/local/tmp/yytools_<exeName>` 下的子目录。
+
+### 25. 守护进程化 `yy::daemonize`（`daemon.h`）
+
+```cpp
+#include "yy/daemon.h"
+
+yy::DaemonOptions opt;
+opt.workingDir = "/var/lib/myapp";
+opt.pidFile    = "/var/run/myapp.pid";
+if ( yy::daemonize( opt ) )
+{
+    // 已在守护进程中，stdin/stdout/stderr 已重定向到 /dev/null
+}
+```
+
+- POSIX 流程：`fork` → 父进程 `_exit(0)` → `setsid` → 再 `fork` → 孙进程继续，
+  彻底脱离控制终端；随后按需 `chdir` / `umask`，并把 0/1/2 重定向到 `/dev/null`。
+- `keepStdio = true` 时保留 stdio（便于调试与日志外发）。
+- `workingDir` 与 `pidFile` 会在 `chdir` 之前被绝对化，避免切换目录后写到错误位置。
+- Windows 不支持，返回 false 并提示改用服务控制管理器。
+
+### 26. CSV 读写 `yy::csvRead` / `csvWrite`（`csv.h`）
+
+```cpp
+#include "yy/csv.h"
+
+std::vector<yy::CsvRow> rows;
+yy::csvRead( "data.csv", rows, /*header=*/true );
+
+yy::csvWrite( "out.csv", rows, { "名称", "描述" } );
+```
+
+- 正确处理引号包裹字段、双引号转义（`""`）、**引号字段内的换行**、CRLF 与 LF 两种换行。
+- 写入时按需自动加引号并转义双引号；行尾多余逗号产生的空字段会被保留。
+- `csvParseLine` 单独解析一行文本，便于处理流式数据。
+
+### 27. LRU / TTL 缓存 `yy::LruCache` / `yy::TtlCache`（`cache.h`）
+
+纯头文件模板，不占用堆外资源，适合设备状态缓存、会话表、限频表。
+
+```cpp
+#include "yy/cache.h"
+
+yy::LruCache<std::string, int> lru( 100 );   // 容量 100，满了淘汰最久未使用
+lru.put( "a", 1 );
+if ( int* v = lru.get( "a" ) ) { /* 命中并提升为最近使用 */ }
+
+yy::TtlCache<std::string, int> ttl( std::chrono::milliseconds( 500 ) );
+ttl.put( "k", 1 );
+ttl.purgeExpired();                          // 主动清扫过期项
+```
+
+- `LruCache` 内部为 `std::list` + `std::unordered_map`，`get` 命中即提升为最近使用；
+  `setCapacity` 缩容时淘汰多余项；`forEach` 按"最近使用 → 最久未使用"顺序遍历。
+- `TtlCache` 采用惰性过期：访问时判定过期并顺手删除，另提供 `purgeExpired()` 主动清扫。
+- **两者均非线程安全**，多线程使用需外部加锁。
+
+### 28. 令牌桶限流器 `yy::TokenBucket`（`rate_limit.h`）
+
+```cpp
+#include "yy/rate_limit.h"
+
+yy::TokenBucket bucket( 100.0 /* 每秒 100 个令牌 */, 200.0 /* 桶容量=最大突发量 */ );
+if ( bucket.tryAcquire() ) { /* 处理请求 */ }
+bucket.acquire();   // 阻塞等待直到取到令牌
+```
+
+- `rate` 决定令牌补充速度，`capacity` 限制突发量；`rate <= 0` 时一律拒绝。
+- **内部加锁，线程安全**；`available()` 返回当前可用令牌数。
+
+### 29. AES 加密 `yy::aesEncryptBlock` / `aesCtrCrypt`（`aes.h`）
+
+自研 AES 实现（FIPS-197），**不引入任何第三方密码库**。
+
+```cpp
+#include "yy/aes.h"
+
+uint8_t key[ 32 ] = { /* ... */ };
+uint8_t iv[ 16 ];
+yy::aesRandomIv( iv );                    // 随机 IV
+
+uint8_t out[ 16 ];
+yy::aesEncryptBlock( key, sizeof( key ), plain, out );   // 单块 ECB（仅供自测）
+
+// 流式 CTR 模式：同一 key+iv 必得同一密文，iv 不得对同一 key 重复使用
+yy::aesCtrCrypt( key, sizeof( key ), iv, in, inLen, out );
+```
+
+- 支持 AES-128 / 192 / 256，完整实现 KeyExpansion 与正逆变换；
+  正确性由 **FIPS-197 官方测试向量**保证（见 `demo/demo_aes.cpp`）。
+- 提供 CTR 与 CFB 两种流式模式；密钥与 IV 不会写入任何日志。
+
+### 30. 整文件加解密 `yy::FileCipher`（`file_cipher.h`）
+
+固定分段（默认 64KB）流式处理，内存占用不随文件大小增长，文件内置 SHA256 完整性校验。
+
+```cpp
+yy::FileCipherOptions opt;
+opt.key          = "my-key";
+opt.segment_size = 64 * 1024;
+std::string err;
+yy::FileCipher::encrypt( "plain.bin", "cipher.bin", opt, &err );
+yy::FileCipher::decrypt( "cipher.bin", "out.bin", opt, &err );
+```
+
+- **内建算法为 AES-256-CTR**（密钥由 `SHA256(key)` 派生），
+  每次加密生成随机 IV 并写入文件头 —— 相同密钥加密相同明文会得到不同密文。
+- 每段的 CTR 计数器起点由 `SHA256(IV || 段序号)` 派生：段间 keystream 相互独立，
+  段内按标准 CTR 连续递增。
+- 文件格式（magic `YYFC2`，头 66 字节）：`magic(6) | segment_size(4) | 原始长度(8) | SHA256(32) | IV(16)`。
+- 旧格式 `YYFC1`（头 50 字节，密钥流 XOR 占位算法）**仍可解密**，便于读取历史文件。
+- 也可通过 `FileCipherOptions::cipher` 注入自定义 `StreamCipher` 实现。
+
+### 31. 文件系统监听 `yy::FileSystemWatcher`（`fs_watcher.h`）
+
+```cpp
+#include "yy/fs_watcher.h"
+
+yy::FileSystemWatcher watcher;
+watcher.setCallback( []( yy::FsEvent event, const std::string& path ) {
+    std::printf( "[%d] %s\n", static_cast<int>( event ), path.c_str() );
+} );
+watcher.addPath( "/data/watch" );     // 目录会递归监听其子目录
+watcher.start();
+watcher.poll( 1000 );                  // 非阻塞等一批事件
+// 或 watcher.run();                   // 阻塞直到 stop()
+```
+
+- Linux / Android 用 `inotify`（`IN_CREATE|IN_DELETE|IN_MODIFY|IN_MOVED_*|IN_ATTRIB`），
+  目录会递归为每个子目录注册 watch。
+- `poll( timeoutMs )` 非阻塞等待一批事件并返回处理条数，适合集成进已有事件循环；
+  `run()` 则阻塞运行直到 `stop()`。
+- 回调在调用 `poll` / `run` 的线程上**同步触发**（不额外创建后台线程）。
+- QNX 无 inotify，`start()` 返回 false 并记录日志；Windows 分支可编译通过。
+
 ---
 
 ## 构建与安装
@@ -458,29 +759,53 @@ cd build
 ctest --output-on-failure
 ```
 
-当前测试覆盖：
+单元测试基于 Catch2（`catch_test/catch/catch.hpp`），`catch_test/CMakeLists.txt` 会为
+`catch_test/` 下的每个 `test_*.cpp` 自动生成一个独立可执行文件并注册到 ctest。
+覆盖面包括：命令行解析、日志、帧池、循环任务队列、消息总线、共享内存、信号槽、
+线程池、定时器、版本比较、字符串、编码、哈希、Base64、文件加密、内存分配器、
+文件系统、原子写、文件锁、INI 配置、JSON、URL、进程控制、校验和、HMAC、回溯、
+阻塞队列、计时器等模块。
 
-- `test_yy_cmd_line`：命令行解析
-- `test_yy_debug_log`：控制台日志
-- `test_yy_frame_pool`：帧槽位池（槽位复用 / 回退与扩容 / buffer capacity 保留 / 零分配 / 越界保活等 11 个用例）
-- `test_yy_loop_task_queue`：循环任务队列（周期执行 / 间隔 / 动态增删 / 异常隔离 / stop 语义等 8 个用例）
-- `test_yy_message_bus`：消息总线（收发 / 扇出 / 串行 FIFO / 重入 / 溢出 / close 排空 / 便捷退订 / 帧池接入 / 注册表并发等 22 个用例）
-- `test_yy_savelog`：日志文件落盘 + 轮转
-- `test_yy_share_memory`：共享内存读写
-- `test_yy_signal_slot`：信号槽（直连 / 排队 / 阻塞排队 / 线程亲和性 / 析构自动断连 / 异常不死锁等 12 个用例）
-- `test_yy_simple_debug`：轻量调试打印
-- `test_yy_task_thread_pool`：线程池
-- `test_yy_timer`：定时器
-- `test_yy_version`：版本比较
+> Catch2 为单头文件库，每个测试文件都要重复展开编译，整套单测的构建耗时明显
+> 长于库本体。若只想快速验证功能，可只构建库与 demo：
+> `bash temp_scripts/build_yytools_pc.sh --no-tests`
 
 ### 运行 demo
 
+demo 是**功能级的可执行验证**，每个 `demo/demo_*.cpp` 对应一个可执行程序，
+输出会自证正确（标准测试向量、往返一致性、跨进程数据一致性等）：
+
 ```bash
-# 例如
-./build/demo/demo_timer
-./build/demo/demo_tree
-./build/demo/serialize_demo
+# PC 端：批量运行全部 demo 并汇总 PASS/FAIL
+bash temp_scripts/run_demos.sh build-pc/shared/demo /tmp/yytools_demo_pc
+
+# Android 端：NDK 交叉编译 → 推送到设备 → 批量运行
+bash temp_scripts/build_yytools_android.sh --no-tests
+bash temp_scripts/deploy_android.sh <设备序列号>
 ```
+
+覆盖的 demo（34 个）：
+
+| 分类 | demo |
+| --- | --- |
+| 基础工具 | `demo_small_tools` `demo_string` `demo_datatime` `demo_url` `demo_tree` |
+| 编码 / 加密 | `demo_encoding` `demo_hash_base64` `demo_aes` |
+| 配置 / 数据 | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` |
+| 文件系统 | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` |
+| 并发 | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` |
+| IPC / 进程 | `demo_share_memory` `demo_process` |
+| 其它 | `demo_cmd_line` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
+
+### 跨平台验证状态
+
+| 平台 | 状态 | 说明 |
+| --- | --- | --- |
+| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，34 个 demo 全部通过 |
+| Android arm64-v8a (NDK r27d) | ✅ 已验证 | 0 error / 0 warning，34 个 demo 全部通过（实机 Android 16） |
+| Windows (MSVC) | ⚠️ 仅编译报告 | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归 |
+| QNX 7.1 (aarch64) | ⚠️ 未验证 | 当前环境无 SDP 与目标机；代码已按平台宏隔离，需在 BSP 环境回归 |
+
+详见 `docs/yytools双端编译测试报告.md`。
 
 ---
 

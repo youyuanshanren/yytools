@@ -19,8 +19,17 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <random>
 #include <utility>
+
+#if defined( _WIN32 )
+#include <cstdlib>
+#else
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace yy {
 
@@ -226,6 +235,79 @@ inline double randDouble( double min_v, double max_v )
 inline bool randBool()
 {
     return threadRandom().boolean();
+}
+
+/************************************************************************
+ * @brief   生成加密安全的随机字节（适用于密钥、令牌、nonce 等安全场景）
+ * @param   buf 输出缓冲区（len 为 0 时直接返回 true）
+ * @param   len 需要的字节数
+ * @return  true 表示成功填满 buf；false 表示系统熵源不可用
+ * @date    2026-12-09
+ * **********************************************************************
+ * @remarks
+ * - Windows：使用 rand_s（CRT 封装 RtlGenRandom），无额外链接依赖。
+ * - POSIX（Linux/Android/QNX）：读取 /dev/urandom，每线程缓存一个 fd 避免
+ *   反复 open；Android bionic 与 QNX 均提供该设备节点。
+ * - 与上方基于 mt19937_64 的随机数不同，本函数输出不可预测，代价是显著更慢，
+ *   不要用于普通模拟/洗牌场景。
+ ************************************************************************/
+inline bool secureRandomBytes( void* buf, size_t len )
+{
+    if ( len == 0 )
+    {
+        return true;
+    }
+    if ( buf == nullptr )
+    {
+        return false;
+    }
+
+#if defined( _WIN32 )
+    unsigned char* p = static_cast<unsigned char*>( buf );
+    size_t off       = 0;
+    while ( off < len )
+    {
+        unsigned int v = 0;
+        if ( ::rand_s( &v ) != 0 )
+        {
+            return false;
+        }
+        size_t n = ( len - off < sizeof( v ) ) ? ( len - off ) : sizeof( v );
+        std::memcpy( p + off, &v, n );
+        off += n;
+    }
+    return true;
+#else
+    static thread_local int fd = -1;
+    if ( fd < 0 )
+    {
+        fd = ::open( "/dev/urandom", O_RDONLY | O_CLOEXEC );
+        if ( fd < 0 )
+        {
+            return false;
+        }
+    }
+    unsigned char* p = static_cast<unsigned char*>( buf );
+    size_t off       = 0;
+    while ( off < len )
+    {
+        ssize_t n = ::read( fd, p + off, len - off );
+        if ( n < 0 )
+        {
+            if ( errno == EINTR )
+            {
+                continue;
+            }
+            return false;
+        }
+        if ( n == 0 )
+        {
+            return false;
+        }
+        off += static_cast<size_t>( n );
+    }
+    return true;
+#endif
 }
 
 }  // namespace yy

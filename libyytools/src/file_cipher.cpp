@@ -18,6 +18,7 @@
 #include <cstring>
 #include <vector>
 
+#include "yy/aes.h"
 #include "yy/hash.h"
 
 #ifdef _WIN32
@@ -30,14 +31,14 @@ namespace yy {
 
 namespace {
 
-/// 内建流式加密器：基于密钥的流式 XOR
+/// 旧版流式加密器：基于密钥的流式 XOR
 /// keystream 由 Sha256(key || 段序号) 迭代生成：
 ///   k0 = SHA256(key || u64le(seq))，k(i+1) = SHA256(k(i))
-/// 算法占位，预留 StreamCipher 抽象接口，后续可接 AES 等
-class XorStreamCipher : public StreamCipher
+/// 仅用于解密历史文件（magic "YYFC1"），加密路径不再使用。
+class LegacyXorStreamCipher : public StreamCipher
 {
 public:
-    explicit XorStreamCipher( const std::string& key )
+    explicit LegacyXorStreamCipher( const std::string& key )
         : _key( key )
     {
     }
@@ -73,6 +74,83 @@ public:
 
 private:
     std::string _key;
+};
+
+/// 128 位大端计数器递增（CTR 模式的 counter 推进）
+void incrementCounter( uint8_t ctr[ 16 ] )
+{
+    for ( int i = 15; i >= 0; --i )
+    {
+        if ( ++ctr[ i ] != 0 )
+        {
+            break;
+        }
+    }
+}
+
+/// 内建流式加密器：AES-256-CTR（自研 AES，见 aes.h）
+/// - 密钥派生：SHA256(key) 的前 32 字节作为 AES-256 密钥；
+/// - 每段的 CTR 计数器起点由 SHA256(IV || u64le(seq)) 派生：段间 keystream
+///   相互独立（不会出现不同段复用同一 keystream），段内按标准 CTR 连续递增；
+/// - IV 每次加密随机生成并写入文件头，故相同密钥加密相同明文得到不同密文。
+class AesCtrStreamCipher : public StreamCipher
+{
+public:
+    AesCtrStreamCipher( const std::string& key, const uint8_t iv[ 16 ] )
+    {
+        const std::string digest = Sha256::digest( key.data(), key.size() );
+        // SHA256 输出 32 字节，正好作为 AES-256 密钥
+        memcpy( _aesKey, digest.data(), sizeof( _aesKey ) );
+        memcpy( _iv, iv, sizeof( _iv ) );
+    }
+
+    void transform( uint8_t* buf, size_t len, uint64_t seq ) override
+    {
+        if ( len == 0 )
+        {
+            return;
+        }
+
+        uint8_t counter[ 16 ];
+        deriveCounter( counter, seq );
+
+        size_t off = 0;
+        while ( off < len )
+        {
+            uint8_t ks[ 16 ];
+            if ( !aesEncryptBlock( _aesKey, sizeof( _aesKey ), counter, ks ) )
+            {
+                // 密钥长度固定 32 字节，理论上不会失败；失败则放弃变换
+                return;
+            }
+            const size_t n = ( 16 < len - off ) ? 16 : ( len - off );
+            for ( size_t i = 0; i < n; ++i )
+            {
+                buf[ off + i ] ^= ks[ i ];
+            }
+            off += n;
+            incrementCounter( counter );
+        }
+    }
+
+private:
+    /// 派生该段的 CTR 计数器起点
+    void deriveCounter( uint8_t out[ 16 ], uint64_t seq ) const
+    {
+        uint8_t seqbuf[ 8 ];
+        for ( int i = 0; i < 8; ++i )
+        {
+            seqbuf[ i ] = static_cast<uint8_t>( ( seq >> ( 8 * i ) ) & 0xFF );
+        }
+        std::string seed;
+        seed.append( reinterpret_cast<const char*>( _iv ), sizeof( _iv ) );
+        seed.append( reinterpret_cast<const char*>( seqbuf ), sizeof( seqbuf ) );
+        const std::string digest = Sha256::digest( seed.data(), seed.size() );
+        memcpy( out, digest.data(), 16 );
+    }
+
+    uint8_t _aesKey[ 32 ];
+    uint8_t _iv[ 16 ];
 };
 
 /// u32 小端写入（显式字节拆解，不依赖主机字节序）
@@ -306,7 +384,11 @@ bool FileCipher::encrypt( const std::string& in_path,
         return fail( "FileCipher: 打开输出文件失败: " + out_path );
     }
 
-    XorStreamCipher builtin( options.key );
+    // 每次加密生成随机 IV：相同密钥加密相同明文将得到不同密文
+    uint8_t iv[ kIvSize ];
+    aesRandomIv( iv );
+
+    AesCtrStreamCipher builtin( options.key, iv );
     StreamCipher* cipher = ( options.cipher != nullptr ) ? options.cipher
                                                          : &builtin;
 
@@ -316,6 +398,7 @@ bool FileCipher::encrypt( const std::string& in_path,
     memcpy( header, kMagic, 6 );
     putU32le( header + 6, static_cast<uint32_t>( options.segment_size ) );
     putU64le( header + 10, static_cast<uint64_t>( fsize ) );
+    memcpy( header + 50, iv, kIvSize );
 
     Sha256 sha;
     bool ok = ( std::fwrite( header, 1, kHeaderSize, out ) == kHeaderSize )
@@ -370,13 +453,37 @@ bool FileCipher::decrypt( const std::string& in_path,
         return fail( "FileCipher: 打开输入文件失败: " + in_path );
     }
 
+    // 先读 magic 判定格式：新格式 "YYFC2"（66 字节头，含 IV），
+    // 旧格式 "YYFC1"（50 字节头，密钥流 XOR）仅解密兼容
     uint8_t header[ kHeaderSize ];
-    if ( std::fread( header, 1, kHeaderSize, in ) != kHeaderSize
-         || memcmp( header, kMagic, 6 ) != 0 )
+    memset( header, 0, sizeof( header ) );
+    if ( std::fread( header, 1, 6, in ) != 6 )
     {
         std::fclose( in );
-        return fail( "FileCipher: 文件格式错误（magic 不匹配或头不完整）: "
-                     + in_path );
+        return fail( "FileCipher: 文件格式错误（头不完整）: " + in_path );
+    }
+
+    size_t    headerSize = 0;
+    bool      legacy     = false;
+    if ( memcmp( header, kMagic, 6 ) == 0 )
+    {
+        headerSize = kHeaderSize;
+    }
+    else if ( memcmp( header, kLegacyMagic, 6 ) == 0 )
+    {
+        headerSize = kLegacyHeaderSize;
+        legacy     = true;
+    }
+    else
+    {
+        std::fclose( in );
+        return fail( "FileCipher: 文件格式错误（magic 不匹配）: " + in_path );
+    }
+
+    if ( std::fread( header + 6, 1, headerSize - 6, in ) != headerSize - 6 )
+    {
+        std::fclose( in );
+        return fail( "FileCipher: 文件格式错误（头不完整）: " + in_path );
     }
 
     const uint32_t segment_size = getU32le( header + 6 );
@@ -397,13 +504,13 @@ bool FileCipher::decrypt( const std::string& in_path,
         return fail( "FileCipher: 获取输入文件大小失败: " + in_path );
     }
     // 流式加密密文与明文等长，长度不符视为格式错误
-    if ( static_cast<uint64_t>( fsize ) - kHeaderSize != orig_len )
+    if ( static_cast<uint64_t>( fsize ) - headerSize != orig_len )
     {
         std::fclose( in );
         return fail( "FileCipher: 文件长度与头部记录不符（文件可能被截断）" );
     }
     // fileSize() 内部定位会重置读写位置，此处需重新定位到密文体起始处
-    fileSeek( in, static_cast<yy_file_off_t>( kHeaderSize ), SEEK_SET );
+    fileSeek( in, static_cast<yy_file_off_t>( headerSize ), SEEK_SET );
 
     FILE* out = std::fopen( out_path.c_str(), "wb" );
     if ( out == nullptr )
@@ -412,9 +519,16 @@ bool FileCipher::decrypt( const std::string& in_path,
         return fail( "FileCipher: 打开输出文件失败: " + out_path );
     }
 
-    XorStreamCipher builtin( options.key );
-    StreamCipher* cipher = ( options.cipher != nullptr ) ? options.cipher
-                                                         : &builtin;
+    // 新格式用 AES-256-CTR，旧格式回退到历史 XOR 实现；
+    // 调用方注入自定义 cipher 时以其为准（加密/解密需注入同一实现）
+    LegacyXorStreamCipher legacyCipher( options.key );
+    AesCtrStreamCipher     aesCipher( options.key, header + 50 );
+    StreamCipher* cipher   = options.cipher;
+    if ( cipher == nullptr )
+    {
+        cipher = legacy ? static_cast<StreamCipher*>( &legacyCipher )
+                        : static_cast<StreamCipher*>( &aesCipher );
+    }
 
     Sha256 sha;
     bool ok = decryptSegments(

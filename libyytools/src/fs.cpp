@@ -714,7 +714,37 @@ StatInfo getInfo( const std::string& path )
     info.exist     = true;
     info.size      = static_cast<uint64_t>( st.st_size );
     info.mtime_sec = static_cast<int64_t>( st.st_mtime );
+#ifdef _WIN32
+    // Windows 无 Unix 式执行位：只读属性 → 读位，可写属性 → 写位
+    info.mode = 0;
+    if ( ( st.st_mode & _S_IREAD ) != 0 ) info.mode |= 0400;
+    if ( ( st.st_mode & _S_IWRITE ) != 0 ) info.mode |= 0200;
+#else
+    info.mode = static_cast<unsigned int>( st.st_mode & 0777 );
+#endif
     return info;
+}
+
+/************************************************************************
+ * @brief   权限位转可读字符串
+ * @param   mode 权限位（POSIX 风格，取值 0777 范围内的位）
+ * @return  形如 "rwxr-xr-x" 的 9 字符串
+ * **********************************************************************
+ * @remarks exist 为 false 时其余字段均保持默认值；数据来自 stat（跟随符号链接）
+ ************************************************************************/
+std::string modeToString( unsigned int mode )
+{
+    static const char* kRwx = "rwx";
+    std::string        out;
+    out.reserve( 9 );
+    for ( int shift = 6; shift >= 0; shift -= 3 )
+    {
+        const unsigned int bits = ( mode >> shift ) & 07u;
+        out.push_back( ( bits & 04u ) ? kRwx[0] : '-' );
+        out.push_back( ( bits & 02u ) ? kRwx[1] : '-' );
+        out.push_back( ( bits & 01u ) ? kRwx[2] : '-' );
+    }
+    return out;
 }
 
 /************************************************************************

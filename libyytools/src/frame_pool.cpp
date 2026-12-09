@@ -15,6 +15,9 @@
 
 #include "yy/frame_pool.h"
 
+#include <atomic>
+#include <mutex>
+
 namespace yy {
 namespace detail {
 

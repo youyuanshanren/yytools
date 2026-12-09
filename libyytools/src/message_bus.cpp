@@ -21,6 +21,8 @@
 #include "yy/message_bus.h"
 
 #include <algorithm>
+#include <atomic>
+#include <mutex>
 #include <shared_mutex>
 #include <thread>
 #include <unordered_map>

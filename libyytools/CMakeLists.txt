@@ -1,6 +1,10 @@
 set(YYTOOLS_SOURCES
+    src/aes.cpp
+    src/backtrace.cpp
     src/cmd_line.cpp
     src/crash_exit.cpp
+    src/csv.cpp
+    src/daemon.cpp
     src/datatime.cpp
     src/debug_log.cpp
     src/encoding.cpp
@@ -9,19 +13,25 @@ set(YYTOOLS_SOURCES
     src/file_cipher.cpp
     src/frame_pool.cpp
     src/fs.cpp
+    src/fs_ext.cpp
+    src/fs_watcher.cpp
     src/hash.cpp
     src/library_guard.cpp
     src/lock_file.cpp
     src/loop_task_queue.cpp
+    src/mapped_file.cpp
     src/memory.cpp
     src/message_bus.cpp
     src/os.cpp
+    src/process.cpp
     src/save_file.cpp
     src/settings.cpp
     src/share_memory.cpp
     src/string.cpp
+    src/sys_info.cpp
     src/task_thread_pool.cpp
     src/timer.cpp
+    src/url.cpp
     src/version.cpp)
 
 # debug_log_save.cpp 依赖 std::filesystem，QNX libc++ 8 无 filesystem_error 的
@@ -47,9 +57,16 @@ set(YYTOOLS_HEADERS
     include/yy/loop_task_queue.h
     include/yy/message_bus.h
     include/yy/version.h
+    include/yy/aes.h
+    include/yy/backtrace.h
     include/yy/base64.h
     include/yy/bit_array.h
+    include/yy/blocking_queue.h
+    include/yy/cache.h
+    include/yy/checksum.h
     include/yy/cmd_line.h
+    include/yy/csv.h
+    include/yy/daemon.h
     include/yy/datatime.h
     include/yy/debug_log.h
     include/yy/debug_simple.h
@@ -58,25 +75,33 @@ set(YYTOOLS_HEADERS
     include/yy/fifo.h
     include/yy/file_cipher.h
     include/yy/fs.h
+    include/yy/fs_ext.h
+    include/yy/fs_watcher.h
     include/yy/hash.h
     include/yy/json.h
     include/yy/library_guard.h
     include/yy/lock_file.h
+    include/yy/mapped_file.h
     include/yy/memory.h
     include/yy/os.h
+    include/yy/process.h
     include/yy/random.h
+    include/yy/rate_limit.h
     include/yy/save_file.h
     include/yy/scope_guard.h
     include/yy/settings.h
     include/yy/share_memory.h
     include/yy/signal_slot.h
+    include/yy/stop_watch.h
     include/yy/string.h
+    include/yy/sys_info.h
     include/yy/task_thread_pool.h
     include/yy/timer.h
     include/yy/serialize.h
     include/yy/struct_out_str.h
     include/yy/tree.h
     include/yy/triple_buffer.h
+    include/yy/url.h
     include/yy/uuid.h)
 
 # 动态/静态双模式（YYTOOLS_BUILD_SHARED，默认静态）。两种模式目标名都是
@@ -153,6 +178,11 @@ if(UNIX)
         # （<26 走 dlopen 兼容层）。动态库需要 DT_NEEDED libandroid.so；
         # 静态库经 --gc-sections 只保留被引用对象，不产生运行时依赖。
         target_link_libraries(yytools PRIVATE android)
+    endif()
+    # backtrace.cpp 用 dladdr 解析符号：QNX 的 libc 已内置 dladdr，其余
+    # UNIX 平台需显式链接 libdl（glibc<2.34 / Android 旧 NDK）。
+    if(NOT QNX AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
+        target_link_libraries(yytools PRIVATE ${CMAKE_DL_LIBS})
     endif()
 endif()
 

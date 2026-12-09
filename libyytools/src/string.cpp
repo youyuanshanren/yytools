@@ -26,6 +26,7 @@
 #include <sstream>
 #include <stdio.h>
 #include <string.h>
+#include <string_view>
 
 namespace yy {
 

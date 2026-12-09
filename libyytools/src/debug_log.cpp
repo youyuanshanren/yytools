@@ -23,6 +23,7 @@
 #include <chrono>
 #include <cstring>
 #include <ctime>
+#include <string_view>
 
 #include "yy/platform_compat.h"
 

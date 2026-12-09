@@ -13,6 +13,11 @@
 
 #include "crash_exit.h"
 
+#include <cstdio>
+#include <mutex>
+
+#include "yy/backtrace.h"
+
 #ifdef _WIN32
 #include <csignal>
 #include <windows.h>
@@ -65,6 +70,12 @@ CrashExit::CrashExit()
 
     auto abnormalExit = []( int32_t id )
     {
+        // 尽力打印调用栈，便于定位崩溃点（信号上下文中 dladdr/demangle 并非
+        // 严格异步信号安全，此处为诊断用途，失败也不影响后续退出流程）
+        std::fprintf( stderr, "crash: received signal %d, backtrace:\n", id );
+        yy::printBacktrace( stderr, 2 );
+        std::fflush( stderr );
+
         auto& crash = CrashExit::getCrashExit();
         crash.doWork( id );
         exit( id );
@@ -86,6 +97,12 @@ CrashExit::CrashExit()
     ::SetUnhandledExceptionFilter(
         []( EXCEPTION_POINTERS* ep ) -> LONG
         {
+            std::fprintf( stderr, "crash: SEH exception 0x%08lx, backtrace:\n",
+                          static_cast<unsigned long>(
+                              ep->ExceptionRecord->ExceptionCode ) );
+            yy::printBacktrace( stderr, 2 );
+            std::fflush( stderr );
+
             auto& crash = CrashExit::getCrashExit();
             crash.doWork(
                 static_cast<int32_t>( ep->ExceptionRecord->ExceptionCode ) );

@@ -1,0 +1,98 @@
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   yy::os::memInfo / diskFree / stdPath 使用演示
+ * @file    demo_sys_info.cpp
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-09
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+#include <cstdio>
+#include <string>
+
+#include "yy/fs.h"
+#include "yy/sys_info.h"
+
+namespace {
+
+/************************************************************************
+ * @brief   把字节数格式化为易读字符串
+ * @param   bytes 字节数
+ * @return  std::string 形如 "1.50 GiB"
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+std::string human( uint64_t bytes )
+{
+    static const char* units[] = { "B", "KiB", "MiB", "GiB", "TiB" };
+    double value = static_cast<double>( bytes );
+    size_t idx   = 0;
+    while ( value >= 1024.0 && idx < 4 )
+    {
+        value /= 1024.0;
+        ++idx;
+    }
+    char buf[ 64 ] = { 0 };
+    std::snprintf( buf, sizeof( buf ), "%.2f %s", value, units[ idx ] );
+    return buf;
+}
+
+}  // namespace
+
+int main()
+{
+    std::printf( "==== 内存信息 ====\n" );
+    const yy::os::MemInfo mi = yy::os::memInfo();
+    std::printf( "物理内存总量 : %s (%llu 字节)\n",
+                 human( mi.totalBytes ).c_str(),
+                 static_cast<unsigned long long>( mi.totalBytes ) );
+    std::printf( "可用内存     : %s\n", human( mi.availableBytes ).c_str() );
+    std::printf( "空闲内存     : %s\n", human( mi.freeBytes ).c_str() );
+    std::printf( "进程 RSS     : %s\n", human( mi.rssBytes ).c_str() );
+    std::printf( "交换区总量   : %s\n", human( mi.swapTotalBytes ).c_str() );
+    std::printf( "交换区可用   : %s\n", human( mi.swapFreeBytes ).c_str() );
+
+    if ( mi.totalBytes == 0 )
+    {
+        std::printf( "[警告] 未取到物理内存总量（当前平台可能不支持）\n" );
+    }
+
+    std::printf( "\n==== 磁盘剩余空间 ====\n" );
+    const yy::os::DiskSpace cwdSpace = yy::os::diskFree( "." );
+    std::printf( "当前目录 '.'      总量 %s / 空闲 %s / 可用 %s\n",
+                 human( cwdSpace.totalBytes ).c_str(),
+                 human( cwdSpace.freeBytes ).c_str(),
+                 human( cwdSpace.availableBytes ).c_str() );
+
+    yy::fs::TempDir tmp( "", "yytools_sysinfo_" );
+    if ( tmp.ok() )
+    {
+        const yy::os::DiskSpace tmpSpace = yy::os::diskFree( tmp.path() );
+        std::printf( "临时目录 %s\n", tmp.path().c_str() );
+        std::printf( "                  总量 %s / 空闲 %s / 可用 %s\n",
+                     human( tmpSpace.totalBytes ).c_str(),
+                     human( tmpSpace.freeBytes ).c_str(),
+                     human( tmpSpace.availableBytes ).c_str() );
+    }
+    else
+    {
+        std::printf( "[警告] 临时目录创建失败\n" );
+    }
+
+    std::printf( "\n==== 标准路径 ====\n" );
+    std::printf( "ConfigDir  : %s\n",
+                 yy::os::stdPath( yy::os::StdPath::ConfigDir ).c_str() );
+    std::printf( "DataDir    : %s\n",
+                 yy::os::stdPath( yy::os::StdPath::DataDir ).c_str() );
+    std::printf( "CacheDir   : %s\n",
+                 yy::os::stdPath( yy::os::StdPath::CacheDir ).c_str() );
+    std::printf( "RuntimeDir : %s\n",
+                 yy::os::stdPath( yy::os::StdPath::RuntimeDir ).c_str() );
+    std::printf( "HomeDir    : %s\n",
+                 yy::os::stdPath( yy::os::StdPath::HomeDir ).c_str() );
+
+    return 0;
+}

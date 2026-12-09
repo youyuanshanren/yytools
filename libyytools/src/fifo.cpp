@@ -18,6 +18,7 @@
 #ifndef _WIN32
 
 #include <atomic>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -106,7 +107,14 @@ bool CFifoWrite::send( const void* buff, uint32_t len ) const
         return false;
     }
 
-    write( _pdata->fd, buff, len );
+    // 管道写可能被对端关闭（EPIPE）或缓冲区阻塞，失败必须上报，
+    // 否则调用方会把"数据没送出去"误判为发送成功。
+    const ssize_t n = ::write( _pdata->fd, buff, len );
+    if ( n != static_cast<ssize_t>( len ) )
+    {
+        yyError( "CFifoWrite::send failed: %s", strerror( errno ) );
+        return false;
+    }
     return true;
 }
 
@@ -118,7 +126,12 @@ bool CFifoWrite::send( const std::string& buff ) const
         return false;
     }
 
-    write( _pdata->fd, buff.data(), buff.size() );
+    const ssize_t n = ::write( _pdata->fd, buff.data(), buff.size() );
+    if ( n != static_cast<ssize_t>( buff.size() ) )
+    {
+        yyError( "CFifoWrite::send failed: %s", strerror( errno ) );
+        return false;
+    }
     return true;
 }
 

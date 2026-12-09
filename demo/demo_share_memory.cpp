@@ -249,6 +249,14 @@ void demoSysvShm()
 {
     std::cout << "=== ShareMemory Demo (Sysv) ===\n" << std::endl;
 
+#if defined( __ANDROID__ ) || defined( __QNX__ ) || defined( __QNXNTO__ )
+    // System V 共享内存（shmget/shmat/shmctl）在 Android bionic 与 QNX 7.1
+    // 均不存在，库侧提供的是"不可用"桩（init 恒返回 nullptr），此处跳过。
+    std::cout << "[skip] System V shared memory is not supported on this platform"
+              << std::endl;
+    std::cout << "\n=== Sysv demo completed! ===\n" << std::endl;
+    return;
+#else
     const int kKey = 0x5944544D;  // "YDTM"
 
     yy::SysvShareMemory writer;
@@ -274,6 +282,7 @@ void demoSysvShm()
     reader.release();
 
     std::cout << "\n=== Sysv demo completed! ===\n" << std::endl;
+#endif
 }
 
 int main()

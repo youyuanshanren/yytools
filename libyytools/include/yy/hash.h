@@ -23,6 +23,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string>
 
 #include "yy/export.h"
@@ -305,5 +306,224 @@ private:
     std::string _digest;    ///< final() 缓存的摘要结果
     bool _finalized;        ///< 是否已收尾
 };
+
+namespace detail {
+
+/// 原始字节串 -> 小写十六进制字符串（头文件模板用，hash.cpp 另有同名内部函数）
+inline std::string hashToHex( const std::string& raw )
+{
+    static const char* kHexDigits = "0123456789abcdef";
+    std::string out;
+    out.reserve( raw.size() * 2 );
+    for ( size_t i = 0; i < raw.size(); ++i )
+    {
+        uint8_t c = static_cast<uint8_t>( raw[ i ] );
+        out.push_back( kHexDigits[ c >> 4 ] );
+        out.push_back( kHexDigits[ c & 0x0F ] );
+    }
+    return out;
+}
+
+}  // namespace detail
+
+/************************************************************************
+ * @brief   HMAC 密钥相关消息认证码（RFC 2104）
+ * @tparam  Hasher    底层哈希类（yy::Md5 / yy::Sha1 / yy::Sha256），
+ *                    须提供 reset()/update(data,len)/final()/digest(data,len)
+ *                    接口，且 kDigestSize 可静态获取
+ * @tparam  BlockSize 底层哈希的块大小（字节），MD5/SHA1/SHA256 均为 64
+ * @date    2026-12-09
+ * **********************************************************************
+ * @remarks
+ * 用法：
+ *   yy::HmacSha256 hmac( "secret", 6 );
+ *   hmac.update( "hello", 5 );
+ *   std::string hex = hmac.hex();
+ * 一次性：
+ *   yy::HmacSha256::hex( key, klen, data, dlen );
+ * 语义与 yy::Md5 一致：final() 缓存结果，final() 后再次 update() 以同一
+ * 密钥开始新一轮计算；reset() 更换密钥。
+ ************************************************************************/
+template <typename Hasher, size_t BlockSize = 64>
+class Hmac
+{
+public:
+    /// 摘要字节长度（等于底层哈希摘要长度）
+    static constexpr size_t kDigestSize = Hasher::kDigestSize;
+    /// hex 字符串长度
+    static constexpr size_t kHexSize = kDigestSize * 2;
+
+    /************************************************************************
+     * @brief   默认构造：未设置密钥，使用前需先调用 reset(key, klen)
+     **********************************************************************/
+    Hmac() = default;
+
+    /************************************************************************
+     * @brief   构造并指定密钥（等价于构造后立即 reset(key, klen)）
+     * @param   key 密钥数据指针
+     * @param   klen 密钥字节长度
+     **********************************************************************/
+    Hmac( const void* key, size_t klen )
+    {
+        reset( key, klen );
+    }
+
+    /************************************************************************
+     * @brief   复位并指定新密钥，可重新开始一轮 HMAC 计算
+     * @param   key 密钥数据指针（nullptr 或 klen 为 0 视为空密钥）
+     * @param   klen 密钥字节长度
+     **********************************************************************
+     * @remarks
+     * 密钥长于块大小时先经底层哈希压缩到块大小以内（RFC 2104 §2）
+     ************************************************************************/
+    void reset( const void* key, size_t klen )
+    {
+        _digest.clear();
+        _finalized = false;
+        _hasKey    = true;
+
+        uint8_t k[ BlockSize ];
+        memset( k, 0, BlockSize );
+        if ( klen > BlockSize )
+        {
+            std::string d = Hasher::digest( key, klen );
+            memcpy( k, d.data(), d.size() );
+        }
+        else if ( key != nullptr && klen > 0 )
+        {
+            memcpy( k, key, klen );
+        }
+        for ( size_t i = 0; i < BlockSize; ++i )
+        {
+            _ipad[ i ] = k[ i ] ^ 0x36;
+            _opad[ i ] = k[ i ] ^ 0x5c;
+        }
+        _inner.reset();
+        _inner.update( _ipad, BlockSize );
+    }
+
+    /************************************************************************
+     * @brief   灌入待认证数据，可分任意多次调用（流式）
+     * @param   data 数据指针（nullptr 或 len 为 0 时忽略）
+     * @param   len 数据字节长度
+     **********************************************************************
+     * @remarks
+     * final() 之后再次调用 update() 会以同一密钥自动开始新一轮计算
+     ************************************************************************/
+    void update( const void* data, size_t len )
+    {
+        if ( !_hasKey || data == nullptr || len == 0 )
+        {
+            return;
+        }
+        if ( _finalized )
+        {
+            // 上一轮已收尾：内层哈希需重新用 ipad 打底
+            _inner.reset();
+            _inner.update( _ipad, BlockSize );
+            _finalized = false;
+        }
+        _inner.update( data, len );
+    }
+
+    /************************************************************************
+     * @brief   结束本轮计算，返回原始 HMAC 摘要字节串
+     * @return  std::string 原始摘要字节串（长度 = kDigestSize）
+     **********************************************************************
+     * @remarks
+     * 结果会被缓存，重复调用返回同一结果
+     ************************************************************************/
+    std::string final()
+    {
+        if ( !_hasKey )
+        {
+            _digest.clear();
+            _finalized = true;
+            return _digest;
+        }
+        if ( !_finalized )
+        {
+            // 内层摘要 = H(ipad ‖ message)
+            std::string inner_digest = _inner.final();
+            // 外层摘要 = H(opad ‖ 内层摘要)
+            Hasher outer;
+            outer.update( _opad, BlockSize );
+            outer.update( inner_digest.data(), inner_digest.size() );
+            _digest    = outer.final();
+            _finalized = true;
+        }
+        return _digest;
+    }
+
+    /************************************************************************
+     * @brief   结束本轮计算，返回小写十六进制摘要字符串
+     * @return  std::string 小写 hex 字符串（长度 = kHexSize）
+     **********************************************************************/
+    std::string hex()
+    {
+        return detail::hashToHex( final() );
+    }
+
+    /************************************************************************
+     * @brief   一次性计算原始 HMAC 摘要
+     * @param   key 密钥数据指针
+     * @param   klen 密钥字节长度
+     * @param   data 待认证数据指针
+     * @param   dlen 待认证数据字节长度
+     * @return  std::string 原始摘要字节串
+     **********************************************************************/
+    static std::string digest( const void* key,
+                               size_t klen,
+                               const void* data,
+                               size_t dlen )
+    {
+        Hmac h;
+        h.reset( key, klen );
+        h.update( data, dlen );
+        return h.final();
+    }
+
+    /************************************************************************
+     * @brief   一次性计算小写十六进制 HMAC 摘要
+     * @param   key 密钥数据指针
+     * @param   klen 密钥字节长度
+     * @param   data 待认证数据指针
+     * @param   dlen 待认证数据字节长度
+     * @return  std::string 小写 hex 字符串
+     **********************************************************************/
+    static std::string hex( const void* key,
+                            size_t klen,
+                            const void* data,
+                            size_t dlen )
+    {
+        return detail::hashToHex( digest( key, klen, data, dlen ) );
+    }
+
+    /************************************************************************
+     * @brief   便捷重载：以 std::string 传密钥与数据，一次性算 hex
+     * @param   key 密钥
+     * @param   data 待认证数据
+     * @return  std::string 小写 hex 字符串
+     **********************************************************************/
+    static std::string hex( const std::string& key, const std::string& data )
+    {
+        return hex( key.data(), key.size(), data.data(), data.size() );
+    }
+
+private:
+    Hasher _inner;                 ///< 内层哈希器（ipad 打底后灌入消息）
+    uint8_t _ipad[ BlockSize ] {}; ///< 内层填充块（key ⊕ 0x36）
+    uint8_t _opad[ BlockSize ] {}; ///< 外层填充块（key ⊕ 0x5c）
+    std::string _digest;           ///< final() 缓存的摘要结果
+    bool _finalized { false };     ///< 是否已收尾
+    bool _hasKey { false };        ///< 是否已设置密钥
+};
+
+/// HMAC-MD5（RFC 2104）
+using HmacMd5 = Hmac<Md5>;
+/// HMAC-SHA1（RFC 2202）
+using HmacSha1 = Hmac<Sha1>;
+/// HMAC-SHA256（RFC 4231）
+using HmacSha256 = Hmac<Sha256>;
 
 }  // namespace yy

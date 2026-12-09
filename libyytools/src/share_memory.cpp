@@ -365,6 +365,64 @@ void SysvShareMemory::release()
 
 #endif  // YY_HAS_SYSV_SHM
 
+#ifndef YY_HAS_SYSV_SHM
+//==============================================================
+// SysvShareMemory —— Android / QNX 不可用桩实现
+//==============================================================
+// System V 共享内存（shmget/shmat/shmctl）在 Android bionic 与 QNX 7.1
+// 均不存在。头文件里 SysvShareMemory 的声明是跨平台无条件的，若这里不提供
+// 实现，任何引用该类的调用方都会在链接期报 undefined symbol（Android 上
+// demo_share_memory 即因此链接失败）。
+//
+// 这里给出"不可用"桩：init 恒返回 nullptr（调用方按初始化失败处理），
+// 其余接口返回安全默认值，保证链接通过且行为可预期。
+
+struct SysvShareMemoryData
+{
+    int _key      = 0;
+    int _shmid    = -1;
+    bool _bCreate = false;
+    size_t _buffSize = 0;
+};
+
+SysvShareMemory::SysvShareMemory()
+    : DATA_NEW_UNIQUE( SysvShareMemory )
+{
+}
+
+SysvShareMemory::~SysvShareMemory() = default;
+
+void* SysvShareMemory::init( int key, size_t size )
+{
+    yyError( "SysvShareMemory: System V shared memory is not supported on this platform" );
+    _pdata->_key      = key;
+    _pdata->_buffSize = size;
+    return nullptr;
+}
+
+int SysvShareMemory::getShmid() const
+{
+    return _pdata->_shmid;
+}
+
+int SysvShareMemory::getKey() const
+{
+    return _pdata->_key;
+}
+
+bool SysvShareMemory::isCreate() const
+{
+    return _pdata->_bCreate;
+}
+
+void SysvShareMemory::release()
+{
+    _pdata->_key      = 0;
+    _pdata->_buffSize = 0;
+}
+
+#endif  // !YY_HAS_SYSV_SHM
+
 //==============================================================================
 // 匿名共享内存公共工具
 //==============================================================================
@@ -1077,7 +1135,12 @@ bool ShmFdTransfer::sendFd( int connFd, int fd )
     msg.msg_iov        = &iov;
     msg.msg_iovlen     = 1;
     msg.msg_control    = ctrl.buf;
-    msg.msg_controllen = sizeof( ctrl.buf );
+    // 发送端 msg_controllen 必须是实际控制消息长度（CMSG_SPACE），不能填
+    // 缓冲区大小：Linux 的 sendmsg 会校验 controllen 与实际 CMSG 长度是否
+    // 匹配，偏大直接返回 EINVAL，导致 fd 传递静默失败。
+    // 数组 ctrl 仍用固定 64 字节（QNX 的 CMSG_SPACE 非整数常量表达式，
+    // 不能作数组边界）；CMSG_SPACE 是运行时表达式，用作 controllen 无此限制。
+    msg.msg_controllen = CMSG_SPACE( sizeof( int ) );
 
     auto* cmsg       = CMSG_FIRSTHDR( &msg );
     cmsg->cmsg_level = SOL_SOCKET;
