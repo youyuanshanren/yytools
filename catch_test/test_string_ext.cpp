@@ -12,11 +12,11 @@
  ************************************************************************/
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "yy/string.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 TEST_CASE( "string find test" )

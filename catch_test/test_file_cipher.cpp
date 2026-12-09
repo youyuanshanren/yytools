@@ -20,7 +20,6 @@
 #include "yy/file_cipher.h"
 #include "yy/hash.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 namespace {

@@ -22,7 +22,6 @@
 #include "yy/loop_task_queue.h"
 
 #define DEFINE_MOD_NAME "test_loop_task_queue"
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std::chrono_literals;

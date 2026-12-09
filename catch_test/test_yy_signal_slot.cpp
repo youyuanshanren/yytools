@@ -21,7 +21,6 @@
 #include "yy/signal_slot.h"
 #include "yy/task_thread_pool.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std;

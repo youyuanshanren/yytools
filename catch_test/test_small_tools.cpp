@@ -11,6 +11,7 @@
  * @remarks
  ************************************************************************/
 
+#include <cstring>
 #include <functional>
 #include <set>
 #include <string>
@@ -23,7 +24,6 @@
 #include "yy/uuid.h"
 #include "yy/version.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 TEST_CASE( "scope guard test" )
@@ -281,4 +281,44 @@ TEST_CASE( "version compare test" )
     CHECK( yy::Version::compare( a, b ) < 0 );
     CHECK( yy::Version::compare( b, a ) > 0 );
     CHECK( yy::Version::compare( a, c ) == 0 );
+}
+
+TEST_CASE( "secure random bytes" )
+{
+    // 能成功填满缓冲区
+    unsigned char buf[ 64 ] = { 0 };
+    CHECK( yy::secureRandomBytes( buf, sizeof( buf ) ) );
+
+    // 不为全零（极小概率全零，忽略），且两次生成不同
+    unsigned char buf2[ 64 ] = { 0 };
+    CHECK( yy::secureRandomBytes( buf2, sizeof( buf2 ) ) );
+    bool all_zero = true;
+    for ( unsigned char v : buf )
+    {
+        if ( v != 0 )
+        {
+            all_zero = false;
+            break;
+        }
+    }
+    CHECK_FALSE( all_zero );
+    CHECK( std::memcmp( buf, buf2, sizeof( buf ) ) != 0 );
+
+    // 边界：0 长度返回 true，nullptr 返回 false
+    CHECK( yy::secureRandomBytes( nullptr, 0 ) );
+    CHECK_FALSE( yy::secureRandomBytes( nullptr, 16 ) );
+
+    // 非 4 对齐长度也能正确填满（验证剩余字节拷贝）
+    unsigned char odd[ 13 ] = { 0 };
+    CHECK( yy::secureRandomBytes( odd, sizeof( odd ) ) );
+    bool odd_zero = true;
+    for ( unsigned char v : odd )
+    {
+        if ( v != 0 )
+        {
+            odd_zero = false;
+            break;
+        }
+    }
+    CHECK_FALSE( odd_zero );
 }

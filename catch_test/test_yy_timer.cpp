@@ -17,7 +17,6 @@
 #include "yy/debug_simple.h"
 #include "yy/timer.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std;

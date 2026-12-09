@@ -16,7 +16,6 @@
 
 #include "yy/json.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 TEST_CASE( "json parse and dump roundtrip" )

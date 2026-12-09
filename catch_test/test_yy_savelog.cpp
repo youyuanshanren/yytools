@@ -16,7 +16,6 @@
 #define DEFINE_MOD_NAME "test_savelog"
 #include "yy/debug_log.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std;

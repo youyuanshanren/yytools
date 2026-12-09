@@ -14,7 +14,6 @@
 
 #include "yy/base64.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 TEST_CASE( "base64 encode RFC 4648 test vectors (with padding)" )

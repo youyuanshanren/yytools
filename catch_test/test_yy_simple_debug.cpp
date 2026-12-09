@@ -13,7 +13,6 @@
 
 #include "yy/debug_simple.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 void testSimple()

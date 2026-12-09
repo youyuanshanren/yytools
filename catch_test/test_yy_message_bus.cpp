@@ -28,7 +28,6 @@
 #include "yy/message_bus.h"
 
 #define DEFINE_MOD_NAME "test_message_bus"
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std::chrono_literals;

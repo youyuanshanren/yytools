@@ -12,7 +12,6 @@
  ************************************************************************/
 #include "yy/hash.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 TEST_CASE( "md5 standard vectors (RFC 1321)" )

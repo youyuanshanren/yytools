@@ -19,7 +19,6 @@
 #include "yy/fs.h"
 #include "yy/os.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace yy;

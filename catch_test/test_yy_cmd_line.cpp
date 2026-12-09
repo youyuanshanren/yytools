@@ -13,7 +13,6 @@
 
 #include "yy/cmd_line.h"
 
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace std;

@@ -28,7 +28,6 @@
 #include "yy/frame_pool.h"
 
 #define DEFINE_MOD_NAME "test_frame_pool"
-#define CATCH_CONFIG_MAIN
 #include "catch.hpp"
 
 using namespace yy;
