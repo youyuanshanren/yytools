@@ -12,7 +12,7 @@
  * 演示内容：
  * 1. MD5 / SHA1 / SHA256 标准测试向量；
  * 2. 流式分段 update 与一次性摘要结果一致性；
- * 3. Base64 RFC 4648 标准向量编解码往返；
+ * 3. Base64 / Base64url / Base32 RFC 4648 标准向量编解码往返；
  * 4. 约 10MB 临时文件的 encrypt/decrypt 往返（含进度回调）。
  ************************************************************************/
 #include <cstdio>
@@ -116,9 +116,34 @@ int main()
     }
 
     // ---------------------------------------------------------------
-    // 测试4: 约 10MB 文件加解密往返
+    // 测试4: Base64url / Base32 编解码
     // ---------------------------------------------------------------
-    std::cout << "\n[Test 4] FileCipher roundtrip on ~10MB temp file"
+    std::cout << "\n[Test 4] Base64url / Base32" << std::endl;
+    const char* u_plain[]  = { "", "f", "fo", "foo", "foob", "fooba", "foobar" };
+    const char* u_expect[] = { "",       "Zg",      "Zm8",     "Zm9v",
+                               "Zm9vYg", "Zm9vYmE", "Zm9vYmFy" };
+    const char* b32_expect[] = { "",           "MY======",       "MZXQ====",
+                                 "MZXW6===",   "MZXW6YQ=",      "MZXW6YTB",
+                                 "MZXW6YTBOI======" };
+    for ( size_t i = 0; i < 7; ++i )
+    {
+        const size_t len = strlen( u_plain[ i ] );
+        const std::string u  = yy::base64UrlEncode( u_plain[ i ], len );
+        const std::string b  = yy::base32Encode( u_plain[ i ], len );
+        std::string u_dec, b_dec;
+        const bool u_ok = yy::base64UrlDecode( u, u_dec );
+        const bool b_ok = yy::base32Decode( b, b_dec );
+        std::cout << "  \"" << u_plain[ i ] << "\" -> url \"" << u
+                  << "\" (" << ( u == u_expect[ i ] && u_ok ? "OK" : "FAIL" )
+                  << ") / base32 \"" << b << "\" ("
+                  << ( b == b32_expect[ i ] && b_ok ? "OK" : "FAIL" ) << ")"
+                  << std::endl;
+    }
+
+    // ---------------------------------------------------------------
+    // 测试5: 约 10MB 文件加解密往返
+    // ---------------------------------------------------------------
+    std::cout << "\n[Test 5] FileCipher roundtrip on ~10MB temp file"
               << std::endl;
     const size_t kFileSize   = 10 * 1024 * 1024;
     const char* plain_path   = "yy_demo_plain.bin";

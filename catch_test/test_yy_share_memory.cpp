@@ -154,9 +154,18 @@ int main( int argc, const char* argv[] )
 
     yyInfo( gbWriter ? "current writer!" : "current reader!" );
 
+#if defined( __ANDROID__ ) || defined( __QNX__ ) || defined( __QNXNTO__ )
+    // Android bionic 与 QNX 都没有可用的 System V 共享内存（Android 侧
+    // SysvShareMemory::init 是恒定返回 nullptr 的桩），而本文件的全部用例
+    // 都依赖 main 里预建的共享段。平台不支持时整体跳过，避免把"环境缺失"
+    // 报成测试失败（见 docs/yytools已实现模块.md 的平台矩阵）。
+    yyInfo( "System V shared memory not available on this platform, skip" );
+    return 0;
+#endif
+
 #if defined( __ANDROID__ ) || defined( _WIN32 )
-    // Android bionic 不支持 POSIX shm_open；Windows 无 shm_open，
-    // 两端都退化为 SysV 共享内存（Windows 内部走命名文件映射）
+    // Android 上面已提前返回（SysvShareMemory 只是为通过编译而保留的桩）；
+    // Windows 无 shm_open，SysvShareMemory 内部走命名文件映射。
     SysvShareMemory shareM;
     shmptr = (char*)shareM.init( std::atoi( MEM_KEY ), SIZE );
 #else

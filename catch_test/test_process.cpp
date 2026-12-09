@@ -11,9 +11,12 @@
  * **********************************************************************
  * @remarks
  ************************************************************************/
+#include <cstdio>
 #include <string>
 
+#include "yy/os.h"
 #include "yy/process.h"
+#include "yy/string.h"
 
 #include "catch.hpp"
 
@@ -101,3 +104,85 @@ TEST_CASE( "terminate then wait" )
     REQUIRE( p.waitForFinished( 3000 ) );
     CHECK_FALSE( p.isRunning() );
 }
+
+#ifndef _WIN32
+TEST_CASE( "child process environment override via setEnvironment" )
+{
+    yy::Process p;
+    p.setEnvironment( { { "YY_TEST_FOO", "bar baz" },
+                        { "YY_TEST_NUM", "42" } } );
+    REQUIRE( p.start( "sh", { "-c", "echo $YY_TEST_FOO; echo $YY_TEST_NUM" } ) );
+    REQUIRE( p.waitForFinished( 5000 ) );
+    CHECK( p.exitCode() == 0 );
+    CHECK( p.readAllStdout() == "bar baz\n42\n" );
+}
+
+TEST_CASE( "child process environment cleared" )
+{
+    REQUIRE( yy::os::envSet( "YY_TEST_INHERIT", "should-vanish" ) );
+
+    yy::Process p;
+    p.clearEnvironment();
+    p.setEnvironment( { { "YY_TEST_ONLY", "kept" } } );
+    REQUIRE( p.start( "sh", { "-c", "echo [$YY_TEST_INHERIT][$YY_TEST_ONLY]" } ) );
+    REQUIRE( p.waitForFinished( 5000 ) );
+    const std::string out = p.readAllStdout();
+    CHECK( out.find( "should-vanish" ) == std::string::npos );
+    CHECK( out.find( "[][kept]" ) != std::string::npos );
+}
+
+TEST_CASE( "ProcessOptions::environment merges with pending environment" )
+{
+    yy::Process p;
+    p.setEnvironment( { { "YY_TEST_A", "1" } } );
+
+    yy::ProcessOptions opts;
+    opts.environment[ "YY_TEST_B" ] = "2";
+    REQUIRE( p.start( "sh", { "-c", "echo $YY_TEST_A$YY_TEST_B" }, opts ) );
+    REQUIRE( p.waitForFinished( 5000 ) );
+    CHECK( p.readAllStdout() == "12\n" );
+}
+
+TEST_CASE( "setWorkingDir applies to subsequent start" )
+{
+    yy::Process p;
+    p.setWorkingDir( "/tmp" );
+    REQUIRE( p.start( "sh", { "-c", "pwd" } ) );
+    REQUIRE( p.waitForFinished( 5000 ) );
+    CHECK( p.readAllStdout().find( "/tmp" ) != std::string::npos );
+}
+
+TEST_CASE( "startDetached spawns a process that outlives the call" )
+{
+    const std::string marker =
+        "/tmp/yy_detached_" + std::to_string( yy::os::pid() ) + ".txt";
+    std::remove( marker.c_str() );
+
+    yy::Process p;
+    // 用 shellQuote 保证路径/命令拼接安全
+    const std::string script =
+        "sleep 0.2; echo done > " + yy::shellQuote( marker );
+    REQUIRE( p.startDetached( "sh", { "-c", script } ) );
+
+    bool written = false;
+    for ( int i = 0; i < 100 && !written; ++i )
+    {
+        yy::os::sleepMs( 50 );
+        FILE* fp = std::fopen( marker.c_str(), "rb" );
+        if ( fp != nullptr )
+        {
+            std::fclose( fp );
+            written = true;
+        }
+    }
+    CHECK( written );
+    std::remove( marker.c_str() );
+}
+
+TEST_CASE( "startDetached with nonexistent program still returns true" )
+{
+    // 脱离会话后无法回报 exec 失败，接口约定"派生成功即 true"
+    yy::Process p;
+    CHECK( p.startDetached( "no_such_binary_xyz_12345", {} ) );
+}
+#endif

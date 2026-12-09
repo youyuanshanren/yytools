@@ -147,12 +147,8 @@ TEST_CASE( "mpmc correctness" )
                                     }
                                 } );
     }
-    for ( auto& t : producers )
-    {
-        t.join();
-    }
-    q.close();  // 生产完毕后关闭，消费者排空后退出
-
+    // 消费者必须与生产者并发运行：队列容量只有 64，
+    // 若先 join 生产者再启动消费者，生产者填满队列后会永久阻塞。
     std::set<int> received;
     std::mutex set_mtx;
     std::vector<std::thread> consumers;
@@ -168,6 +164,11 @@ TEST_CASE( "mpmc correctness" )
                                     }
                                 } );
     }
+    for ( auto& t : producers )
+    {
+        t.join();
+    }
+    q.close();  // 生产完毕后关闭，消费者排空后退出
     for ( auto& t : consumers )
     {
         t.join();

@@ -103,6 +103,10 @@ TEST_CASE( "encoding detect file test" )
     std::remove( tmp_bom );
 }
 
+// Android bionic 不提供 iconv，GBK / UTF-16 转码明确返回 false（见
+// docs/yytools已实现模块.md 的平台矩阵），因此这两个跨码页用例只在
+// 有 iconv 的平台（Linux / QNX / Windows）上执行。
+#if !defined( __ANDROID__ )
 TEST_CASE( "encoding convert gbk utf8 test" )
 {
     using namespace yy;
@@ -154,6 +158,7 @@ TEST_CASE( "encoding convert utf16 test" )
         convert( out, back, TextEncoding::UTF16BE, TextEncoding::UTF8, &err ) );
     CHECK( back == src );
 }
+#endif  // !__ANDROID__
 
 TEST_CASE( "encoding convert latin1 utf8 test" )
 {

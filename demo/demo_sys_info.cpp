@@ -10,10 +10,13 @@
  * **********************************************************************
  * @remarks
  ************************************************************************/
+#include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "yy/fs.h"
+#include "yy/os.h"
 #include "yy/sys_info.h"
 
 namespace {
@@ -93,6 +96,34 @@ int main()
                  yy::os::stdPath( yy::os::StdPath::RuntimeDir ).c_str() );
     std::printf( "HomeDir    : %s\n",
                  yy::os::stdPath( yy::os::StdPath::HomeDir ).c_str() );
+
+    std::printf( "\n==== 进程判活 / 进程列表 ====\n" );
+    const int64_t self = yy::os::pid();
+    std::printf( "本进程 pid=%lld，isProcessAlive=%d（期望 1）\n",
+                 static_cast<long long>( self ),
+                 yy::os::isProcessAlive( self ) ? 1 : 0 );
+    std::printf( "pid=999999999 存活=%d（期望 0）\n",
+                 yy::os::isProcessAlive( 999999999 ) ? 1 : 0 );
+
+    const std::vector<yy::os::ProcEntry> procs = yy::os::listProcesses();
+    std::printf( "共 %zu 个进程，列出前 10 项：\n", procs.size() );
+    size_t shown = 0;
+    for ( const auto& e : procs )
+    {
+        if ( shown++ >= 10 )
+        {
+            break;
+        }
+        std::string cmd = e.cmdline;
+        if ( cmd.size() > 60 )
+        {
+            cmd = cmd.substr( 0, 57 ) + "...";
+        }
+        std::printf( "  pid=%-7lld ppid=%-7lld %-18s %s\n",
+                     static_cast<long long>( e.pid ),
+                     static_cast<long long>( e.ppid ), e.name.c_str(),
+                     cmd.c_str() );
+    }
 
     return 0;
 }

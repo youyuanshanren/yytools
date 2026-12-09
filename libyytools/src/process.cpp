@@ -14,8 +14,10 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <thread>
+#include <vector>
 
 #if defined( _WIN32 )
 #ifndef WIN32_LEAN_AND_MEAN
@@ -31,6 +33,39 @@
 #endif
 
 namespace yy {
+
+namespace {
+
+/************************************************************************
+ * @brief   合并"累积选项"与本次 start() 传入的选项
+ * @param   pending setEnvironment/clearEnvironment/setWorkingDir 累积项
+ * @param   opts 本次调用显式传入的选项（非默认值优先）
+ * @return  ProcessOptions 生效选项
+ ************************************************************************/
+ProcessOptions mergeOptions( const ProcessOptions& pending,
+                            const ProcessOptions& opts )
+{
+    ProcessOptions eff = pending;
+    if ( !opts.workingDir.empty() )
+    {
+        eff.workingDir = opts.workingDir;
+    }
+    if ( opts.mergeStderr )
+    {
+        eff.mergeStderr = true;
+    }
+    if ( opts.clearEnvironment )
+    {
+        eff.clearEnvironment = true;
+    }
+    for ( const auto& kv : opts.environment )
+    {
+        eff.environment[ kv.first ] = kv.second;
+    }
+    return eff;
+}
+
+}  // namespace
 
 #if defined( _WIN32 )
 
@@ -84,6 +119,65 @@ std::string winQuoteArg( const std::string& a )
     return out;
 }
 
+/// ASCII 转大写（Windows 环境变量名不区分大小写，统一大写后去重）
+std::string asciiUpper( const std::string& s )
+{
+    std::string out( s );
+    for ( auto& c : out )
+    {
+        if ( c >= 'a' && c <= 'z' )
+        {
+            c = static_cast<char>( c - 'a' + 'A' );
+        }
+    }
+    return out;
+}
+
+/************************************************************************
+ * @brief   构造 CreateProcess 所需的 ANSI 环境块（双 NUL 结尾）
+ * @param   opts 生效选项
+ * @return  std::vector<char> 环境块；仅含结尾 NUL 表示空环境
+ ************************************************************************/
+std::vector<char> buildWindowsEnvBlock( const ProcessOptions& opts )
+{
+    std::map<std::string, std::string> env;
+    if ( !opts.clearEnvironment )
+    {
+        LPCH cur = ::GetEnvironmentStringsA();
+        if ( cur != nullptr )
+        {
+            for ( LPCH p = cur; *p != '\0'; )
+            {
+                const std::string entry( p );
+                p += entry.size() + 1;
+                const size_t eq = entry.find( '=' );
+                if ( eq == std::string::npos || eq == 0 )
+                {
+                    continue;  // 跳过 "=C:=..." 之类的隐藏变量
+                }
+                env[ asciiUpper( entry.substr( 0, eq ) ) ] =
+                    entry.substr( eq + 1 );
+            }
+            ::FreeEnvironmentStringsA( cur );
+        }
+    }
+    for ( const auto& kv : opts.environment )
+    {
+        env[ asciiUpper( kv.first ) ] = kv.second;
+    }
+
+    std::vector<char> block;
+    for ( const auto& kv : env )
+    {
+        block.insert( block.end(), kv.first.begin(), kv.first.end() );
+        block.push_back( '=' );
+        block.insert( block.end(), kv.second.begin(), kv.second.end() );
+        block.push_back( '\0' );
+    }
+    block.push_back( '\0' );
+    return block;
+}
+
 }  // namespace
 
 Process::Process()  = default;
@@ -93,8 +187,9 @@ bool Process::start( const std::string& program,
                      const std::vector<std::string>& args,
                      const ProcessOptions& opts )
 {
+    const ProcessOptions eff = mergeOptions( _pending, opts );
     _p                = std::make_unique<Impl>();
-    _p->mergeStderr   = opts.mergeStderr;
+    _p->mergeStderr   = eff.mergeStderr;
 
     // 命令行：program + 各参数（带引号）
     std::string cmd = winQuoteArg( program );
@@ -116,7 +211,7 @@ bool Process::start( const std::string& program,
         return false;
     }
     SetHandleInformation( outRd, HANDLE_FLAG_INHERIT, 0 );  // 父端不继承
-    if ( !opts.mergeStderr )
+    if ( !eff.mergeStderr )
     {
         if ( !CreatePipe( &errRd, &errWr, &sa, 0 ) )
         {
@@ -132,23 +227,26 @@ bool Process::start( const std::string& program,
     si.dwFlags    = STARTF_USESTDHANDLES;
     si.hStdInput  = GetStdHandle( STD_INPUT_HANDLE );
     si.hStdOutput = outWr;
-    si.hStdError  = opts.mergeStderr ? outWr : errWr;
+    si.hStdError  = eff.mergeStderr ? outWr : errWr;
 
     PROCESS_INFORMATION pi {};
     std::vector<char> cmdBuf( cmd.begin(), cmd.end() );
     cmdBuf.push_back( '\0' );
 
+    std::vector<char> envBlock = buildWindowsEnvBlock( eff );
+    const bool useEnv = eff.clearEnvironment || !eff.environment.empty();
+
     BOOL ok = CreateProcessA( nullptr, cmdBuf.data(), nullptr, nullptr, TRUE, 0,
-                              nullptr,
-                              opts.workingDir.empty() ? nullptr
-                                                       : opts.workingDir.c_str(),
+                              useEnv ? envBlock.data() : nullptr,
+                              eff.workingDir.empty() ? nullptr
+                                                     : eff.workingDir.c_str(),
                               &si, &pi );
     CloseHandle( outWr );
-    if ( !opts.mergeStderr ) CloseHandle( errWr );
+    if ( !eff.mergeStderr ) CloseHandle( errWr );
     if ( !ok )
     {
         CloseHandle( outRd );
-        if ( !opts.mergeStderr ) CloseHandle( errRd );
+        if ( !eff.mergeStderr ) CloseHandle( errRd );
         _p.reset();
         return false;
     }
@@ -157,10 +255,45 @@ bool Process::start( const std::string& program,
     _p->pid        = pi.dwProcessId;
 
     _p->readerOut = std::thread( winReaderLoop, outRd, &_p->outBuf );
-    if ( !opts.mergeStderr )
+    if ( !eff.mergeStderr )
     {
         _p->readerErr = std::thread( winReaderLoop, errRd, &_p->errBuf );
     }
+    return true;
+}
+
+bool Process::startDetached( const std::string& program,
+                             const std::vector<std::string>& args )
+{
+    const ProcessOptions eff = _pending;
+
+    std::string cmd = winQuoteArg( program );
+    for ( const auto& a : args )
+    {
+        cmd.push_back( ' ' );
+        cmd += winQuoteArg( a );
+    }
+    std::vector<char> cmdBuf( cmd.begin(), cmd.end() );
+    cmdBuf.push_back( '\0' );
+
+    std::vector<char> envBlock = buildWindowsEnvBlock( eff );
+    const bool useEnv = eff.clearEnvironment || !eff.environment.empty();
+
+    STARTUPINFOA si {};
+    si.cb = sizeof( si );
+    PROCESS_INFORMATION pi {};
+    // DETACHED_PROCESS：不继承控制台；不创建管道，父进程立即返回
+    const DWORD flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP;
+    const BOOL ok = CreateProcessA(
+        nullptr, cmdBuf.data(), nullptr, nullptr, FALSE, flags,
+        useEnv ? envBlock.data() : nullptr,
+        eff.workingDir.empty() ? nullptr : eff.workingDir.c_str(), &si, &pi );
+    if ( !ok )
+    {
+        return false;
+    }
+    CloseHandle( pi.hThread );
+    CloseHandle( pi.hProcess );
     return true;
 }
 
@@ -279,6 +412,28 @@ void posixReaderLoop( int fd, std::string* out )
     ::close( fd );
 }
 
+/************************************************************************
+ * @brief   在 fork 后的子进程中套用环境变量设置（exec 前调用）
+ * @param   opts 生效选项
+ ************************************************************************/
+void applyChildEnvironment( const ProcessOptions& opts )
+{
+    if ( opts.clearEnvironment )
+    {
+#if defined( __ANDROID__ ) || defined( __linux__ )
+        ::clearenv();
+#else
+        // QNX 等 libc 不保证提供 clearenv：直接置空环境表
+        extern char** environ;
+        environ = nullptr;
+#endif
+    }
+    for ( const auto& kv : opts.environment )
+    {
+        ::setenv( kv.first.c_str(), kv.second.c_str(), 1 );
+    }
+}
+
 }  // namespace
 
 Process::Process()  = default;
@@ -311,8 +466,9 @@ bool Process::start( const std::string& program,
                      const std::vector<std::string>& args,
                      const ProcessOptions& opts )
 {
+    const ProcessOptions eff = mergeOptions( _pending, opts );
     _p              = std::make_unique<Impl>();
-    _p->mergeStderr = opts.mergeStderr;
+    _p->mergeStderr = eff.mergeStderr;
 
     int outPipe[ 2 ] = { -1, -1 };
     int errPipe[ 2 ] = { -1, -1 };
@@ -323,7 +479,7 @@ bool Process::start( const std::string& program,
         _p.reset();
         return false;
     }
-    bool needErr = !opts.mergeStderr;
+    bool needErr = !eff.mergeStderr;
     if ( needErr && ::pipe2( errPipe, O_CLOEXEC ) != 0 )
     {
         ::close( outPipe[ 0 ] );
@@ -383,7 +539,8 @@ bool Process::start( const std::string& program,
         // 导致 waitForFinished(timeoutMs) 永远看不到"仍在运行"，超时机制失效。
         ::close( failPipe[ 0 ] );
 
-        if ( !opts.workingDir.empty() && ::chdir( opts.workingDir.c_str() ) != 0 )
+        if ( !eff.workingDir.empty()
+             && ::chdir( eff.workingDir.c_str() ) != 0 )
         {
             int e = errno;
             // 错误回传通道：写失败已无可挽回（父进程将看到 EOF 并按 exec 失败处理），
@@ -393,6 +550,9 @@ bool Process::start( const std::string& program,
             static_cast<void>( wn );
             ::_exit( 127 );
         }
+
+        // 环境变量必须在 exec 前套用（清空 / 追加）
+        applyChildEnvironment( eff );
 
         std::vector<char*> argv;
         argv.reserve( args.size() + 2 );
@@ -439,6 +599,62 @@ bool Process::start( const std::string& program,
         _p->readerErr = std::thread( posixReaderLoop, errPipe[ 0 ], &_p->errBuf );
     }
     return true;
+}
+
+bool Process::startDetached( const std::string& program,
+                             const std::vector<std::string>& args )
+{
+    const ProcessOptions eff = _pending;
+
+    // double-fork：中间进程立即退出，孙进程被 init 收养，不产生僵尸
+    const pid_t mid = ::fork();
+    if ( mid < 0 )
+    {
+        return false;
+    }
+    if ( mid == 0 )
+    {
+        const pid_t pid = ::fork();
+        if ( pid != 0 )
+        {
+            ::_exit( pid < 0 ? 127 : 0 );
+        }
+        ::setsid();
+        const int fd = ::open( "/dev/null", O_RDWR );
+        if ( fd >= 0 )
+        {
+            ::dup2( fd, STDIN_FILENO );
+            ::dup2( fd, STDOUT_FILENO );
+            ::dup2( fd, STDERR_FILENO );
+            if ( fd > STDERR_FILENO )
+            {
+                ::close( fd );
+            }
+        }
+        if ( !eff.workingDir.empty() )
+        {
+            // 失败时保持当前目录，交由 exec 结果体现
+            static_cast<void>( ::chdir( eff.workingDir.c_str() ) );
+        }
+        applyChildEnvironment( eff );
+
+        std::vector<char*> argv;
+        argv.reserve( args.size() + 2 );
+        argv.push_back( const_cast<char*>( program.c_str() ) );
+        for ( const auto& a : args )
+        {
+            argv.push_back( const_cast<char*>( a.c_str() ) );
+        }
+        argv.push_back( nullptr );
+        ::execvp( program.c_str(), argv.data() );
+        ::_exit( 127 );
+    }
+
+    int status = 0;
+    while ( ::waitpid( mid, &status, 0 ) < 0 && errno == EINTR )
+    {
+    }
+    return WIFEXITED( status ) && WEXITSTATUS( status ) == 0;
 }
 
 bool Process::waitForFinished( int timeoutMs )
@@ -530,7 +746,25 @@ std::string Process::readAllStderr() const
 
 #endif  // _WIN32
 
-// ---------------- 平台无关：静态便捷方法 ----------------
+// ---------------- 平台无关：启动选项与静态便捷方法 ----------------
+
+void Process::setEnvironment( const std::map<std::string, std::string>& env )
+{
+    // 覆盖式设置：清空旧表后写入新表；clearEnvironment 标记保持不变，
+    // 因此 "clearEnvironment() 后 setEnvironment()" 表示"只带这几项"
+    _pending.environment = env;
+}
+
+void Process::clearEnvironment()
+{
+    _pending.environment.clear();
+    _pending.clearEnvironment = true;
+}
+
+void Process::setWorkingDir( const std::string& dir )
+{
+    _pending.workingDir = dir;
+}
 
 bool Process::run( const std::string& program,
                    const std::vector<std::string>& args,

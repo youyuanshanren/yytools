@@ -32,7 +32,7 @@ yytools/
 │   ├── include/yy/             # 公共头文件（对外 API）
 │   │   ├── aes.h               # AES-128/192/256 自研实现 + CTR/CFB 流式模式
 │   │   ├── backtrace.h         # 调用栈回溯（崩溃现场定位）
-│   │   ├── base64.h            # Base64 编解码（RFC 4648）
+│   │   ├── base64.h            # Base64 / Base64url / Base32 编解码（RFC 4648）
 │   │   ├── bit_array.h         # 位图 / 位标志集合
 │   │   ├── blocking_queue.h    # 阻塞队列（生产者-消费者）
 │   │   ├── cache.h             # LRU 缓存 + TTL 缓存（纯头模板）
@@ -44,6 +44,7 @@ yytools/
 │   │   ├── debug_log.h         # 分级日志（控制台 + 文件）
 │   │   ├── debug_simple.h      # 轻量级调试打印（无文件落盘）
 │   │   ├── encoding.h          # 编码检测与转换（GBK/UTF-8/UTF-16/Latin1）
+│   │   ├── enum_str.h          # 枚举 <-> 字符串双向映射（宏注册，纯头文件）
 │   │   ├── exception.h         # 异常分类与统一处理
 │   │   ├── export.h            # 导出宏（YY_API）
 │   │   ├── fifo.h              # 命名管道（FIFO）读写
@@ -54,6 +55,7 @@ yytools/
 │   │   ├── fs_watcher.h        # 文件系统监听（inotify / ReadDirectoryChangesW）
 │   │   ├── global_macro.h      # 通用宏（类型转换、Pimpl 宏、禁用拷贝等）
 │   │   ├── hash.h              # MD5 / SHA1 / SHA256（流式）
+│   │   ├── hash_fast.h         # xxHash32/64、MurmurHash3（非加密，纯头文件）
 │   │   ├── json.h              # nlohmann/json 适配层（异常封装）
 │   │   ├── library_guard.h     # 库生命周期保护类（RAII：构造初始化 / 析构按序释放）
 │   │   ├── lock_file.h         # 跨进程文件锁（PID + 心跳，陈旧锁抢占）
@@ -61,9 +63,9 @@ yytools/
 │   │   ├── mapped_file.h       # 内存映射文件 mmap（RAII）
 │   │   ├── memory.h            # 内存分配器 + STL 分配器封装
 │   │   ├── message_bus.h       # 进程内消息总线（topic 路由 + 异步回调）
-│   │   ├── os.h                # 系统信息（env/homedir/exepath/pid/cpu/页大小）
+│   │   ├── os.h                # 系统信息 + 进程判活 / 进程列表
 │   │   ├── platform_compat.h   # 平台兼容宏
-│   │   ├── process.h           # 子进程启动 / 捕获输出 / 超时控制
+│   │   ├── process.h           # 子进程启动 / 输出捕获 / 超时 / 环境变量 / 脱离会话
 │   │   ├── random.h            # 随机数（可播种、线程安全）
 │   │   ├── rate_limit.h        # 令牌桶限流器（纯头模板）
 │   │   ├── save_file.h         # 原子写文件（临时文件 + rename）
@@ -144,11 +146,14 @@ yytools/
 │   ├── demo_datatime.cpp
 │   ├── demo_debug_log.cpp
 │   ├── demo_encoding.cpp
+│   ├── demo_enum_str.cpp
+│   ├── demo_escape.cpp
 │   ├── demo_exception.cpp
 │   ├── demo_fs.cpp
 │   ├── demo_fs_ext.cpp
 │   ├── demo_fs_watcher.cpp
 │   ├── demo_hash_base64.cpp
+│   ├── demo_hash_fast.cpp
 │   ├── demo_json.cpp
 │   ├── demo_loop_task_queue.cpp
 │   ├── demo_mapped_file.cpp
@@ -171,10 +176,9 @@ yytools/
 │   └── serialize_demo.cpp
 │
 ├── docs/                       # 设计文档与测试报告
-│   ├── Qt与coost实用工具类汇总.md
+│   ├── yytools已实现模块.md      # 已落地能力台账（模块/头文件/demo/单测/平台限制）
+│   ├── yytools待实现模块.md      # 待实现能力池（按优先级，实现后移入上一份）
 │   ├── Windows平台MSVC编译测试报告.md
-│   ├── yytools工具类开发任务清单.md
-│   ├── yytools功能缺口清单.md
 │   └── yytools双端编译测试报告.md
 │
 ├── tools/                      # 辅助脚本
@@ -269,6 +273,11 @@ yytools/
 - `stringSplit` / `stringSplitChar`：按分隔符拆分
 - `getFileBaseName`：取路径中的文件名
 - `getSelfProcessName`：获取当前进程可执行文件名（Windows `GetModuleFileName` / Linux `/proc/self/exe`）
+- `htmlEscape` / `htmlUnescape`、`xmlEscape` / `xmlUnescape`：注入转义与反转义
+  （XML 会丢弃 1.0 非法控制字符，数字实体解出非法字符时整体丢弃）
+- `shellQuote`：POSIX 单引号包裹（内部 `'` 写成 `'\''`，空串输出 `''`）；
+  `shellEscape(str, ShellFlavor::Windows)`：cmd.exe 双引号包裹，`"` → `\"`、`%` → `%%`
+- 转义只处理注入语义，与 `encoding.h` 的"字符集转码"是两件事，互不替代
 
 ### 11. 序列化 `serialize.h`
 
@@ -713,6 +722,78 @@ watcher.poll( 1000 );                  // 非阻塞等一批事件
 - 回调在调用 `poll` / `run` 的线程上**同步触发**（不额外创建后台线程）。
 - QNX 无 inotify，`start()` 返回 false 并记录日志；Windows 分支可编译通过。
 
+### 32. Base64url / Base32（`base64.h`）
+
+```cpp
+const std::string u = yy::base64UrlEncode( data, len );  // '-' / '_'，默认无填充
+const std::string b = yy::base32Encode( data, len );     // A-Z2-7，默认 '=' 填充
+std::string raw;
+yy::base64UrlDecode( u, raw );
+yy::base32Decode( b, raw );
+```
+
+- 与 RFC 4648 §5 / §6 官方向量逐条比对通过；编解码往返一致。
+- 解码均为严格模式：校验字母表、填充布局与长度，base32 还要求尾部填充位为 0。
+- `base64UrlDecode` 同时接受 url 字母表与标准字母表；`base32Decode` 忽略大小写。
+- 扩容自既有 `base64.h`，未新建类，风格与 `base64Encode/base64Decode` 一致。
+
+### 33. 非加密哈希 `hash_fast.h`
+
+```cpp
+uint32_t h32 = yy::xxHash32( data, len );            // 空串 seed=0 -> 0x02CC5D05
+uint64_t h64 = yy::xxHash64( data, len );            // 空串 seed=0 -> 0xEF46DB3751D8E999
+uint32_t m32 = yy::murmurHash3_x86_32( data, len );
+uint64_t m1, m2;
+yy::murmurHash3_x64_128( data, len, 0, m1, m2 );
+
+yy::XxHash64 streaming;                              // 流式，结果与一次性恒等
+streaming.update( chunk1, n1 );
+streaming.update( chunk2, n2 );
+h64 = streaming.digest();
+```
+
+- 纯头文件、无第三方依赖；按 little-endian 读取，大端平台结果同样正确。
+- `XxHash32/XxHash64` 提供 `update/digest/reset`，`digest()` 不改变状态、可重复调用。
+- 语义为**非加密**哈希（哈希表 / 分片 / 一致性哈希 / 幂等键），完整性校验请用 `hash.h`。
+- PC 单线程 64MB 实测：xxHash32 ≈ 2.5 GB/s、xxHash64 ≈ 6.2 GB/s、MurmurHash3-32 ≈ 1.8 GB/s。
+
+### 34. 枚举 ↔ 字符串 `YY_ENUM_DEFINE`（`enum_str.h`）
+
+```cpp
+YY_ENUM_DEFINE( Color, (Red, 1), (Green, 2), (Blue, 3) )
+
+yy::enumToString( Color::Red );          // "Red"
+yy::stringToEnum<Color>( "Green" );      // std::optional<Color>
+yy::enumFromString( "Blue", out );       // bool 版，失败不改 out
+yy::enumCount<Color>();                  // 3
+```
+
+- 一条宏同时生成 `enum class Color { ... }` 与 `yy::EnumTraits<Color>` 全特化。
+- 映射表放在内联成员函数的静态数组里，多个编译单元共享同一份，无 ODR 冲突。
+- 未注册值 `enumToString` 返回 `""`、`stringToEnum` 返回 `nullopt`，全程不抛异常。
+- 条目最多 32 个；名字区分大小写；未用宏注册的枚举直接调用会编译失败（避免静默空串）。
+
+### 35. 进程判活 / 进程列表 / 子进程环境（`os.h` / `process.h`）
+
+```cpp
+const bool alive = yy::os::isProcessAlive( pid );   // 僵尸进程按"已退出"处理
+for ( const auto& e : yy::os::listProcesses() )      // pid / ppid / name / cmdline
+{
+    std::printf( "%lld %s\n", (long long)e.pid, e.cmdline.c_str() );
+}
+
+yy::Process p;
+p.setEnvironment( { { "FOO", "bar" } } );  // 只影响子进程，父进程环境不变
+p.clearEnvironment();                      // 等价 env -i（只保留显式设置项）
+p.setWorkingDir( "/tmp" );
+p.startDetached( "sh", { "-c", "sleep 1; do-something" } );  // double-fork + setsid
+```
+
+- POSIX 用 `kill(pid,0)` + `/proc/<pid>/{stat,cmdline}`；Windows 用 `OpenProcess` +
+  `CreateToolhelp32Snapshot` + `QueryFullProcessImageNameA`；QNX 仅依赖 `/proc`。
+- `startDetached` 在 POSIX 走 double-fork（孙进程由 init 收养，不产生僵尸），
+  Windows 用 `DETACHED_PROCESS`；因不等待，**exec 失败无法回报**，返回 true 仅代表派生成功。
+
 ---
 
 ## 构建与安装
@@ -762,8 +843,10 @@ ctest --output-on-failure
 单元测试基于 Catch2（`catch_test/catch/catch.hpp`），`catch_test/CMakeLists.txt` 会为
 `catch_test/` 下的每个 `test_*.cpp` 自动生成一个独立可执行文件并注册到 ctest。
 覆盖面包括：命令行解析、日志、帧池、循环任务队列、消息总线、共享内存、信号槽、
-线程池、定时器、版本比较、字符串、编码、哈希、Base64、文件加密、内存分配器、
-文件系统、原子写、文件锁、INI 配置、JSON、URL、进程控制、校验和、HMAC、回溯、
+线程池、定时器、版本比较、字符串（含 HTML/XML/shell 转义）、编码、哈希、
+非加密哈希（xxHash/MurmurHash3）、Base64 / Base64url / Base32、枚举字符串映射、
+文件加密、内存分配器、文件系统、原子写、文件锁、INI 配置、JSON、URL、
+进程控制（含环境变量 / 脱离会话）、进程判活与进程列表、校验和、HMAC、回溯、
 阻塞队列、计时器等模块。
 
 > Catch2 为单头文件库，每个测试文件都要重复展开编译，整套单测的构建耗时明显
@@ -784,12 +867,12 @@ bash temp_scripts/build_yytools_android.sh --no-tests
 bash temp_scripts/deploy_android.sh <设备序列号>
 ```
 
-覆盖的 demo（34 个）：
+覆盖的 demo（37 个）：
 
 | 分类 | demo |
 | --- | --- |
-| 基础工具 | `demo_small_tools` `demo_string` `demo_datatime` `demo_url` `demo_tree` |
-| 编码 / 加密 | `demo_encoding` `demo_hash_base64` `demo_aes` |
+| 基础工具 | `demo_small_tools` `demo_string` `demo_escape` `demo_enum_str` `demo_datatime` `demo_url` `demo_tree` |
+| 编码 / 加密 | `demo_encoding` `demo_hash_base64` `demo_hash_fast` `demo_aes` |
 | 配置 / 数据 | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` |
 | 文件系统 | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` |
 | 并发 | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` |
@@ -800,8 +883,8 @@ bash temp_scripts/deploy_android.sh <设备序列号>
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，34 个 demo 全部通过 |
-| Android arm64-v8a (NDK r27d) | ✅ 已验证 | 0 error / 0 warning，34 个 demo 全部通过（实机 Android 16） |
+| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，37 个 demo 全部通过，34 个单测全绿 |
+| Android arm64-v8a (NDK r27d) | ✅ 已验证 | 0 error / 0 warning，37 个 demo 全部通过，34 个单测 0 失败（33 通过 + `test_yy_share_memory` 无 SysV 共享内存，平台跳过）（实机 Android 16） |
 | Windows (MSVC) | ⚠️ 仅编译报告 | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归 |
 | QNX 7.1 (aarch64) | ⚠️ 未验证 | 当前环境无 SDP 与目标机；代码已按平台宏隔离，需在 BSP 环境回归 |
 

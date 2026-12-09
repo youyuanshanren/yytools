@@ -1,0 +1,216 @@
+# yytools 已实现模块台账
+
+> 维护基线：2026-12-09（PC / Android 双端 34 个 demo 全通过）
+> 用途：yytools **已落地能力**的唯一台账 —— 模块 / 头文件 / 核心能力 / demo / 单测 / 平台限制。
+> 成对文档：《yytools待实现模块.md》。
+
+## 维护约定（两份文档必须成对更新）
+
+1. **实现一个模块**：从《待实现》删掉该条目 → 在本文件对应分类表格里**加一行**；有平台限制或设计取舍的，在"三、要点与已知限制"补一条。
+2. **修正 / 移除一项能力**：同步改本文件对应行，不留"幽灵模块"；被移除的若仍有价值，转回《待实现》。
+3. 表格里每一行都必须能在 `libyytools/include/yy/` 找到对应头文件；`demo` / `单测` 列写 `—` 表示暂无。
+4. 平台列只写**已验证的事实**：未实机验证的写"未验证"，不写"支持"。
+5. 每轮批次落地后，在"五、验证记录"追加一条（日期 / 结果 / 报告链接）。
+
+## 规模统计
+
+| 项 | 数量 | 说明 |
+|---|---|---|
+| 公开头文件 | 55 | `libyytools/include/yy/*.h` |
+| 实现源文件 | 36 | `libyytools/src/*.cpp`（含内部私有头） |
+| demo | 37 | `demo/demo_*.cpp` + `serialize_demo.cpp` |
+| Catch2 单测 | 34 | `catch_test/test_*.cpp`（每个独立可执行） |
+| 第三方依赖 | 1 | nlohmann/json v3.11.3（MIT，单头文件） |
+
+---
+
+## 一、模块台账
+
+### 1. 语言级小工具
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| 作用域守卫 | `scope_guard.h` | `yy::scope_guard` / `yy::defer`，退出时执行清理，替代 goto | demo_small_tools | test_small_tools |
+| 随机数 | `random.h` | `yy::Random`（mt19937_64，可播种）、`threadRandom()`、`randU32/U64/Range/Double/Bool`、`secureRandomBytes` | demo_small_tools | test_small_tools |
+| UUID | `uuid.h` | UUID v4 生成与格式校验 | demo_small_tools | test_small_tools |
+| 位图 | `bit_array.h` | `yy::BitArray`：set / test / count / resize | demo_small_tools | test_small_tools |
+| 版本比较 | `version.h` | `yy::Version` 四段版本解析 + `< > ==` 比较（`1.2.3` vs `1.10.0`） | demo_small_tools | test_yy_version |
+| 内存分配 | `memory.h` | `alloc/free/realloc/zalloc`（对齐封装）、`stl_allocator<T>`、`yy_vector/yy_map/yy_deque/...` 别名容器 | demo_memory | test_memory |
+| LRU / TTL 缓存 | `cache.h` | `LruCache`（命中提升、缩容淘汰）、`TtlCache`（惰性过期 + `purgeExpired`）；纯头模板、**非线程安全** | demo_cache | — |
+| 令牌桶限流 | `rate_limit.h` | `yy::TokenBucket`（rate / capacity / tryAcquire / acquire），内部加锁线程安全 | demo_rate_limit | — |
+| 校验和 | `checksum.h` | CRC32、CRC16-CCITT-FALSE、CRC16-Modbus、Adler-32；一次性 + 流式 | — | test_checksum |
+| 计时器 | `stop_watch.h` | RAII 作用域计时 | — | test_stop_watch |
+| 库生命周期 | `library_guard.h` | `yy::LibraryGuard`：main 栈上构造初始化、析构按序释放（定时器 → 线程池 → 日志刷盘） | demo_small_tools | — |
+| 枚举字符串映射 | `enum_str.h` | `YY_ENUM_DEFINE(Name, (A,1), (B,2) ...)` 一条宏生成 `enum class` + `EnumTraits` 特化；`enumToString` / `stringToEnum` / `enumFromString` / `enumCount`；未注册值返回 `""` / `nullopt`，纯头文件、多 TU 无 ODR 问题 | demo_enum_str | test_enum_str |
+| 基础设施 | `export.h` / `global_macro.h` / `platform_compat.h` | `YY_API` 导出（静态/动态双分支）、Pimpl / 禁拷贝宏、平台兼容宏与 `NOMINMAX` 兜底 | — | — |
+
+### 2. 字符串与编码
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| 字符串工具 | `string.h` | 查找（contains / startsWith / endsWith / indexOf / lastIndexOf）、`replaceAll`、`join`、`split`（多分隔符 / limit）、`trim*`、`padLeft/Right`、`toLower/Upper`、`toInt/toDouble`、`stringSplit`、`getFileBaseName`、`getSelfProcessName`；**转义**：`htmlEscape/Unescape`、`xmlEscape/Unescape`（控符过滤）、`shellQuote`、`shellEscape(ShellFlavor)` | demo_string / demo_escape | test_string_ext |
+| 编码检测与转换 | `encoding.h` | BOM 嗅探 + UTF-8 严格校验 + GBK 启发式；UTF8↔GBK、UTF8↔UTF16LE/BE、Latin1↔UTF8 | demo_encoding | test_encoding |
+
+### 3. 加密与编码
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| 哈希 | `hash.h` | `Md5` / `Sha1` / `Sha256` 流式接口（`update → final/hex`）+ `Hmac<Hasher>`（`HmacMd5/HmacSha1/HmacSha256`） | demo_hash_base64 | test_hash / test_hmac |
+| 非加密哈希 | `hash_fast.h` | `xxHash32/64`（一次性 + `XxHash32/64` 流式，结果恒等）、`murmurHash3_x86_32`、`murmurHash3_x64_128`；纯头文件，按 LE 读取跨平台一致；仅用于哈希表/分片/幂等键 | demo_hash_fast | test_hash_fast |
+| AES | `aes.h` | 自研 AES-128/192/256（FIPS-197），`aesEncryptBlock`、`aesCtrCrypt`、`aesCfbEncrypt/Decrypt`、`aesRandomIv` | demo_aes | — |
+| 整文件加解密 | `file_cipher.h` | `yy::FileCipher`：固定分段流式（默认 64KB）、AES-256-CTR、文件头 `YYFC2` 含随机 IV 与 SHA256 校验，兼容旧 `YYFC1` | — | test_file_cipher |
+| Base64 / Hex | `base64.h` | RFC 4648 base64 编解码（含换行变体）、hex 编解码；**base64url**（`-`/`_`，默认无填充）与 **base32**（`A-Z2-7`，默认带填充）编解码，严格校验填充布局/长度/尾部填充位 | demo_hash_base64 | test_base64 |
+
+### 4. 配置与数据格式
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| INI 配置 | `settings.h` | `yy::IniSettings`：section 分组、默认值、int/bool/string 类型读写 | demo_settings | test_settings |
+| JSON | `json.h` | nlohmann 非抛式适配：`jsonParse` / `jsonDump` / `jsonFind`（路径取值）/ `jsonGet` / `jsonValue` | demo_json | test_json |
+| CSV | `csv.h` | `csvRead` / `csvWrite` / `csvParseLine`：引号、双引号转义、字段内换行、CRLF/LF | demo_csv | — |
+| 序列化 | `serialize.h` | 类 xpack 风格，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | serialize_demo | — |
+| 结构体打印 | `struct_out_str.h` | `XPACK_EXT_STR` 一行宏把结构体转可读字符串（**C++20 专属**，C++17 下退化为 no-op） | demo_struct_out_str | — |
+| URL | `url.h` | `parseUrl` / `urlToString` / `urlEncode` / `urlDecode` / `buildQuery` / `parseQuery` | demo_url | test_url |
+
+### 5. 文件系统
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| 文件 / 目录基础 | `fs.h` | `fs::file`（r/a/w/m/+ 五模式 RAII）、`fs::dir` 迭代、`mkdir -p / rm -r / mv / symlink / mtime / fsize`、`tempFile/tempDir` + RAII `TempDir/TempFile`、`getInfo` → `StatInfo{exist,isDir,isFile,size,mtime,mode}`、`modeToString` | demo_fs | test_fs |
+| 遍历 / 通配符 / 复制 | `fs_ext.h` | `walkDir`（深度、跳过隐藏、最大深度）、`matchPattern`、`glob`（`**` 跨目录）、`copyTree`、`chmod`、`access` | demo_fs_ext | — |
+| 文件监听 | `fs_watcher.h` | `yy::FileSystemWatcher`：inotify，递归注册子目录，`poll(timeout)` / `run()`，回调同步触发 | demo_fs_watcher | — |
+| 内存映射 | `mapped_file.h` | `yy::MappedFile`：只读 / 读写映射、`flush()`、RAII 自动 munmap、移动语义 | demo_mapped_file | — |
+| 原子写文件 | `save_file.h` | `yy::SaveFile`：写临时文件 → `commit()` 原子 rename，防写坏 | demo_settings | test_save_file |
+| 跨进程文件锁 | `lock_file.h` | `yy::LockFile`：O_EXCL + PID 存活检测 + mtime 心跳，陈旧锁自动抢占 | demo_settings | test_lock_file |
+
+### 6. 系统 / 进程 / IPC
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| 系统信息 | `os.h` | `env / homedir / cwd / exepath / exedir / exename / pid / cpunum / pagesize / sleep`；**进程**：`isProcessAlive`（僵尸按已退出处理）、`listProcesses` → `ProcEntry{pid,ppid,name,cmdline}`（/proc 或 Toolhelp32） | demo_sys_info | test_os_proc |
+| 资源与标准路径 | `sys_info.h` | `os::memInfo()`（含进程 RSS / swap）、`os::diskFree(path)`、`os::stdPath(StdPath)`（XDG / APPDATA / Android 私有目录） | demo_sys_info | — |
+| 守护进程化 | `daemon.h` | `yy::daemonize(DaemonOptions)`：double-fork + setsid + chdir + umask + stdio 重定向 + pidfile | demo_daemon | — |
+| 子进程 | `process.h` | `yy::Process`：start / 管道捕获 stdout+stderr / `waitForFinished(timeout)` / `terminate` / `kill`（**按进程组终止整棵树**）；`setEnvironment` / `clearEnvironment` / `setWorkingDir`（只影响子进程）、`startDetached`（POSIX double-fork / Windows `DETACHED_PROCESS`） | demo_process | test_process |
+| 共享内存 | `share_memory.h` | `PosixShareMemory` / `SysvShareMemory` / `AnonymousShareMemory` / `DmaShareMemory`（dma-heap、QNX typed memory）/ `ShmFdTransfer`（SCM_RIGHTS 传 fd） | demo_share_memory | test_yy_share_memory |
+| 命名管道 | `fifo.h` | `CFifoWrite` / `CFifoRead`：**单向** FIFO / Windows 命名管道，读端独立线程 | — | — |
+
+### 7. 并发与线程
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| 任务线程池 | `task_thread_pool.h` | `pushBack/pushFront`、`startRun(n)`、`tryStop/waitStop`、`clearTask`、`getDefaultQueue()` 全局默认池 | demo_task_thread_pool | test_yy_task_thread_pool |
+| 队列定时器 | `timer.h` | `yy::QueueTimer`：单次 / 周期，到期投递线程池；`laterWorkOnce(task, ms)` | demo_timer | test_yy_timer |
+| 循环任务队列 | `loop_task_queue.h` | `yy::LoopTaskQueue`：常驻任务单线程轮询、每任务独立最小间隔、动态增删 | demo_loop_task_queue | test_yy_loop_task_queue |
+| 阻塞队列 | `blocking_queue.h` | 生产者-消费者阻塞队列（带关闭语义） | — | test_blocking_queue |
+| 消息总线 | `message_bus.h` | topic 路由、零拷贝扇出、每订阅串行 FIFO、丢帧背压（DropOldest/Newest）、统计快照、回调可重入 | demo_message_bus | test_yy_message_bus |
+| 帧池 | `frame_pool.h` | `FramePool<T>` + 侵入式 `Frame<T>` 句柄：定长帧归零即回收，稳态 0 分配 | demo_message_bus | test_yy_frame_pool |
+| 信号槽 | `signal_slot.h` | `yy::Signal` / `Receiver` / `Connection`：Direct / Queued / BlockingQueued / Auto，Receiver 析构自动断连 | demo_signal_slot | test_yy_signal_slot |
+| 无锁三缓冲 | `triple_buffer.h` | `TripleBuffer<T>`：写 / 空闲 / 读三缓冲原子交换 | demo_triple_buffer | — |
+| 多叉树 | `tree.h` | `TreeNode<Key,Value>`：shared_ptr 节点 + 前序迭代器 | demo_tree | — |
+
+### 8. 日志 / 调试 / 诊断
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| 分级日志 | `debug_log.h` | `MessageLogger` / `MessageLoggerCtrl`：9 级、控制台彩色 / 文件 / 回调、异步线程、轮转（大小/序号/日期）、崩溃信号刷盘、`yyInfo` 等宏 | demo_debug_log | test_yy_debug_log / test_yy_savelog |
+| 轻量调试输出 | `debug_simple.h` | 只输出控制台、不落盘，适合临时调试 | — | test_yy_simple_debug |
+| 调用栈回溯 | `backtrace.h` | 崩溃现场符号化回溯 | demo_backtrace | test_backtrace |
+| 异常处理 | `exception.h` | `processCatchException()`：分类打印 logic/runtime/system_error、bad_alloc | demo_exception | — |
+| 崩溃清理 | `src/crash_exit.h`（内部） | `atexit` + POSIX 信号回调，按注册顺序清理（刷日志、释放共享内存） | — | — |
+
+### 9. 其它
+
+| 模块 | 头文件 | 核心能力 | demo | 单测 |
+|---|---|---|---|---|
+| 命令行解析 | `cmd_line.h` | `yy::CmdLineParser`：argc/argv、字符串列表、单字符串构造；`has/size/str/cmdLine`、`getSysCmdline()` | demo_cmd_line | test_yy_cmd_line |
+| 日期时间 | `datatime.h` | `getTimestamp/getCurrentTimestamp`、毫秒/分钟计数、`setSystemTime`、`getWriteReadTimeSecondCount` | demo_datatime | — |
+
+---
+
+## 二、平台支持矩阵
+
+| 能力 | Linux | Android | Windows | QNX |
+|---|---|---|---|---|
+| 库本体（C++17） | 已验证 | 已验证（arm64-v8a / API 28，Android 16 实机） | MSVC 编译通过（0 error/0 warning） | 未验证（无 SDP / 目标机） |
+| 命名共享内存 `PosixShareMemory` | 可用 | 不可用（bionic 无 `shm_open`） | 不可用 | 可用 |
+| 匿名共享内存 | `memfd_create` | `ASharedMemory_create` | 无名文件映射 | `shm_open` + 立即 unlink |
+| DMA 共享内存 | dma-heap（需设备节点） | `/dev/dma_heap/system` | 不支持 | typed memory |
+| System V 共享内存 | 可用 | 不可用（桩：init 返回 nullptr） | 命名文件映射实现 | 不可用（桩） |
+| 编码转 GBK / UTF-16 | iconv | 不可用（bionic 无 iconv，明确返回 false） | WinAPI（UTF-16 自行拼装码元） | iconv |
+| 文件监听 | inotify | inotify | **分支未实现**（`start()` 返回 false） | 无 inotify（返回 false） |
+| 守护进程化 | 支持 | 支持（POSIX） | 不支持（返回 false） | 支持（POSIX） |
+| 文件权限 / 执行位 | 完整 | 完整 | 仅只读/可写映射（0400/0200） | 完整 |
+| 进程判活 / 进程列表 | 已验证（`kill` + `/proc`） | 已验证（实机，`/proc`） | 已实现（`OpenProcess` / Toolhelp32），未实机验证 | `/proc`，未验证 |
+| 子进程环境 / 脱离会话 | 已验证（`clearenv`+`setenv` / double-fork） | 已验证（实机） | 已实现（环境块 / `DETACHED_PROCESS`），未实机验证 | 未验证 |
+
+---
+
+## 三、要点与已知限制（按模块）
+
+1. **内存分配器**：`yy::alloc/free` 默认直通系统分配器 + 对齐封装，接口按"后端可替换"设计；mimalloc 后端**已评估但未引入**（见《yytools待实现模块.md》"已评估/暂不引入"）。
+2. **编码转换**：标准 C++ 的 `std::codecvt` / `std::wstring_convert` 自 C++17 起废弃且不支持 GBK/本地码页，故完全自研规避，**不新增字符串类，进出统一 `std::string`**。
+3. **AES**：S 盒由 GF(2⁸) 求逆 + 仿射变换**程序化生成**，不硬编码常量表，正确性由 FIPS-197 官方向量背书；CFB 加解密必须拆成两个函数（反馈寄存器两侧都装密文），CTR 仍为单一对称函数。
+4. **FileCipher**：分段 CTR 计数器起点由 `SHA256(IV ‖ 段序号)` 派生，段间 keystream 独立；相同密钥加密相同明文得到不同密文（随机 IV）；可通过 `FileCipherOptions::cipher` 注入自定义 `StreamCipher`。
+5. **MessageBus**：每订阅有界队列 + 丢弃式背压（不提供 Block，避免回调内重入死锁）；`close()` 不可在工作线程回调内调用；帧池形态与 `subscribe<T>` 形态不匹配时走 `type_mismatch` 通道，不触发回调。
+6. **FramePool**：池满时形态 A 回退普通堆分配、形态 B 扩槽位（上限 4096），都不阻塞不丢帧；`pool_fallback > 0` 说明在途帧超过 `pool_capacity`。
+7. **FileSystemWatcher**：回调在 `poll()` / `run()` 的调用线程**同步触发**，需要后台监听时自行起线程；遍历不跟随符号链接进子目录（避免环路）。
+8. **fs / fs_ext**：基于 POSIX / WinAPI 原生 API 实现，**刻意不用 `std::filesystem`**（规避 QNX libc++8 兼容问题）；`copyTree` 不跟随符号链接。
+9. **Process**：子进程 fork 后 `setpgid(0,0)` 成为进程组组长，超时 `kill(-pid, SIGKILL)` 终止整棵进程树；`start()` 依赖 failPipe 的 `O_CLOEXEC` 语义（exec 成功即 EOF），**不要清除该标志**。
+10. **ShareMemory**：`sendFd()` 的 `msg_controllen` 必须精确等于 `CMSG_SPACE(sizeof(int))`（偏大会 `EINVAL`）；控制数组大小仍固定 64 字节以兼容 QNX。
+11. **IniSettings / SaveFile / LockFile**：写入走"临时文件 + 原子 rename"；`LockFile` 用 PID 存活检测 + mtime 心跳判定陈旧锁，**只在本机有意义**（跨机不适用）。
+12. **struct_out_str**：C++20 专属（concepts + `std::format`），C++17 下 `STR_STRU` / `XPACK_EXT_STR` 退化为 no-op（这是设计行为，不是缺陷）。
+13. **fifo.h 是单向管道**；双向本机控制流请用兄弟工程 yynet 的 `unix_socket`。
+14. **序列化 / 结构体打印 / 三缓冲 / 树 / datatime** 等模块暂未纳入 Catch2，回归依赖 demo。
+15. **Base64url / Base32**：编码默认分别为"无填充 / 带填充"；解码为严格模式（base32 要求尾部填充位为 0、填充数仅 0/1/3/4/6，字母不区分大小写）。base64url 解码同时接受标准 `+` `/`，便于直接吃标准 base64 输入。解码表改为 **constexpr 编译期生成**（`base64_detail::DecodeTable`），不再使用"函数内静态表 + 运行时懒初始化"，多线程首次解码也安全。
+16. **转义与转码是两件事**：`string.h` 的 html/xml/shell 转义只处理注入语义，字符集转换仍归 `encoding.h`；`xmlEscape` 会丢弃 XML 1.0 非法控制字符，`xmlUnescape` 对解出的非法实体字符整体丢弃。Windows shell 转义无法屏蔽 cmd 延迟展开（`!VAR!`），需调用方禁用 delayed expansion。
+17. **hash_fast 是非加密哈希**：仅用于哈希表 / 分片 / 幂等键，完整性校验请用 `hash.h`；xxHash 的流式类与一次性函数结果恒等，`digest()` 不修改状态；MurmurHash3 只提供一次性接口。
+18. **enum_str**：`YY_ENUM_DEFINE` 必须在全局作用域展开（特化 `yy::EnumTraits`），条目上限 32 个，名字区分大小写；映射表放在内联成员函数的静态数组里，多编译单元共享同一份。
+19. **进程判活**：POSIX 用 `kill(pid,0)`（EPERM 视为存活），Linux/Android 额外读 `/proc/<pid>/stat` 把僵尸（Z/X）判为已退出；pid 复用无法区分，需结合启动时间等判据。**startDetached 不等待子进程，exec 失败无法回报**，返回 true 只代表派生成功。
+
+---
+
+## 四、设计决策记录（定调，改动需评审）
+
+| # | 决策 | 结论 |
+|---|---|---|
+| 1 | JSON | 直接引入 **nlohmann/json**（MIT，单头文件），`json.h` 做非抛式适配，不做自研/rapidjson 选型 |
+| 2 | 字符串 | **不新增字符串类**，全部基于 `std::string` / `std::string_view` 封装函数；编码检测与转码单独放 `encoding.h` |
+| 3 | 内存 | `stl_allocator` 可挂标准容器；mimalloc 仅作可选后端评估，暂不引依赖 |
+| 4 | 加密 | 自研 AES-128/192/256 + CTR/CFB，不引第三方密码库；整文件加密自分段流式 |
+| 5 | 文件系统 | 接口参考 coost `fs.h` / `os.h` / `path.h` 与 Qt，实现用 POSIX/WinAPI，**不用 std::filesystem** |
+| 6 | Qt | **不引入 QtCore 依赖**（LGPL/Commercial 且体量大），只参考接口设计 |
+| 7 | 网络 | 不做网络栈、事件循环、字节序、unix socket —— 由 yynet 承担 |
+
+### 许可证备注
+
+| 来源 | 许可证 | 结论 |
+|---|---|---|
+| QtCore | LGPL-3.0 / Commercial | **只参考接口设计，不复制实现，不引入 Qt 依赖** |
+| coost | MIT | 思路/接口可借鉴，抽源码时保留版权声明 |
+| nlohmann/json v3.11.3 | MIT | 已引入 `third_party/nlohmann/`，声明见 README 与 `LICENSE.MIT` |
+| 自研（AES / 哈希 / 编解码 / 缓存 / 限流 / CSV 等） | 随本库 | 无第三方依赖 |
+
+---
+
+## 五、验证记录
+
+| 日期 | 范围 | 结果 | 报告 |
+|---|---|---|---|
+| 2026-11-26 | P0-1 ~ P1-2 首批模块（语言级/字符串/加密/内存/持久化/文件系统/JSON） | Linux 全量 0 error；12 个新单测通过（4211 断言） | 原《yytools工具类开发任务清单.md》§五（已并入本文） |
+| 2026-11-27 | Windows / MSVC | 库 + 21 demo + 24 单测全生成，**0 error / 0 warning**，24/24 单测通过 | 《Windows平台MSVC编译测试报告.md》 |
+| 2026-12-09 | PC + Android（P1 批次 12 项：AES / mmap / watcher / walk+glob / copyTree / stdPath / mem+disk / CSV / LRU-TTL / 令牌桶 / daemonize / chmod） | 双端 **0 error / 0 warning**，34/34 demo PASS；修复 3 个功能级缺陷（进程超时失效、超时后返回慢、fd 传递失败） | 《yytools双端编译测试报告.md》 |
+| 2026-12-09 | **P0 批次**（T-01 ~ T-05：base64url/base32、HTML/XML/shell 转义、进程判活/进程列表、子进程环境+脱离会话、xxHash/MurmurHash3、枚举↔字符串） | PC：**34/34 单测全绿**（新增 `test_os_proc` / `test_hash_fast` / `test_enum_str`）、**37/37 demo 通过**；Android（arm64-v8a / Android 16 实机）：交叉编译 0 error / 0 warning，**37/37 demo PASS、34 个单测 0 失败**（33 通过 + `test_yy_share_memory` 因无 System V 共享内存按平台跳过）；顺带修复 `test_blocking_queue` mpmc 死锁、`test_encoding` 的 Android iconv 用例、`test_yy_share_memory` 的 Android 平台守卫 | 本文件 §五 |
+
+复现命令见《yytools双端编译测试报告.md》第六章。
+
+---
+
+## 六、单测覆盖缺口（已实现但无 Catch2）
+
+> 这些模块目前只有 demo 级验证，改动时需人工跑 demo。补齐计划见《yytools待实现模块.md》"配套项"。
+
+`aes.h`、`cache.h`、`csv.h`、`fs_ext.h`、`fs_watcher.h`、`sys_info.h`、`rate_limit.h`、`daemon.h`、`mapped_file.h`、`tree.h`、`triple_buffer.h`、`datatime.h`、`serialize.h`、`struct_out_str.h`、`exception.h`、`fifo.h`、`library_guard.h`。
+
+> `os.h` 已随 P0 批次补上 `test_os_proc`（进程判活 / 进程列表），从本清单移除。
+> 原 P-04 记录的"`test_file_cipher` 需随 AES-CTR 调整 XOR 占位断言"已确认消解：
+> 现文件里只剩"自定义 StreamCipher 注入"这条合法用例，断言与 AES-256-CTR 一致。

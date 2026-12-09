@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "yy/export.h"
 
@@ -133,6 +134,45 @@ YY_API int64_t pagesize();
  * @remarks POSIX 使用 nanosleep，被信号打断时自动继续休眠剩余时间
  ************************************************************************/
 YY_API void sleepMs( int64_t ms );
+
+/************************************************************************
+ * @brief   进程表中的一项
+ * @date    2026-12-09
+ ************************************************************************/
+struct ProcEntry
+{
+    int64_t pid { 0 };      ///< 进程 ID
+    int64_t ppid { 0 };     ///< 父进程 ID（取不到为 0）
+    std::string name;       ///< 进程名 / 可执行文件名
+    std::string cmdline;    ///< 完整命令行（取不到时为 "[name]"）
+};
+
+/************************************************************************
+ * @brief   判断进程是否存活
+ * @param   pid 进程 ID
+ * @return  true 存活；false 已退出 / 不存在 / pid 非法
+ * **********************************************************************
+ * @remarks
+ * - POSIX：kill(pid, 0)；EPERM 视为存活。Linux/Android 额外读取
+ *   /proc/<pid>/stat 状态位，僵尸进程（Z/X）返回 false；
+ * - Windows：OpenProcess + GetExitCodeProcess == STILL_ACTIVE；
+ * - pid <= 0 一律返回 false（不做进程组 / 广播语义）。
+ * - 与 LockFile 一致：pid 复用无法区分，调用方需结合启动时间等判据。
+ ************************************************************************/
+YY_API bool isProcessAlive( int64_t pid );
+
+/************************************************************************
+ * @brief   枚举当前系统的进程列表
+ * @return  std::vector<ProcEntry> 进程表快照，失败返回空
+ * **********************************************************************
+ * @remarks
+ * - Linux/Android/QNX：遍历 /proc/<pid>，名字取自 stat 的 comm 字段，
+ *   命令行取自 cmdline（NUL 分隔，转为空格）；
+ * - Windows：CreateToolhelp32Snapshot 取 pid/ppid/映像名，
+ *   QueryFullProcessImageNameA 取完整路径作为 cmdline；
+ * - 无权限读取的进程条目仍会返回，只缺 cmdline；不保证顺序。
+ ************************************************************************/
+YY_API std::vector<ProcEntry> listProcesses();
 
 }  // namespace os
 }  // namespace yy

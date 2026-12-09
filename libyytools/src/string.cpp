@@ -359,4 +359,277 @@ double toDouble( std::string_view str, double default_val )
     return v;
 }
 
+namespace {
+
+/// 按 UTF-8 追加一个码点；非法码点（代理区 / 超范围）返回 false 且不写入
+bool appendUtf8( std::string& out, uint32_t cp )
+{
+    if ( cp > 0x10FFFFu || ( cp >= 0xD800u && cp <= 0xDFFFu ) )
+    {
+        return false;
+    }
+    if ( cp < 0x80u )
+    {
+        out.push_back( static_cast<char>( cp ) );
+    }
+    else if ( cp < 0x800u )
+    {
+        out.push_back( static_cast<char>( 0xC0u | ( cp >> 6 ) ) );
+        out.push_back( static_cast<char>( 0x80u | ( cp & 0x3Fu ) ) );
+    }
+    else if ( cp < 0x10000u )
+    {
+        out.push_back( static_cast<char>( 0xE0u | ( cp >> 12 ) ) );
+        out.push_back( static_cast<char>( 0x80u | ( ( cp >> 6 ) & 0x3Fu ) ) );
+        out.push_back( static_cast<char>( 0x80u | ( cp & 0x3Fu ) ) );
+    }
+    else
+    {
+        out.push_back( static_cast<char>( 0xF0u | ( cp >> 18 ) ) );
+        out.push_back( static_cast<char>( 0x80u | ( ( cp >> 12 ) & 0x3Fu ) ) );
+        out.push_back( static_cast<char>( 0x80u | ( ( cp >> 6 ) & 0x3Fu ) ) );
+        out.push_back( static_cast<char>( 0x80u | ( cp & 0x3Fu ) ) );
+    }
+    return true;
+}
+
+/// XML 1.0 允许的字符（不含代理区与 0xFFFE/0xFFFF）
+bool isXmlChar( uint32_t cp )
+{
+    return cp == 0x09u || cp == 0x0Au || cp == 0x0Du
+           || ( cp >= 0x20u && cp <= 0xD7FFu )
+           || ( cp >= 0xE000u && cp <= 0xFFFDu )
+           || ( cp >= 0x10000u && cp <= 0x10FFFFu );
+}
+
+/// 尝试从 s[pos]（'&'）开始解析一个实体，成功时 pos 移到 ';' 之后
+bool decodeEntity( std::string_view s, size_t& pos, uint32_t& cp )
+{
+    const size_t semi = s.find( ';', pos + 1 );
+    if ( semi == std::string_view::npos || semi - pos > 12 )
+    {
+        return false;
+    }
+    const std::string_view name = s.substr( pos + 1, semi - pos - 1 );
+    if ( name.empty() )
+    {
+        return false;
+    }
+    if ( name == "amp" )
+    {
+        cp = static_cast<uint32_t>( '&' );
+    }
+    else if ( name == "lt" )
+    {
+        cp = static_cast<uint32_t>( '<' );
+    }
+    else if ( name == "gt" )
+    {
+        cp = static_cast<uint32_t>( '>' );
+    }
+    else if ( name == "quot" )
+    {
+        cp = static_cast<uint32_t>( '"' );
+    }
+    else if ( name == "apos" )
+    {
+        cp = static_cast<uint32_t>( '\'' );
+    }
+    else if ( name[ 0 ] == '#' )
+    {
+        bool hex   = false;
+        size_t i   = 1;
+        if ( name.size() > 1 && ( name[ 1 ] == 'x' || name[ 1 ] == 'X' ) )
+        {
+            hex = true;
+            i   = 2;
+        }
+        if ( i >= name.size() )
+        {
+            return false;
+        }
+        uint32_t v = 0;
+        for ( ; i < name.size(); ++i )
+        {
+            const char c = name[ i ];
+            int d        = -1;
+            if ( c >= '0' && c <= '9' )
+            {
+                d = c - '0';
+            }
+            else if ( hex && c >= 'a' && c <= 'f' )
+            {
+                d = c - 'a' + 10;
+            }
+            else if ( hex && c >= 'A' && c <= 'F' )
+            {
+                d = c - 'A' + 10;
+            }
+            else
+            {
+                return false;
+            }
+            v = v * ( hex ? 16u : 10u ) + static_cast<uint32_t>( d );
+            if ( v > 0x10FFFFu )
+            {
+                return false;
+            }
+        }
+        cp = v;
+    }
+    else
+    {
+        return false;
+    }
+    pos = semi + 1;
+    return true;
+}
+
+}  // namespace
+
+std::string htmlEscape( std::string_view str )
+{
+    std::string out;
+    out.reserve( str.size() );
+    for ( const char c : str )
+    {
+        switch ( c )
+        {
+        case '&': out += "&amp;"; break;
+        case '<': out += "&lt;"; break;
+        case '>': out += "&gt;"; break;
+        case '"': out += "&quot;"; break;
+        case '\'': out += "&#39;"; break;
+        default: out.push_back( c ); break;
+        }
+    }
+    return out;
+}
+
+std::string htmlUnescape( std::string_view str )
+{
+    std::string out;
+    out.reserve( str.size() );
+    for ( size_t i = 0; i < str.size(); )
+    {
+        if ( str[ i ] == '&' )
+        {
+            size_t pos = i;
+            uint32_t cp = 0;
+            // &#0; 之类不可写出的码点保持原样，不做替换
+            if ( decodeEntity( str, pos, cp ) && cp != 0
+                 && appendUtf8( out, cp ) )
+            {
+                i = pos;
+                continue;
+            }
+        }
+        out.push_back( str[ i ] );
+        ++i;
+    }
+    return out;
+}
+
+std::string xmlEscape( std::string_view str )
+{
+    std::string out;
+    out.reserve( str.size() );
+    for ( const char c : str )
+    {
+        const uint32_t u = static_cast<uint8_t>( c );
+        if ( u < 0x20u && u != 0x09u && u != 0x0Au && u != 0x0Du )
+        {
+            continue;  // XML 1.0 非法控制字符，直接丢弃
+        }
+        switch ( c )
+        {
+        case '&': out += "&amp;"; break;
+        case '<': out += "&lt;"; break;
+        case '>': out += "&gt;"; break;
+        case '"': out += "&quot;"; break;
+        case '\'': out += "&apos;"; break;
+        default: out.push_back( c ); break;
+        }
+    }
+    return out;
+}
+
+std::string xmlUnescape( std::string_view str )
+{
+    std::string out;
+    out.reserve( str.size() );
+    for ( size_t i = 0; i < str.size(); )
+    {
+        if ( str[ i ] == '&' )
+        {
+            size_t pos = i;
+            uint32_t cp = 0;
+            if ( decodeEntity( str, pos, cp ) )
+            {
+                i = pos;
+                if ( cp != 0 && isXmlChar( cp ) )
+                {
+                    appendUtf8( out, cp );
+                }
+                continue;  // 非法字符的实体整体丢弃（含分号）
+            }
+        }
+        const uint32_t u = static_cast<uint8_t>( str[ i ] );
+        if ( u >= 0x20u || u == 0x09u || u == 0x0Au || u == 0x0Du )
+        {
+            out.push_back( str[ i ] );
+        }
+        ++i;
+    }
+    return out;
+}
+
+std::string shellQuote( std::string_view str )
+{
+    std::string out;
+    out.reserve( str.size() + 2 );
+    out.push_back( '\'' );
+    for ( const char c : str )
+    {
+        if ( c == '\'' )
+        {
+            out += "'\\''";  // 闭合 -> 转义单引号 -> 重新开启
+        }
+        else
+        {
+            out.push_back( c );
+        }
+    }
+    out.push_back( '\'' );
+    return out;
+}
+
+std::string shellEscape( std::string_view str, ShellFlavor flavor )
+{
+    if ( flavor == ShellFlavor::Posix )
+    {
+        return shellQuote( str );
+    }
+    std::string out;
+    out.reserve( str.size() + 2 );
+    out.push_back( '"' );
+    for ( const char c : str )
+    {
+        if ( c == '"' )
+        {
+            out += "\\\"";
+        }
+        else if ( c == '%' )
+        {
+            out += "%%";  // cmd.exe 即使加引号也会展开 %VAR%
+        }
+        else
+        {
+            out.push_back( c );
+        }
+    }
+    out.push_back( '"' );
+    return out;
+}
+
 }  // namespace yy

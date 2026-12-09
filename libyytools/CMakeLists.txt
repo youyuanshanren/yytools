@@ -71,6 +71,7 @@ set(YYTOOLS_HEADERS
     include/yy/debug_log.h
     include/yy/debug_simple.h
     include/yy/encoding.h
+    include/yy/enum_str.h
     include/yy/exception.h
     include/yy/fifo.h
     include/yy/file_cipher.h
@@ -78,6 +79,7 @@ set(YYTOOLS_HEADERS
     include/yy/fs_ext.h
     include/yy/fs_watcher.h
     include/yy/hash.h
+    include/yy/hash_fast.h
     include/yy/json.h
     include/yy/library_guard.h
     include/yy/lock_file.h

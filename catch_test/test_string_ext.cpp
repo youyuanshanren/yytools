@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "yy/process.h"
 #include "yy/string.h"
 
 #include "catch.hpp"
@@ -175,3 +176,93 @@ TEST_CASE( "string view lifetime test" )
     CHECK( v.data() >= src.data() );
     CHECK( v.data() + v.size() <= src.data() + src.size() );
 }
+
+TEST_CASE( "html escape / unescape" )
+{
+    using namespace yy;
+    CHECK( htmlEscape( "" ) == "" );
+    CHECK( htmlEscape( "plain text" ) == "plain text" );
+    CHECK( htmlEscape( "<script>alert(1)</script>" )
+           == "&lt;script&gt;alert(1)&lt;/script&gt;" );
+    CHECK( htmlEscape( "a&b" ) == "a&amp;b" );
+    CHECK( htmlEscape( "\"a'b\"" ) == "&quot;a&#39;b&quot;" );
+
+    // 命名实体与数字实体（十进制 / 十六进制）
+    CHECK( htmlUnescape( "&lt;b&gt;&amp;&quot;&#39;&apos;" ) == "<b>&\"''" );
+    CHECK( htmlUnescape( "&#65;&#x42;&#X43;" ) == "ABC" );
+    // 未知实体、缺少结尾分号的片段原样保留
+    CHECK( htmlUnescape( "&unknown; &amp" ) == "&unknown; &amp" );
+    CHECK( htmlUnescape( "a & b" ) == "a & b" );
+    // 非法码点保持原样（不写入 NUL / 代理区字符）
+    CHECK( htmlUnescape( "&#0;" ) == "&#0;" );
+    CHECK( htmlUnescape( "&#xD800;" ) == "&#xD800;" );
+
+    // 转义 -> 反转义往返
+    const std::string raw = "a<b>&\"'c";
+    CHECK( htmlUnescape( htmlEscape( raw ) ) == raw );
+}
+
+TEST_CASE( "xml escape / unescape with control char filtering" )
+{
+    using namespace yy;
+    CHECK( xmlEscape( "a<b>&\"'" ) == "a&lt;b&gt;&amp;&quot;&apos;" );
+
+    // 除 \t \n \r 外的控制字符被丢弃
+    const std::string with_ctrl = std::string( "a\x01" ) + "b\tc\nd\re";
+    CHECK( xmlEscape( with_ctrl ) == "ab\tc\nd\re" );
+
+    CHECK( xmlUnescape( "&lt;a&gt;&#65;&#x42;&apos;" ) == "<a>AB'" );
+    // 数字实体解出的非法 XML 字符被丢弃
+    CHECK( xmlUnescape( std::string( "a&#1;" ) + "b" ) == "ab" );
+    // 输入里的裸控制字符同样被丢弃
+    CHECK( xmlUnescape( std::string( "a\x02" ) + "b" ) == "ab" );
+
+    const std::string raw = "x<y>&\"'z";
+    CHECK( xmlUnescape( xmlEscape( raw ) ) == raw );
+}
+
+TEST_CASE( "shell quote / escape" )
+{
+    using namespace yy;
+    CHECK( shellQuote( "" ) == "''" );
+    CHECK( shellQuote( "abc" ) == "'abc'" );
+    CHECK( shellQuote( "a b" ) == "'a b'" );
+    CHECK( shellQuote( "a'b" ) == "'a'\\''b'" );
+    CHECK( shellQuote( "a\nb" ) == "'a\nb'" );
+    CHECK( shellQuote( "$(rm -rf /)" ) == "'$(rm -rf /)'" );
+
+    CHECK( shellEscape( "abc" ) == "'abc'" );
+    CHECK( shellEscape( "abc", ShellFlavor::Posix ) == "'abc'" );
+    CHECK( shellEscape( "a b%c\"d", ShellFlavor::Windows )
+           == "\"a b%%c\\\"d\"" );
+}
+
+#ifndef _WIN32
+TEST_CASE( "shellQuote neutralizes injection payloads" )
+{
+    // 把注入样例交给真实 shell 处理：转义后必须原样回显，不能被执行
+    const char* payloads[] = { "$(rm -rf /)",
+                               "`id`",
+                               "a'b",
+                               "\"quoted\"",
+                               "a;b|c&d",
+                               "a\nb",
+                               "$HOME",
+                               "*",
+                               "\\\\",
+                               "" };
+    for ( const char* p : payloads )
+    {
+        std::string out, err;
+        int code = -1;
+        const std::string cmd =
+            "printf %s " + yy::shellQuote( p );
+        const bool ok = yy::Process::run( "sh", { "-c", cmd }, &out, &err,
+                                          &code, 5000 );
+        INFO( "payload=\"" << p << "\" cmd=" << cmd );
+        REQUIRE( ok );
+        CHECK( code == 0 );
+        CHECK( out == p );
+    }
+}
+#endif

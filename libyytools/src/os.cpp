@@ -20,18 +20,23 @@
 #include "yy/string.h"
 
 #ifdef _WIN32
+#include <tlhelp32.h>
 #include <windows.h>
 #else
 #include <cstdlib>
+#include <dirent.h>
 #include <pwd.h>
+#include <signal.h>
 #include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
 #endif
 
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <string>
 #include <vector>
 
 namespace yy {
@@ -272,6 +277,206 @@ void sleepMs( int64_t ms )
         // 被信号打断：继续休眠剩余时间（req 由内核更新）
     }
 #endif
+}
+
+namespace {
+
+/************************************************************************
+ * @brief   读取整个文本文件（面向 /proc 下的小文件）
+ * @param   path 文件路径
+ * @param   out 输出内容
+ * @return  true 读取成功；false 打开失败
+ ************************************************************************/
+bool readWholeFile( const std::string& path, std::string& out )
+{
+    out.clear();
+    std::ifstream f( path.c_str(), std::ios::in | std::ios::binary );
+    if ( !f.good() )
+    {
+        return false;
+    }
+    char buf[ 4096 ];
+    while ( f.read( buf, sizeof( buf ) ) || f.gcount() > 0 )
+    {
+        out.append( buf, static_cast<size_t>( f.gcount() ) );
+        if ( !f )
+        {
+            break;
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
+bool isProcessAlive( int64_t pid )
+{
+    if ( pid <= 0 )
+    {
+        return false;
+    }
+#ifdef _WIN32
+    const HANDLE h =
+        ::OpenProcess( SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
+                       static_cast<DWORD>( pid ) );
+    if ( h == nullptr )
+    {
+        // 拒绝访问说明进程存在，只是没有查询权限
+        return ::GetLastError() == ERROR_ACCESS_DENIED;
+    }
+    DWORD code       = 0;
+    const bool alive = ::GetExitCodeProcess( h, &code ) != 0
+                       && code == STILL_ACTIVE;
+    ::CloseHandle( h );
+    return alive;
+#else
+    if ( pid > static_cast<int64_t>( 0x7FFFFFFF ) )
+    {
+        return false;  // 超出 pid_t 可表示范围
+    }
+    if ( ::kill( static_cast<pid_t>( pid ), 0 ) != 0 && errno != EPERM )
+    {
+        return false;  // ESRCH：不存在
+    }
+#if defined( __linux__ )
+    // 僵尸进程内核仍可接收信号，但对调用方已无意义，按"已退出"处理
+    std::string stat;
+    if ( readWholeFile( "/proc/" + std::to_string( pid ) + "/stat", stat ) )
+    {
+        const size_t rp = stat.rfind( ')' );
+        if ( rp != std::string::npos && rp + 2 < stat.size() )
+        {
+            const char state = stat[ rp + 2 ];
+            if ( state == 'Z' || state == 'X' || state == 'x' )
+            {
+                return false;
+            }
+        }
+    }
+#endif
+    return true;
+#endif
+}
+
+std::vector<ProcEntry> listProcesses()
+{
+    std::vector<ProcEntry> out;
+#ifdef _WIN32
+    const HANDLE snap = ::CreateToolhelp32Snapshot( TH32CS_SNAPPROCESS, 0 );
+    if ( snap == INVALID_HANDLE_VALUE )
+    {
+        return out;
+    }
+    PROCESSENTRY32A pe;
+    std::memset( &pe, 0, sizeof( pe ) );
+    pe.dwSize = sizeof( pe );
+    if ( ::Process32FirstA( snap, &pe ) )
+    {
+        do
+        {
+            ProcEntry e;
+            e.pid  = static_cast<int64_t>( pe.th32ProcessID );
+            e.ppid = static_cast<int64_t>( pe.th32ParentProcessID );
+            e.name = pe.szExeFile;
+            const HANDLE h = ::OpenProcess( PROCESS_QUERY_LIMITED_INFORMATION,
+                                            FALSE, pe.th32ProcessID );
+            if ( h != nullptr )
+            {
+                char path[ 2048 ] = { 0 };
+                DWORD size        = static_cast<DWORD>( sizeof( path ) );
+                if ( ::QueryFullProcessImageNameA( h, 0, path, &size ) != 0 )
+                {
+                    e.cmdline.assign( path, size );
+                }
+                ::CloseHandle( h );
+            }
+            if ( e.cmdline.empty() )
+            {
+                e.cmdline =
+                    e.name.empty() ? std::string() : "[" + e.name + "]";
+            }
+            out.push_back( std::move( e ) );
+        } while ( ::Process32NextA( snap, &pe ) );
+    }
+    ::CloseHandle( snap );
+#else
+    DIR* dir = ::opendir( "/proc" );
+    if ( dir == nullptr )
+    {
+        return out;
+    }
+    while ( const struct dirent* ent = ::readdir( dir ) )
+    {
+        const char* n = ent->d_name;
+        if ( n == nullptr || n[ 0 ] < '0' || n[ 0 ] > '9' )
+        {
+            continue;  // 只处理纯数字目录
+        }
+        char* endp           = nullptr;
+        const long long pidv = std::strtoll( n, &endp, 10 );
+        if ( endp == n || *endp != '\0' || pidv <= 0 )
+        {
+            continue;
+        }
+        ProcEntry e;
+        e.pid             = static_cast<int64_t>( pidv );
+        const std::string base = std::string( "/proc/" ) + n;
+
+        std::string stat;
+        if ( readWholeFile( base + "/stat", stat ) )
+        {
+            const size_t lp = stat.find( '(' );
+            const size_t rp = stat.rfind( ')' );
+            if ( lp != std::string::npos && rp != std::string::npos && rp > lp )
+            {
+                e.name = stat.substr( lp + 1, rp - lp - 1 );
+                // 格式：pid (comm) state ppid ...，comm 之后为单字符状态
+                const char* p = stat.c_str() + rp + 1;
+                while ( *p == ' ' )
+                {
+                    ++p;
+                }
+                if ( *p != '\0' )
+                {
+                    ++p;
+                }
+                while ( *p == ' ' )
+                {
+                    ++p;
+                }
+                if ( *p >= '0' && *p <= '9' )
+                {
+                    e.ppid = std::strtoll( p, nullptr, 10 );
+                }
+            }
+        }
+
+        std::string cmd;
+        if ( readWholeFile( base + "/cmdline", cmd ) )
+        {
+            // cmdline 以 NUL 分隔参数，转为空格便于展示
+            for ( auto& c : cmd )
+            {
+                if ( c == '\0' )
+                {
+                    c = ' ';
+                }
+            }
+            while ( !cmd.empty() && cmd.back() == ' ' )
+            {
+                cmd.pop_back();
+            }
+        }
+        if ( cmd.empty() )
+        {
+            cmd = e.name.empty() ? std::string() : "[" + e.name + "]";
+        }
+        e.cmdline = std::move( cmd );
+        out.push_back( std::move( e ) );
+    }
+    ::closedir( dir );
+#endif
+    return out;
 }
 
 }  // namespace os

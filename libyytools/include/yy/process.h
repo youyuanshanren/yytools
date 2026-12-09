@@ -22,6 +22,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -39,6 +40,10 @@ struct ProcessOptions
 {
     std::string workingDir;  ///< 工作目录，空 = 继承当前进程
     bool mergeStderr { false };  ///< true 时 stderr 合并到 stdout
+    /// 追加 / 覆盖的环境变量（未列出的仍继承父进程）
+    std::map<std::string, std::string> environment;
+    /// true 时先清空环境再套用 environment（等价 env -i）
+    bool clearEnvironment { false };
 };
 
 /************************************************************************
@@ -64,6 +69,43 @@ public:
     bool start( const std::string& program,
                 const std::vector<std::string>& args = {},
                 const ProcessOptions& opts = {} );
+
+    /************************************************************************
+     * @brief   设置后续 start() 的子进程环境变量（覆盖式）
+     * @param   env 变量表；调用后后续 start() 只使用这张表 + 继承项
+     * **********************************************************************
+     * @remarks
+     * 只影响子进程，不修改当前进程环境；与 clearEnvironment() 配合可
+     * 构造完全隔离的环境。start() 的 ProcessOptions::environment 会再叠加。
+     ************************************************************************/
+    void setEnvironment( const std::map<std::string, std::string>& env );
+
+    /************************************************************************
+     * @brief   清空后续 start() 的子进程环境（仅保留 setEnvironment 设置项）
+     ************************************************************************/
+    void clearEnvironment();
+
+    /************************************************************************
+     * @brief   设置后续 start() 的子进程工作目录
+     * @param   dir 目标目录，空串表示继承当前进程
+     ************************************************************************/
+    void setWorkingDir( const std::string& dir );
+
+    /************************************************************************
+     * @brief   启动脱离当前会话的子进程（不捕获输出、不等待）
+     * @param   program 可执行程序名或路径
+     * @param   args 参数列表（不含程序名本身）
+     * @return  true 已成功派生出子进程；false 表示 fork/CreateProcess 失败
+     * **********************************************************************
+     * @remarks
+     * - POSIX：double-fork + setsid，stdin/stdout/stderr 重定向到
+     *   /dev/null，祖父进程不等待，孙进程由 init 收养，不产生僵尸；
+     * - Windows：CreateProcess + DETACHED_PROCESS，不创建管道；
+     * - 因不等待，exec 失败无法回报，返回 true 只代表派生成功；
+     * - 沿用 setEnvironment()/clearEnvironment()/setWorkingDir() 的设置。
+     ************************************************************************/
+    bool startDetached( const std::string& program,
+                        const std::vector<std::string>& args = {} );
 
     /************************************************************************
      * @brief   等待子进程结束
@@ -121,6 +163,8 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> _p;
+    /// setEnvironment/clearEnvironment/setWorkingDir 累积的启动选项
+    ProcessOptions _pending;
 };
 
 }  // namespace yy

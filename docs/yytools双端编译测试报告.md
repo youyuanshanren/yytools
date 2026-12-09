@@ -244,6 +244,83 @@ bash /mnt/hdd_data/05-git/temp_scripts/deploy_android.sh d8435e8a01234567
 4. **daemonize 在 Windows 不支持**，返回 false 并提示改用服务控制管理器。
 5. **`StatInfo::mode`** 在 Windows 上由只读 / 可写属性映射为 0400 / 0200，
    无 Unix 式执行位语义。
-6. **Catch2 单测本轮未同步更新**（按约定由使用方统一修改）。
-   其中 `catch_test/test_file_cipher.cpp` 里"验证 XOR 占位实现"的那条断言需相应调整 ——
-   其余断言基于 `kHeaderSize` / `kMagic` 常量，随格式升级自动跟随。
+6. ~~**Catch2 单测本轮未同步更新**~~（**已于 P0 批次消解**，见第九章 9.3）：
+   `catch_test/test_file_cipher.cpp` 里已无"XOR 占位实现"断言，只剩
+   "自定义 StreamCipher 注入"这条合法用例，其余断言基于 `kHeaderSize` / `kMagic`
+   常量随格式升级自动跟随。
+
+---
+
+## 九、P0 批次补齐（2026-12-09 续）
+
+> 本章记录《yytools待实现模块.md》P0 五项（T-01 ~ T-05）的落地与验证结果。
+
+### 9.1 交付内容
+
+| # | 待实现项 | 落地位置 | 说明 |
+| --- | --- | --- | --- |
+| T-01 | base64url / base32 | `base64.h`（扩展） | `base64UrlEncode/Decode`（`-`/`_`，默认无填充）、`base32Encode/Decode`（`A-Z2-7`，默认带填充） |
+| T-02 | HTML / XML / shell 转义 | `string.h` / `string.cpp` | `htmlEscape/Unescape`、`xmlEscape/Unescape`（控符过滤）、`shellQuote`、`shellEscape(ShellFlavor)` |
+| T-03 | 进程判活 / 进程列表 / 子进程环境 | `os.h` / `os.cpp`、`process.h` / `process.cpp` | `isProcessAlive`、`listProcesses`；`setEnvironment` / `clearEnvironment` / `setWorkingDir` / `startDetached` |
+| T-04 | 非加密哈希 | `hash_fast.h`（新增，纯头文件） | `xxHash32/64`（一次性 + 流式）、`murmurHash3_x86_32`、`murmurHash3_x64_128` |
+| T-05 | 枚举 ↔ 字符串映射 | `enum_str.h`（新增，纯头文件） | `YY_ENUM_DEFINE` 宏 + `enumToString` / `stringToEnum` / `enumFromString` / `enumCount` |
+
+配套新增：`catch_test/test_os_proc.cpp`、`test_hash_fast.cpp`、`test_enum_str.cpp`；
+`demo/demo_escape.cpp`、`demo_hash_fast.cpp`、`demo_enum_str.cpp`；
+并扩展 `test_base64` / `test_string_ext` / `test_process` 与 `demo_hash_base64` / `demo_process` / `demo_sys_info`。
+
+### 9.2 双端验证结果
+
+| 平台 | 编译 | demo | 单测 |
+| --- | --- | --- | --- |
+| PC (x86-64, GCC 13) | 0 error / 0 warning | 37 个 | **37 / 37 PASS**，单测 **34 / 34 全绿** |
+| Android (arm64-v8a, NDK r27d) | 0 error / 0 warning | 37 个 | **37 / 37 PASS**，单测 **0 失败**（33 通过 + `test_yy_share_memory` 平台跳过，实机 Android 16） |
+
+关键验证点：
+
+- **base64url / base32**：RFC 4648 §10 官方向量逐条吻合（`f` → `Zg` / `MY======`，
+  `foobar` → `Zm9vYmFy` / `MZXW6YTBOI======`）；`0xFB 0xFF 0xBF` 在标准字母表下为
+  `+/+/`、url 字母表下为 `-_-_`；base32 严格拒绝长度 %8 ∈ {1,3,6}、填充数非
+  0/1/3/4/6、以及**尾部填充位非 0**（`MZ======` 被拒）；解码忽略大小写。
+- **转义**：`<script>alert(1)</script>` 转义后不含 `<`/`>`；`"a'b"`、
+  `$(rm -rf /)`、反引号、换行等 9 个注入样例经 `sh -c 'printf %s <quoted>'`
+  处理后**原样回显**（PC 与设备一致）；XML 转义丢弃除 `\t\n\r` 外的控制字符，
+  `&#1;` 这类非法实体整体丢弃。
+- **进程判活 / 列表**：自身 pid 判活为 true；`0` / `-1` / 不存在 pid 为 false；
+  子进程运行中为 true，被 kill 并回收后为 false；`listProcesses()` 包含自身且
+  `cmdline` 非空，双端结果一致（设备上同样能看到 system / init 等条目）。
+- **子进程环境**：`setEnvironment` 生效（`echo $FOO` 回读 `bar baz`），父进程环境不变；
+  `clearEnvironment` + 单项设置后只保留该变量；`ProcessOptions::environment` 与
+  累积设置叠加；`setWorkingDir` 生效；`startDetached` 通过 double-fork 派生的子进程
+  在父进程返回后仍写出标记文件。
+- **hash_fast**：空串 `xxHash32 = 0x02CC5D05`、`xxHash64 = 0xEF46DB3751D8E999`；
+  其余向量与独立 Python 参考实现逐条一致，`MurmurHash3("foo")` 同时与 mmh3 官方输出
+  `0xF6A5C420` / `(16316970633193145697, 9128664383759220103)` 吻合；
+  1~40 字节分块与逐字节流式结果都等于一次性结果；PC 单线程 64MB 实测
+  xxHash32 ≈ 2.5 GB/s、xxHash64 ≈ 6.2 GB/s、MurmurHash3-32 ≈ 1.8 GB/s。
+- **enum_str**：全部注册值往返一致；未注册值返回 `""` / `nullopt`；
+  1 条与 32 条两种边界均正确；同一枚举在两个编译单元中取到的 `toString`
+  指针相同（无 ODR 冲突）。
+
+### 9.3 附带修复
+
+1. **`test_blocking_queue` 的 mpmc 用例死锁**（既有缺陷）：原写法先 `join` 生产者、
+   之后才启动消费者，而队列容量只有 64，生产者填满后永久阻塞，导致整个单测套件卡死。
+   改为消费者先启动、生产者 `join` 后再 `close()`，现跑通 10132 条断言。
+2. **`test_encoding` 在 Android 上误跑 iconv 用例**：bionic 无 iconv，GBK / UTF-16
+   转码按设计返回 false。已用 `#if !defined(__ANDROID__)` 守卫两个跨码页用例，
+   Android 端由 2 失败转为 5 条用例全通过（PC 端仍跑 7 条）。
+3. **`test_yy_share_memory` 在 Android 上必然失败**：该用例在自建 `main` 里先建
+   System V 共享段，而 Android 的 `SysvShareMemory` 是"init 恒返回 nullptr"的桩，
+   于是 `main` 在跑 Catch2 之前就返回 -1。已在 `main` 开头对
+   `__ANDROID__ / __QNX__` 做平台跳过并打印原因（`exit 0`），PC 端仍跑完整 3 条用例。
+
+### 9.4 已知限制
+
+1. **Windows 分支未实机验证**：进程列表（Toolhelp32 + `QueryFullProcessImageNameA`）、
+   环境块拼装、`DETACHED_PROCESS` 均为按文档实现，MSVC 侧需后续回归。
+2. **QNX 未验证**：`listProcesses` 依赖 `/proc`，`clearEnvironment` 在非
+   `__linux__` 平台走"置空 environ"分支。
+3. **base32 为严格模式**：尾部填充位必须为 0（RFC 4648 要求），不兼容个别宽松实现。
+4. **hash_fast 属非加密哈希**，不可用于完整性校验或密码学场景。
+5. **`startDetached` 无法回报 exec 失败**（不等待子进程），返回 true 仅代表派生成功。
