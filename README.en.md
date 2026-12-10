@@ -4,6 +4,12 @@ A cross-platform (Windows / Linux / Android / QNX) C++17 foundational utility li
 
 [English](README.en.md) | [中文](README.md)
 
+#### Motivation
+
+`QtCore` is an excellent library with well-wrapped classes that are convenient to use, but it usually cannot be used directly in many places — its Qt runtime / moc / event-loop dependencies make it hard to drop into embedded, QNX, Android NDK, or Qt-free projects, or into modules that only need a small subset of its features. `coost` (a lightweight Boost-style utility library) is a similar reference.
+
+This repository takes its interface style from `QtCore` and `coost`, and combines it with the features that are actually used frequently in our own projects but hard to land with existing libraries (cross-platform shared memory, named pipes, lock-free triple buffer, in-process message bus, signal-slot, etc.), into a **dependency-free, standalone-compilable, directly embeddable** foundational utility library.
+
 #### Features
 
 - **Cross-platform**: same API, Windows and Linux/Android automatically switch underlying implementations (shared memory, FIFO, thread ID, process path, file watching, etc.).
@@ -181,7 +187,10 @@ yytools/
 │   ├── yytools已实现模块.md      # Implemented capability ledger (module/header/demo/unit test/platform limits)
 │   ├── yytools待实现模块.md      # Pending capability pool (by priority, moved to above when implemented)
 │   ├── Windows平台MSVC编译测试报告.md
-│   └── yytools双端编译测试报告.md
+│   ├── yytools双端编译测试报告.md
+│   └── doxygen/                 # Doxygen documentation generation
+│       ├── Doxyfile             # Doxygen configuration file
+│       └── generate_docs.cmake  # CMake script: find Doxygen → configure → generate
 │
 ├── tools/                      # Helper scripts
 │   ├── format_all.py           # Batch clang-format
@@ -795,6 +804,29 @@ cmake --build build -j
 | `BUILD_SHARED_LIBS` | ON | Build dynamic library (OFF builds static) |
 | `BUILD_DEMO` | ON | Build demo programs |
 | `BUILD_TESTS` | ON | Build unit tests |
+| `YYTOOLS_BUILD_DOC` | OFF | Build Doxygen documentation (requires Doxygen installed; auto-skipped if not found) |
+| `YYTOOLS_BUILD_DOC_PDF` | OFF | Also generate PDF documentation (requires LaTeX/pdflatex installed) |
+
+### Documentation
+
+Source code already contains Doxygen-style comments (`@brief` / `@param` / `@return`, etc.). HTML documentation can be generated with Doxygen:
+
+```bash
+# Requires Doxygen installed locally (https://www.doxygen.nl/)
+cmake -S yytools -B build -DYYTOOLS_BUILD_DOC=ON
+cmake --build build --target docs
+# Docs output: build/docs/doxygen/html/index.html
+```
+
+Generate PDF documentation (requires LaTeX installed locally, e.g. texlive or tectonic):
+
+```bash
+cmake -S yytools -B build -DYYTOOLS_BUILD_DOC=ON -DYYTOOLS_BUILD_DOC_PDF=ON
+cmake --build build --target docs
+# PDF output: build/docs/doxygen/latex/refman.pdf
+```
+
+If Doxygen is not installed, documentation generation is automatically skipped — library and demo builds are unaffected.
 
 ### Install
 

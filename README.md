@@ -4,6 +4,12 @@
 
 一个跨平台（Windows / Linux / Android / QNX）的 C++17 基础工具库，把常用的小功能（日志、命令行解析、字符串、日期时间、线程池、循环任务队列、定时器、共享内存、FIFO、序列化、树、无锁三缓冲、进程内消息总线、结构化打印、版本比较、异常处理等）封装成可直接复用的模块。
 
+#### 设计初衷
+
+`QtCore` 是非常优秀的库，类封装完好、使用方便；但它的 Qt 运行时 / moc / 事件循环等依赖，使得它通常很难直接用在很多地方——例如嵌入式 / QNX / Android NDK 环境、不允许引入 Qt 的工程、以及只需要其中一小部分功能的模块。`coost`（Boost 风格的轻量工具库）是同类思路的另一个参考。
+
+本仓库参考 `QtCore` 与 `coost` 的接口风格，并结合自己项目中实际高频使用、而现有库又难以直接落地的功能（跨平台共享内存、命名管道、无锁三缓冲、进程内消息总线、信号槽等），整合成一套**零依赖、可独立编译、可直接嵌入**的基础工具库。
+
 #### 特性
 
 - **跨平台**：同一套 API，Windows 与 Linux/Android 自动切换底层实现（共享内存、FIFO、线程 ID、进程路径、文件监听等）。
@@ -181,7 +187,10 @@ yytools/
 │   ├── yytools已实现模块.md      # 已落地能力台账（模块/头文件/demo/单测/平台限制）
 │   ├── yytools待实现模块.md      # 待实现能力池（按优先级，实现后移入上一份）
 │   ├── Windows平台MSVC编译测试报告.md
-│   └── yytools双端编译测试报告.md
+│   ├── yytools双端编译测试报告.md
+│   └── doxygen/                 # Doxygen 文档生成
+│       ├── Doxyfile             # Doxygen 配置文件
+│       └── generate_docs.cmake  # CMake 脚本：查找 Doxygen → 配置 → 生成
 │
 ├── tools/                      # 辅助脚本
 │   ├── format_all.py           # 批量 clang-format
@@ -821,6 +830,29 @@ cmake --build build -j
 | `BUILD_SHARED_LIBS` | ON | 构建动态库（OFF 则构建静态库） |
 | `BUILD_DEMO` | ON | 构建 demo 示例程序 |
 | `BUILD_TESTS` | ON | 构建单元测试 |
+| `YYTOOLS_BUILD_DOC` | OFF | 构建 Doxygen 帮助文档（需要本机安装 Doxygen，未安装时自动跳过） |
+| `YYTOOLS_BUILD_DOC_PDF` | OFF | 同时生成 PDF 文档（需要本机安装 LaTeX/pdflatex） |
+
+### 帮助文档
+
+源码中已包含 Doxygen 风格的注释（`@brief` / `@param` / `@return` 等），可通过 Doxygen 生成 HTML 文档：
+
+```bash
+# 需要本机已安装 Doxygen（https://www.doxygen.nl/）
+cmake -S yytools -B build -DYYTOOLS_BUILD_DOC=ON
+cmake --build build --target docs
+# 文档输出：build/docs/doxygen/html/index.html
+```
+
+若本机未安装 Doxygen，构建时自动跳过文档生成，不影响库与 demo 的正常编译。
+
+生成 PDF 文档（需要本机安装 LaTeX，如 texlive 或 tectonic）：
+
+```bash
+cmake -S yytools -B build -DYYTOOLS_BUILD_DOC=ON -DYYTOOLS_BUILD_DOC_PDF=ON
+cmake --build build --target docs
+# PDF 输出：build/docs/doxygen/latex/refman.pdf
+```
 
 ### 安装
 

@@ -24,8 +24,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(BUILD_DEMO "Build demo programs" OFF)
 option(BUILD_TESTS "Build unit tests" OFF)
 option(YYTOOLS_BUILD_SHARED "Build yytools as a shared library (default: static)" OFF)
+option(YYTOOLS_BUILD_DOC "Build Doxygen documentation (requires Doxygen installed)" OFF)
+option(YYTOOLS_BUILD_DOC_PDF "Also generate PDF documentation (requires LaTeX)" OFF)
 
 add_subdirectory(libyytools)
+
+if(YYTOOLS_BUILD_DOC)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/docs/doxygen/generate_docs.cmake")
+endif()
 
 if(BUILD_DEMO)
   add_subdirectory(demo)
