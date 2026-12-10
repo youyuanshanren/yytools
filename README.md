@@ -968,3 +968,11 @@ furnished to do so, subject to the following conditions:
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 ```
+
+---
+
+## 打赏 / 赞助
+
+如果这个项目对你有帮助，欢迎扫码支持：
+
+![赞赏码](赞赏码.jpg)
