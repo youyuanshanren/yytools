@@ -82,3 +82,15 @@ tools\build_windows_msvc.bat all
 - `fs::symlink` 在 Windows 需要管理员或开发者模式，demo 已能优雅跳过。
 - CMake 配置阶段有 `GNUInstallDirs` / `no target architecture is known` 的提示，原因是本机 SDK 探测异常导致 ABI 探测降级，只影响默认 install 目录名（`lib` vs `lib64`），不影响编译产物；如需消除可传 `-DCMAKE_INSTALL_LIBDIR=lib`。
 - 本次改动尚未提交 git，建议按"构建配置 / 库缺陷 / 测试可移植性"拆成 3 个提交，便于回溯。
+
+## 6. 后续批次未在 MSVC 侧回归（2026-12-11）
+
+本报告记录的是 2026-11-27 的编译结果。之后新增的内容**均未在 MSVC 下重新编译/运行**：
+
+- Qt 风格批次（`sync.h` / `double_buffer.h` / `data_stream.h` / `file.h` / `SysInfo` / `stream_buffer.h`）；
+- 启动参数 `flag.h` / `flag.cpp`（`std::from_chars` 整数解析、`std::strtod` 浮点解析）；
+- P-01 批次 1 的 8 个单测与 `TripleBuffer` 新实现（`std::atomic` CAS + 新数据标志）。
+
+这些代码只依赖 C++17 标准库，按现有 MSVC 配置预计可编译；`test_fs_ext` 的 `chmod/access`
+用例已用 `#ifndef _WIN32` 守卫，Windows 下只跑跨平台部分。下次 Windows 环境复核时需补跑
+`flag` / P-01 批次 1 的单测与 44 个 demo。

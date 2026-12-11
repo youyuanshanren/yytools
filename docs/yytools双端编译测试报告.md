@@ -324,3 +324,42 @@ bash /mnt/hdd_data/05-git/temp_scripts/deploy_android.sh d8435e8a01234567
 3. **base32 为严格模式**：尾部填充位必须为 0（RFC 4648 要求），不兼容个别宽松实现。
 4. **hash_fast 属非加密哈希**，不可用于完整性校验或密码学场景。
 5. **`startDetached` 无法回报 exec 失败**（不等待子进程），返回 true 仅代表派生成功。
+
+---
+
+## 十、2026-12-11 后续批次（PC 端验证，Android 未回归）
+
+> 本章补记 2026-12-11 之后的三批改动。**均只在 PC（GCC 13.3）完成编译与单测验证，
+> Android / Windows / QNX 未实机回归**；Android 侧仍停留在第九章的 37 demo / 34 单测状态。
+
+### 10.1 交付内容
+
+| 批次 | 内容 | demo / 单测 |
+|---|---|---|
+| Qt 风格能力补齐 | `sync.h`（ReadWriteLock / Semaphore）、`double_buffer.h`、`data_stream.h`、`file.h`、`sys_info.h`（SysInfo）、`stream_buffer.h`、`member_reflect.h` | 6 demo + 6 单测 |
+| 启动参数 flag | `cmd_line.h` 扩展（`-k=v` / `-k v` / `--` / 值内 `=` / `args()/flags()` / 无副作用 `operator[]`）+ `flag.h` / `flag.cpp`（`DEF_xxx + FLG_xxx`） | `demo_flag`、`test_flag` |
+| P-01 批次 1 | `test_aes` / `test_cache` / `test_csv` / `test_fs_ext` / `test_rate_limit` / `test_tree` / `test_triple_buffer` / `test_datatime` | 8 个单测 |
+
+### 10.2 验证结果（PC / GCC 13.3）
+
+| 批次 | 结果 |
+|---|---|
+| Qt 风格能力补齐 | 库 0 error / 0 warning；6 个新单测全绿（1812 断言）；全量 40/40 单测通过；demo 全量编译通过（当时记录 42/42，仓库实际目标 43，见《已实现》§五注） |
+| 启动参数 flag | 库 0 error / 0 warning；`test_flag` 7 用例 / 50 断言；全量 **41/41** 单测通过；`demo_flag` / `demo_cmd_line` 手工验证通过 |
+| P-01 批次 1 | 库 0 error / 0 warning；新增 8 个单测（AES 4、cache 5、csv 3、fs_ext 4、rate_limit 5、tree 3、triple_buffer 3、datatime 3）；全量 **49/49** 单测通过；`test_triple_buffer` 并发用例重复 20 次 0 失败；44/44 demo 编译通过 |
+
+### 10.3 本批发现并修复的问题
+
+1. **`TripleBuffer` 的索引不是原子变量**：原实现直接 `std::swap` 三个 `uint8_t`，跨线程读写是数据竞争；
+   且没有新数据时重复 `read()` 会在两帧之间来回跳。已改为「私有读写索引 + 共享原子状态
+   （中间索引 + 新数据标志）」，写侧 release CAS、读侧 acquire CAS。
+2. **`getMilliSecondsCount()` 注释错误**：实现用 `steady_clock`，是单调毫秒而非 Unix 纪元毫秒；
+   已修正注释（`lock_file` 的超时逻辑依赖的正是单调语义）。
+3. **`CmdLineParser` 解析缺陷**：空格分隔值被当成裸参数、`--k=a=b` 被静默丢弃、`--k=` 被赋成 `"1"`、
+   `operator[]` 查询会插入空项、字符串构造把分隔符本身当 token。已在 flag 批次一并修正。
+
+### 10.4 未回归项（下次双端/三端验证时补跑）
+
+- Android：`flag`、P-01 批次 1 的 8 个单测、Qt 批次后的全量 demo/单测。
+- Windows / MSVC：`flag`、P-01 批次 1、`TripleBuffer` 新实现（纯标准 C++17，预计可编译）。
+- QNX：仍无 SDP 与目标机，全部 QNX 分支未验证（见《待实现》P-03 / P-06）。

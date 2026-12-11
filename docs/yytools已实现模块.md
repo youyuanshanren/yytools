@@ -221,12 +221,11 @@
 | 2026-12-09 | **P0 批次**（T-01 ~ T-05：base64url/base32、HTML/XML/shell 转义、进程判活/进程列表、子进程环境+脱离会话、xxHash/MurmurHash3、枚举↔字符串） | PC：**34/34 单测全绿**（新增 `test_os_proc` / `test_hash_fast` / `test_enum_str`）、**37/37 demo 通过**；Android（arm64-v8a / Android 16 实机）：交叉编译 0 error / 0 warning，**37/37 demo PASS、34 个单测 0 失败**（33 通过 + `test_yy_share_memory` 因无 System V 共享内存按平台跳过）；顺带修复 `test_blocking_queue` mpmc 死锁、`test_encoding` 的 Android iconv 用例、`test_yy_share_memory` 的 Android 平台守卫 | 本文件 §五 |
 | 2026-12-11 | **Qt 风格能力补齐批次**（`sync.h` 读写锁+信号量、`double_buffer.h` 双缓冲、`data_stream.h` 二进制数据流、`file.h` 文件对象+文件信息、`sys_info.h` 的 `yy::SysInfo`、`stream_buffer.h` 流式生产者/消费者缓冲） | PC（GCC 13.3）：库 **0 error / 0 warning**，**6 个新单测全绿**（38 + 522 + 68 + 93 + 1076 + 15 = 1812 断言）、**6 个新 demo 全部 PASS**；**全量回归：40/40 单测通过、42/42 demo 通过**（含全部既有模块，无回归）。顺带为 `fs::file` 补 `position()` / `flush()`；修正 `FileInfo::completeSuffix` 的多级后缀取点规则（改为第一个点） | 本文件 §五 |
 | 2026-12-11 | **启动参数 flag 批次**（`cmd_line.h` 扩展 + `flag.h` / `src/flag.cpp`） | PC（GCC 13.3）：库 **0 error / 0 warning**，新增 `test_flag`（7 用例 / 50 断言）全绿；**全量 41/41 单测通过**；`demo_flag` / `demo_cmd_line` 手工验证通过（默认值、四种写法、`--`、未知参数、`--help`）。顺带修正 `demo_cmd_line` 的 Test 4/5（原 Test 5 因首 token 被当程序名而输出 age=1）与字符串构造的空格分词缺陷 | 本文件 §五 |
-
 | 2026-12-11 | **P-01 单测补齐批次 1**（`test_aes` / `test_cache` / `test_csv` / `test_fs_ext` / `test_rate_limit` / `test_tree` / `test_triple_buffer` / `test_datatime`） | PC（GCC 13.3）：库 **0 error / 0 warning**；新增 8 个单测（AES 4 用例、cache 5、csv 3、fs_ext 4、rate_limit 5、tree 3、triple_buffer 3、datatime 3）；**全量 49/49 单测通过**，`test_triple_buffer` 并发用例重复 20 次 0 失败。顺带修正 `TripleBuffer` 的并发实现（共享原子状态 + 新数据标志，重复 `read()` 不再回跳）与 `getMilliSecondsCount` 的错误注释（实为单调时钟） | 本文件 §五 |
 
-> 注（2026-12-11 复核）：上表 2026-12-11 那行记的"42/42 demo"与当时仓库实际可执行目标数
-> **43**（42 个 `demo_*.cpp` + `serialize_demo.cpp`）不一致；本批新增 `demo_flag` 后为 **44**。
-> 需下次全量复跑确认后修正原记录。
+> 注（2026-12-11 复核）：上表「Qt 风格能力补齐批次」那行记的"42/42 demo"与当时仓库实际
+> 可执行目标数 **43**（42 个 `demo_*.cpp` + `serialize_demo.cpp`）不一致；新增 `demo_flag`
+> 后为 **44**。需下次全量复跑确认后修正原记录。
 
 复现命令见《yytools双端编译测试报告.md》第六章。
 
