@@ -30,7 +30,9 @@ __attribute__( ( weak ) ) int yyDemoCsvMain();
 __attribute__( ( weak ) ) int yyDemoRateLimitMain();
 #endif
 
-#if defined( __GNUC__ ) || defined( __clang__ )
+// _WIN32 下不能用 weak main：MinGW 的 CRT 启动项不认弱定义的 main，
+// 会退化成找 WinMain 而链接失败
+#if ( defined( __GNUC__ ) || defined( __clang__ ) ) && !defined( _WIN32 )
 __attribute__( ( weak ) ) int main()
 #else
 int main()

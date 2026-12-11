@@ -15,6 +15,7 @@
 #include <cstdint>
 
 #ifdef _WIN32
+#include <sys/stat.h>  // struct _stat64 / _stat64()
 #include <windows.h>
 #else
 #include <ctime>
@@ -198,8 +199,8 @@ bool setSystemTime( int year,
 int64_t getWriteReadTimeSecondCount( const char* path )
 {
 #ifdef _WIN32
-    struct _stat filetime {};
-    auto ret = _stat( path, &filetime );
+    struct _stat64 filetime {};
+    auto ret = _stat64( path, &filetime );
     if ( ret != -1 )
     {
         return filetime.st_mtime;

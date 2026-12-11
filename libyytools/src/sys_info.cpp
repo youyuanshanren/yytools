@@ -324,7 +324,7 @@ MemInfo memInfo()
         info.availableBytes = static_cast<uint64_t>( ms.ullAvailPhys );
         info.freeBytes      = static_cast<uint64_t>( ms.ullAvailPhys );
         info.swapTotalBytes = static_cast<uint64_t>( ms.ullTotalPageFile );
-        info.swapFreeBytes  = static_cast<uint64_t>( ms.ullFreePageFile );
+        info.swapFreeBytes  = static_cast<uint64_t>( ms.ullAvailPageFile );
     }
     info.rssBytes = windowsWorkingSet();
 #elif defined( __QNX__ ) || defined( __QNXNTO__ )
@@ -597,7 +597,7 @@ std::string SysInfo::kernelVersion()
     OSVERSIONINFOEXA vi;
     std::memset( &vi, 0, sizeof( vi ) );
     vi.dwOSVersionInfoSize = sizeof( vi );
-    if ( GetVersionExA( &vi ) == 0 )
+    if ( GetVersionExA( reinterpret_cast<LPOSVERSIONINFOA>( &vi ) ) == 0 )
     {
         return {};
     }
@@ -653,7 +653,7 @@ std::string SysInfo::productVersion()
     OSVERSIONINFOEXA vi;
     std::memset( &vi, 0, sizeof( vi ) );
     vi.dwOSVersionInfoSize = sizeof( vi );
-    if ( GetVersionExA( &vi ) == 0 )
+    if ( GetVersionExA( reinterpret_cast<LPOSVERSIONINFOA>( &vi ) ) == 0 )
     {
         return {};
     }

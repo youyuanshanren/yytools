@@ -24,7 +24,17 @@
 #include <utility>
 
 #if defined( _WIN32 )
-#include <cstdlib>
+// 系统 CSPRNG：BCryptGenRandom（Win7+）。不用 CRT 的 rand_s，
+// 因为它要求在使用方 TU 包含 <stdlib.h> 之前定义 _CRT_RAND_S，
+// 本头文件无法保证包含顺序。
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <bcrypt.h>
 #else
 #include <cerrno>
 #include <fcntl.h>
@@ -263,18 +273,12 @@ inline bool secureRandomBytes( void* buf, size_t len )
     }
 
 #if defined( _WIN32 )
-    unsigned char* p = static_cast<unsigned char*>( buf );
-    size_t off       = 0;
-    while ( off < len )
+    if ( ::BCryptGenRandom( nullptr,
+                            static_cast<PUCHAR>( buf ),
+                            static_cast<ULONG>( len ),
+                            BCRYPT_USE_SYSTEM_PREFERRED_RNG ) != 0 )
     {
-        unsigned int v = 0;
-        if ( ::rand_s( &v ) != 0 )
-        {
-            return false;
-        }
-        size_t n = ( len - off < sizeof( v ) ) ? ( len - off ) : sizeof( v );
-        std::memcpy( p + off, &v, n );
-        off += n;
+        return false;
     }
     return true;
 #else

@@ -28,6 +28,29 @@
 
 namespace yy {
 
+#ifdef _WIN32
+/************************************************************************
+ * @brief   SEH 未处理异常回调
+ * @param   ep 异常信息
+ * @return  EXCEPTION_EXECUTE_HANDLER，交回系统结束进程
+ * @remarks 见头文件声明：必须是 __stdcall 静态成员函数，不能用
+ *          无捕获 lambda 隐式转换（GCC 不允许忽略调用约定）
+ ************************************************************************/
+LONG WINAPI CrashExit::uncaughtExceptionFilter( EXCEPTION_POINTERS* ep )
+{
+    std::fprintf( stderr,
+                  "crash: SEH exception 0x%08lx, backtrace:\n",
+                  static_cast<unsigned long>(
+                      ep->ExceptionRecord->ExceptionCode ) );
+    yy::printBacktrace( stderr, 2 );
+    std::fflush( stderr );
+
+    auto& crash = CrashExit::getCrashExit();
+    crash.doWork( static_cast<int32_t>( ep->ExceptionRecord->ExceptionCode ) );
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+#endif
+
 void CrashExit::regeditSigalWork( void* handle, ExitTask&& task )
 {
     std::scoped_lock ul( _mutex );
@@ -94,20 +117,7 @@ CrashExit::CrashExit()
 
     // 通过 SetUnhandledExceptionFilter 注册 Windows 结构化异常处理
     // 函数，用于捕获访问违例等无法映射到 C 信号的异常
-    ::SetUnhandledExceptionFilter(
-        []( EXCEPTION_POINTERS* ep ) -> LONG
-        {
-            std::fprintf( stderr, "crash: SEH exception 0x%08lx, backtrace:\n",
-                          static_cast<unsigned long>(
-                              ep->ExceptionRecord->ExceptionCode ) );
-            yy::printBacktrace( stderr, 2 );
-            std::fflush( stderr );
-
-            auto& crash = CrashExit::getCrashExit();
-            crash.doWork(
-                static_cast<int32_t>( ep->ExceptionRecord->ExceptionCode ) );
-            return EXCEPTION_EXECUTE_HANDLER;
-        } );
+    ::SetUnhandledExceptionFilter( uncaughtExceptionFilter );
 #else
     // Linux：注册所有 POSIX 信号的处理函数
     uint8_t exit_group[] = {

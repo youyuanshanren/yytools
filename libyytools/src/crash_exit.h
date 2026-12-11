@@ -36,6 +36,11 @@
 #include <map>
 #include <mutex>
 
+#if defined( _WIN32 )
+// SEH 回调需 EXCEPTION_POINTERS / LONG WINAPI
+#include <windows.h>
+#endif
+
 #include "yy/global_macro.h"
 
 using ExitTask = std::function<void( int32_t )>;
@@ -92,6 +97,18 @@ protected:
      * @remarks
      ************************************************************************/
     void doWork( int32_t id = -1 );
+
+#if defined( _WIN32 )
+    /************************************************************************
+     * @brief   SEH 未处理异常回调（__stdcall）
+     * @param   ep 异常信息
+     * @return  EXCEPTION_EXECUTE_HANDLER
+     * **********************************************************************
+     * @remarks 必须是带调用约定的静态成员函数：无捕获 lambda 转成
+     *          __stdcall 函数指针时 GCC 按标准拒绝，MSVC 宽松接受。
+     ************************************************************************/
+    static LONG WINAPI uncaughtExceptionFilter( EXCEPTION_POINTERS* ep );
+#endif
 
     /************************************************************************
      * @brief   构造 CrashExit 对象

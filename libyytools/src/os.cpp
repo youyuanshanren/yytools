@@ -20,8 +20,9 @@
 #include "yy/string.h"
 
 #ifdef _WIN32
-#include <tlhelp32.h>
+// tlhelp32.h 依赖 windows.h 里的基础类型，必须先包含 windows.h
 #include <windows.h>
+#include <tlhelp32.h>
 #else
 #include <cstdlib>
 #include <dirent.h>
@@ -358,6 +359,36 @@ bool isProcessAlive( int64_t pid )
 #endif
 }
 
+#ifdef _WIN32
+namespace {
+
+/************************************************************************
+ * @brief   宽字符转 UTF-8
+ * @param   w 以 L'\0' 结尾的宽字符串，可为 nullptr
+ * @return  UTF-8 字符串，失败或空串返回空
+ * @remarks PROCESSENTRY32 只有 W 版本（无 A 结构体），进程名需转换
+ ************************************************************************/
+std::string wideToUtf8( const wchar_t* w )
+{
+    if ( w == nullptr || w[ 0 ] == L'\0' )
+    {
+        return {};
+    }
+    const int len = ::WideCharToMultiByte(
+        CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr );
+    if ( len <= 1 )
+    {
+        return {};
+    }
+    std::string s( static_cast<size_t>( len ), '\0' );
+    ::WideCharToMultiByte( CP_UTF8, 0, w, -1, &s[ 0 ], len, nullptr, nullptr );
+    s.resize( static_cast<size_t>( len - 1 ) );  // 去掉结尾的 L'\0'
+    return s;
+}
+
+}  // namespace
+#endif
+
 std::vector<ProcEntry> listProcesses()
 {
     std::vector<ProcEntry> out;
@@ -367,17 +398,17 @@ std::vector<ProcEntry> listProcesses()
     {
         return out;
     }
-    PROCESSENTRY32A pe;
+    PROCESSENTRY32W pe;
     std::memset( &pe, 0, sizeof( pe ) );
     pe.dwSize = sizeof( pe );
-    if ( ::Process32FirstA( snap, &pe ) )
+    if ( ::Process32FirstW( snap, &pe ) )
     {
         do
         {
             ProcEntry e;
             e.pid  = static_cast<int64_t>( pe.th32ProcessID );
             e.ppid = static_cast<int64_t>( pe.th32ParentProcessID );
-            e.name = pe.szExeFile;
+            e.name = wideToUtf8( pe.szExeFile );
             const HANDLE h = ::OpenProcess( PROCESS_QUERY_LIMITED_INFORMATION,
                                             FALSE, pe.th32ProcessID );
             if ( h != nullptr )
@@ -396,7 +427,7 @@ std::vector<ProcEntry> listProcesses()
                     e.name.empty() ? std::string() : "[" + e.name + "]";
             }
             out.push_back( std::move( e ) );
-        } while ( ::Process32NextA( snap, &pe ) );
+        } while ( ::Process32NextW( snap, &pe ) );
     }
     ::CloseHandle( snap );
 #else

@@ -168,7 +168,9 @@ if(WIN32)
     # platform_compat.h）会拉进 windows.h，必须让调用方 TU 也是同样语义，
     # 否则 std::numeric_limits<int>::min() 之类会被 min/max 宏打断。
     target_compile_definitions(yytools PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
-    target_link_libraries(yytools PRIVATE ws2_32)
+    # bcrypt：random.h 的 secureRandomBytes 用 BCryptGenRandom（系统 CSPRNG）；
+    # dbghelp：backtrace.cpp 的符号解析用 SymInitialize/SymFromAddr
+    target_link_libraries(yytools PRIVATE ws2_32 bcrypt dbghelp)
     if(MSVC)
         # 源码是 UTF-8（无 BOM）注释：不加 /utf-8 时 MSVC 按系统代码页（936）
         # 解码，中文注释中的字节会吞掉换行，导致行号错位与语法解析崩坏。
