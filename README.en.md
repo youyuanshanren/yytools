@@ -60,6 +60,7 @@ yytools/
 │   │   ├── fifo.h              # Named pipe (FIFO) read/write
 │   │   ├── file.h              # File object / FileInfo (QFile / QFileInfo style)
 │   │   ├── file_cipher.h       # Whole-file streaming encrypt/decrypt (AES-CTR + SHA256 checksum)
+│   │   ├── flag.h              # Startup-flag macros (DEF_bool/int32/... + FLG_xxx, default declared once)
 │   │   ├── frame_pool.h        # Frame slot pool + intrusive count handle (fixed-size frame reuse for MessageBus)
 │   │   ├── fs.h                # Filesystem (file/dir/path/temp file/permissions)
 │   │   ├── fs_ext.h            # Filesystem extensions (recursive traversal/glob/dir copy)
@@ -115,6 +116,7 @@ yytools/
 │   │   ├── fifo.cpp
 │   │   ├── file.cpp
 │   │   ├── file_cipher.cpp
+│   │   ├── flag.cpp
 │   │   ├── frame_pool.cpp
 │   │   ├── fs.cpp
 │   │   ├── fs_ext.cpp
@@ -166,6 +168,7 @@ yytools/
 │   ├── demo_escape.cpp
 │   ├── demo_exception.cpp
 │   ├── demo_file.cpp
+│   ├── demo_flag.cpp
 │   ├── demo_fs.cpp
 │   ├── demo_fs_ext.cpp
 │   ├── demo_fs_watcher.cpp
@@ -216,13 +219,34 @@ yytools/
 
 ## Feature Design
 
-### 1. Command-line Parsing `yy::CmdLineParser` (`cmd_line.h`)
+### 1. Command-line Parsing `yy::CmdLineParser` + Startup Flags `yy::flag` (`cmd_line.h` / `flag.h`)
 
-Parses command-line arguments into `key=value` form, supports:
+**Low-level parser `yy::CmdLineParser`** turns argv into a `key=value` map:
 
-- Construct from `argc/argv`, string list, or single string
-- Query interfaces: `has(opt)`, `size()`, `str()`, `cmdLine()`
-- `getSysCmdline()`: get system command line from `/proc/<pid>/cmdline` (Linux) or `CommandLineToArgvW` (Windows)
+- `-k=v` / `--k=v` / `-k v` / `--k v`; `-` and `--` are equivalent
+- Bool switches can be bare (`--debug`) or given a value (`--debug=false` / `--debug 0`)
+- Everything after `--` becomes positional; negative numbers such as `-8` are positional
+- Values may contain `=` (`--expr=a=b`); `--key=` yields an empty string
+- `has/find/size/str/cmdLine/getArg/args/flags`; `operator[]` returns an empty string for missing keys with **no side effect**
+- Construct from `argc/argv`, a string list, or a single string (first token is the program name)
+- `getSysCmdline()`: system command line from `/proc/<pid>/cmdline` (Linux) or `CommandLineToArgvW` (Windows)
+
+**Startup flag layer `yy::flag`**: coost-style declarative macros; the default value and help text are written once:
+
+```cpp
+DEF_bool( verbose, false, "verbose logging" );
+DEF_int32( port, 8080, "listen port" );
+DEF_string( cfg, "app.conf", "config file" );
+
+int main( int argc, const char** argv )
+{
+    std::string err;
+    if ( !yy::flag::parse( argc, argv, &err ) ) { std::cerr << err; return 1; }
+    std::cout << FLG_port << FLG_cfg << FLG_verbose << std::endl;
+}
+```
+
+`yy::flag::helpText()` renders usage/defaults/help; parse failures return false + err instead of exiting the process (easy to unit-test). Deliberately excluded: config-file overrides, subcommands, env binding, aliases and unit suffixes.
 
 ### 2. Date/Time `yy::datatime` (`datatime.h`)
 
@@ -1026,14 +1050,14 @@ Demos covered (43):
 | Concurrency | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
 | IPC / processes | `demo_share_memory` `demo_process` |
 | Platform info | `demo_platform_info` |
-| Others | `demo_cmd_line` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
+| Others | `demo_cmd_line` `demo_flag` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
 
 ### Cross-Platform Verification Status
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| Linux x86-64 (GCC 13) | ✅ Verified | 0 error / 0 warning, all 43 demos pass, 40 unit tests green |
-| Android arm64-v8a (NDK r27d) | ✅ Verified (as of the 2026-12-11 batch) | 0 error / 0 warning, all 43 demos pass, 40 unit tests 0 failures (`test_yy_share_memory` skips its SysV case on this platform but exits normally) (real device Android 16). The 6 modules added on 2026-12-11 (`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`) have been re-validated on device; a `vector<bool>` write-path fix was required for NDK libc++ proxy references |
+| Linux x86-64 (GCC 13) | ✅ Verified | 0 error / 0 warning, all 44 demos pass, 41 unit tests green |
+| Android arm64-v8a (NDK r27d) | ✅ Verified (as of the 2026-12-11 batch) | 0 error / 0 warning, all 43 demos pass, 40 unit tests 0 failures (`test_yy_share_memory` skips its SysV case on this platform but exits normally) (real device Android 16). The 6 modules added on 2026-12-11 (`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`) have been re-validated on device; a `vector<bool>` write-path fix was required for NDK libc++ proxy references. The `flag` module was added on PC only and has not been validated on an Android device yet |
 | Windows (MSVC) | ⚠️ Compile report only | See `docs/Windows平台MSVC编译测试报告.md`; no real-machine regression this round |
 | QNX 7.1 (aarch64) | ⚠️ Not verified | No SDP and target machine in current environment; code isolated by platform macros, needs BSP-environment regression |
 

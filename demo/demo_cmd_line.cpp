@@ -51,20 +51,25 @@ int main( int argc, const char** argv )
     std::cout << "  file: " << file << std::endl;
     std::cout << std::endl;
 
-    // 测试4: 使用 [] 运算符获取参数
+    // 测试4: 使用 [] 运算符获取参数（不存在时返回空串，不会插入空项）
     std::cout << "[Test 4] Get arguments using [] operator" << std::endl;
     std::string val = args[ "--test" ];
     std::cout << "  args[\"--test\"]: '" << val << "'" << std::endl;
     std::cout << std::endl;
 
-    // 测试5: 使用字符串初始化
+    // 测试5: 使用字符串初始化（首 token 视为程序名）
     std::cout << "[Test 5] Parse from string" << std::endl;
-    yy::CmdLineParser args2( "--name John --age 30 --debug" );
+    yy::CmdLineParser args2( "prog --name John --age 30 --debug" );
     std::cout << "  Has '--name': " << std::boolalpha << args2.has( "--name" )
               << std::endl;
     std::cout << "  name value: " << args2[ "--name" ] << std::endl;
     int age = yy::as<int>( args2[ "--age" ] );
     std::cout << "  age (int): " << age << std::endl;
+    std::cout << "  args:" << std::endl;
+    for ( const auto& arg : args2.args() )
+    {
+        std::cout << "    '" << arg << "'" << std::endl;
+    }
     std::cout << std::endl;
 
     // 测试6: 获取系统命令行

@@ -26,6 +26,7 @@
 #endif
 
 // #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -36,9 +37,66 @@
 
 namespace yy {
 
-CmdLineParser::CmdLineParser( int argc, const char** argv )
+namespace {
+
+/************************************************************************
+ * @brief   判断 token 是否为 flag（"-" 开头的非数值、非单独的 "-"）
+ * @param   tok 待判定的 token
+ * @return  true 是 flag
+ * **********************************************************************
+ * @remarks -8 / -0.5 这类负数按位置参数处理，避免与短参数混淆
+ ************************************************************************/
+bool isFlagToken( const std::string& tok )
 {
-    _splitKeyValue( argc, argv );
+    if ( tok.size() < 2 || tok[ 0 ] != '-' )
+    {
+        return false;
+    }
+    const char c = tok[ 1 ];
+    return !( c == '.' || ( c >= '0' && c <= '9' ) );
+}
+
+/************************************************************************
+ * @brief   去掉 token 的前导 '-'
+ * @param   tok 输入 token
+ * @return  去掉前导 '-' 后的名字
+ * **********************************************************************
+ * @remarks
+ ************************************************************************/
+std::string stripDashes( const std::string& tok )
+{
+    size_t i = 0;
+    while ( i < tok.size() && tok[ i ] == '-' )
+    {
+        ++i;
+    }
+    return tok.substr( i );
+}
+
+/************************************************************************
+ * @brief   判断 token 是否为布尔字面量（0/1/true/false，忽略大小写）
+ * @param   tok 待判定的 token
+ * @return  true 是布尔字面量
+ * **********************************************************************
+ * @remarks 用于 "bool 开关 + 显式值" 的写法：-v 0 / --verbose false
+ ************************************************************************/
+bool isBoolLiteral( const std::string& tok )
+{
+    std::string lower;
+    lower.reserve( tok.size() );
+    for ( const char c : tok )
+    {
+        lower.push_back( static_cast<char>(
+            std::tolower( static_cast<unsigned char>( c ) ) ) );
+    }
+    return lower == "0" || lower == "1" || lower == "true" || lower == "false";
+}
+
+}  // namespace
+
+CmdLineParser::CmdLineParser( int argc, const char* const* argv, ArgTypeHint hint )
+{
+    _splitKeyValue( argc, argv, hint );
 }
 
 CmdLineParser::CmdLineParser( const StringList& cmd_list )
@@ -53,7 +111,38 @@ CmdLineParser::CmdLineParser( const char* cmdline )
 
 bool CmdLineParser::has( const std::string& opt ) const
 {
-    return _cmdMap.find( opt ) != _cmdMap.end();
+    return find( opt ) != nullptr;
+}
+
+const std::string& CmdLineParser::operator[]( const std::string& key ) const
+{
+    static const std::string empty;
+    const std::string*       value = find( key );
+    return value ? *value : empty;
+}
+
+const std::string* CmdLineParser::find( const std::string& key ) const
+{
+    const auto it = _cmdMap.find( key );
+    return it == _cmdMap.end() ? nullptr : &it->second;
+}
+
+const StringList& CmdLineParser::args() const
+{
+    return _args;
+}
+
+StringList CmdLineParser::flags() const
+{
+    StringList out;
+    for ( const auto& it : _cmdMap )
+    {
+        if ( it.first.size() > 1 && it.first[ 0 ] == '-' )
+        {
+            out.push_back( it.first );
+        }
+    }
+    return out;
 }
 
 size_t CmdLineParser::size() const
@@ -146,7 +235,8 @@ std::vector<std::string> CmdLineParser::getSysCmdline()
 
 const char* CmdLineParser::getArg( const char* defaults, const char* argv )
 {
-    return has( argv ) ? as<const char*>( _cmdMap[ argv ] ) : defaults;
+    const std::string* value = find( argv );
+    return value ? as<const char*>( *value ) : defaults;
 }
 
 void CmdLineParser::_splitKeyValue( const char* cmdline )
@@ -157,7 +247,9 @@ void CmdLineParser::_splitKeyValue( const char* cmdline )
     }
 
     StringList strList;
-    stringSplit( strList, cmdline, " " );
+    // 用 stringSplitChar 而非 stringSplit：后者会把分隔符本身也塞进结果
+    // （"a b" → ["a"," ","b"]），空格会被当成参数值
+    stringSplitChar( strList, cmdline, ' ' );
     _splitKeyValue( strList );
 }
 
@@ -170,42 +262,84 @@ void CmdLineParser::_splitKeyValue( const StringList& cmd_list )
     {
         argv.push_back( it.c_str() );
     }
-    _splitKeyValue( TO_INT( cmd_list.size() ), argv.data() );
+    _splitKeyValue( TO_INT( cmd_list.size() ), argv.data(), nullptr );
 }
 
-void CmdLineParser::_splitKeyValue( int argc, const char** argv )
+void CmdLineParser::_splitKeyValue( int argc,
+                                    const char* const* argv,
+                                    ArgTypeHint hint )
 {
-    // 重建参数向量
-    std::vector<std::string> args( argc, std::string() );
+    if ( ( argc <= 0 ) || ( argv == nullptr ) )
+    {
+        return;
+    }
+
+    // 完整命令行仍按位置存入 0..argc-1，保持 size() / cmdLine() 原有语义
     for ( int i = 0; i < argc; ++i )
     {
-        args[ i ] = argv[ i ];
+        _cmdMap[ std::to_string( i ) ] = argv[ i ] ? argv[ i ] : "";
     }
 
-    // 生成 key=value 与 key= 形式的参数
-    for ( auto& it : args )
+    bool positionalOnly = false;
+    for ( int i = 1; i < argc; ++i )
     {
-        std::vector<std::string> tokens;
-        auto size = stringSplit( tokens, it, "=" );
+        const std::string tok = argv[ i ] ? argv[ i ] : "";
 
-        if ( size == 3 && tokens[ 1 ] == "=" )
+        if ( positionalOnly )
         {
-            _cmdMap[ tokens[ 0 ] ] = tokens[ 2 ];
+            _args.push_back( tok );
+            continue;
         }
-        else if ( size == 2 && tokens[ 1 ] == "=" )
-        {
-            _cmdMap[ tokens[ 0 ] ] = "1";  // TODO(wyl): !
-        }
-        else if ( size == 1 && tokens[ 0 ] != argv[ 0 ] )
-        {
-            _cmdMap[ tokens[ 0 ] ] = "1";
-        }
-    }
 
-    // 重新生成位置参数
-    while ( ( argc-- ) != 0 )
-    {
-        _cmdMap[ std::to_string( argc ) ] = std::string( argv[ argc ] );
+        // "--" 之后的 token 全部视为位置参数
+        if ( tok == "--" )
+        {
+            positionalOnly = true;
+            continue;
+        }
+
+        if ( !isFlagToken( tok ) )
+        {
+            _args.push_back( tok );
+            continue;
+        }
+
+        // 只按第一个 '=' 切分，值里允许再出现 '='（--expr=a=b）
+        const size_t eq   = tok.find( '=' );
+        const std::string name =
+            ( eq == std::string::npos ) ? tok : tok.substr( 0, eq );
+        std::string value;
+
+        if ( eq != std::string::npos )
+        {
+            value = tok.substr( eq + 1 );  // 允许空值：--key=
+        }
+        else
+        {
+            const char type = hint ? hint( stripDashes( name ) ) : 0;
+            const std::string next =
+                ( i + 1 < argc && argv[ i + 1 ] ) ? argv[ i + 1 ] : "";
+            const bool nextIsValue =
+                ( i + 1 < argc )
+                && ( ( type == 'b' ) ? isBoolLiteral( next )
+                                     : !isFlagToken( next ) );
+
+            if ( nextIsValue )
+            {
+                value = next;
+                ++i;
+            }
+            else if ( ( type != 0 ) && ( type != 'b' ) )
+            {
+                value.clear();  // 需要值却没给：留给上层报“缺少/非法值”
+            }
+            else
+            {
+                value = "1";  // 裸开关：--debug
+            }
+        }
+
+        _cmdMap[ name ] = value;
     }
 }
 }  // namespace yy

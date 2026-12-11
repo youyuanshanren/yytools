@@ -135,6 +135,17 @@ inline std::string as( const std::string& self )
 
 using StringList = std::vector<std::string>;
 
+/************************************************************************
+ * @brief   参数类型提示回调
+ * 入参为去掉前导 '-' 的 flag 名，返回类型标记：
+ *   'b' 布尔开关（不吞下一个 token，除非下一个 token 是 0/1/true/false）；
+ *   其它非 0 值 需要值（下一个 token 不以 '-' 开头时作为其值）；
+ *   0   未知类型，按“下一个 token 不是 flag 即视为值”处理。
+ * @remarks flag.h 的宏注册表通过该回调告诉解析器哪些参数是开关。
+ ************************************************************************/
+using ArgTypeHint = char ( * )( const std::string& name );
+
+
 /**
  * @brief
  * @author yongliang.wang (youyuanshanren@163.com)
@@ -152,10 +163,11 @@ public:
      * @brief   构造新的 CmdLineParser 对象
      * @param   argc 输入参数数量
      * @param   argv 输入参数列表
+     * @param   hint 参数类型提示（可为 nullptr），用于判定参数是否为布尔开关
      * **********************************************************************
-     * @remarks
+     * @remarks argv[0] 视为程序名；支持 -k=v / -k v / -k 三种写法
      ************************************************************************/
-    CmdLineParser( int argc, const char** argv );
+    CmdLineParser( int argc, const char* const* argv, ArgTypeHint hint = nullptr );
 
     /************************************************************************
      * @brief   构造新的 CmdLineParser 对象
@@ -208,12 +220,38 @@ public:
 
     /************************************************************************
      * @brief   获取参数值
-     * @param   key
-     * @return  std::string&
+     * @param   key 参数名（含前导 '-'，如 "--depth"）
+     * @return  const std::string&
      * **********************************************************************
-     * @remarks 如果key不存在则返回空字符串
+     * @remarks 如果 key 不存在则返回空字符串；本接口不像 std::map::operator[]
+     *          那样插入空项，查询无副作用
      ************************************************************************/
-    std::string& operator[]( const std::string& key ) { return _cmdMap[ key ]; }
+    const std::string& operator[]( const std::string& key ) const;
+
+    /************************************************************************
+     * @brief   查找参数值
+     * @param   key 参数名（含前导 '-'）
+     * @return  命中返回内部字符串指针，未命中返回 nullptr
+     * **********************************************************************
+     * @remarks
+     ************************************************************************/
+    [[nodiscard]] const std::string* find( const std::string& key ) const;
+
+    /************************************************************************
+     * @brief   获取位置参数
+     * @return  位置参数列表（不含程序名、不含 flag 及其值）
+     * **********************************************************************
+     * @remarks "--" 之后的 token 全部视为位置参数
+     ************************************************************************/
+    [[nodiscard]] const StringList& args() const;
+
+    /************************************************************************
+     * @brief   获取全部 flag 名
+     * @return  以 '-' 开头的参数名列表（含前导 '-'）
+     * **********************************************************************
+     * @remarks 供上层校验未知参数；"--" 之后的 token 不计入
+     ************************************************************************/
+    [[nodiscard]] StringList flags() const;
 
     /************************************************************************
      * @brief   获取参数值
@@ -238,7 +276,8 @@ public:
      ************************************************************************/
     T getArg( const T& defaults, const char* argv )
     {
-        return has( argv ) ? as<T>( _cmdMap[ argv ] ) : defaults;
+        const std::string* value = find( argv );
+        return value ? as<T>( *value ) : defaults;
     }
 
     template <typename T, typename... Args>
@@ -303,10 +342,11 @@ protected:
      * @brief   从 argc/argv 形式的命令行参数中拆分键值对并存入内部映射
      * @param   argc 参数个数
      * @param   argv 参数指针数组
+     * @param   hint 参数类型提示（可为 nullptr）
      * **********************************************************************
-     * @remarks
+     * @remarks argv[0] 视为程序名；"-" 开头的数值（如 -8）按位置参数处理
      ************************************************************************/
-    void _splitKeyValue( int argc, const char** argv );
+    void _splitKeyValue( int argc, const char* const* argv, ArgTypeHint hint );
 
     /************************************************************************
      * @brief   从命令行字符串中拆分键值对并存入内部映射
@@ -326,6 +366,7 @@ protected:
 
 private:
     using CmdGroup = std::map<std::string, std::string>;
-    CmdGroup _cmdMap;
+    CmdGroup   _cmdMap;
+    StringList _args;  ///< 位置参数（不含程序名与 flag）
 };
 }  // namespace yy

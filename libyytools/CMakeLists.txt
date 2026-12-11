@@ -12,6 +12,7 @@ set(YYTOOLS_SOURCES
     src/fifo.cpp
     src/file.cpp
     src/file_cipher.cpp
+    src/flag.cpp
     src/frame_pool.cpp
     src/fs.cpp
     src/fs_ext.cpp
@@ -77,6 +78,7 @@ set(YYTOOLS_HEADERS
     include/yy/fifo.h
     include/yy/file.h
     include/yy/file_cipher.h
+    include/yy/flag.h
     include/yy/fs.h
     include/yy/fs_ext.h
     include/yy/fs_watcher.h

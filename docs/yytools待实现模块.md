@@ -9,6 +9,9 @@
 > **2026-12-11 第二轮**：T-13（读写锁 / 信号量）**已实现并移出本清单**（第一轮"建议不做"的结论被需求方以
 > "标准库用起来不直观"为由推翻）；同期新增 `DoubleBuffer` / `yy::SysInfo` / `yy::DataStream` /
 > `yy::File`+`yy::FileInfo` / `yy::StreamBuffer` 五个模块，评估过程见第八章。
+> **2026-12-11 第三轮（复核）**：按源码逐项复核两份台账，修正 7 处漂移（见第九章）；
+> 新增 **T-19 启动参数 flag 宏（coost 风格）** 并**于同日实现**（扩展 `cmd_line.h` + 新增 `flag.h`），
+> 已移入《已实现》台账；范围按需求方意见限定为「声明 + 默认值 + 解析 + 帮助」。
 
 ## 维护约定（两份文档必须成对更新）
 
@@ -45,7 +48,7 @@
 | P-03 | QNX 实机回归验证 | P1 | 中 | QNX SDP + 目标机 | **保留 P1**，改称「验证活动」 | 双端报告 §七 |
 | P-05 | 模块落地时同步 README / 台账 | P0 | 极低 | 无 | **保留 P0**，补触发条件 | 本文档维护约定 |
 
-> **条目数说明**：本轮评审后，本文件实有 **待实现模块 8 条**（T-06、T-08、T-09、T-10、T-11、T-12、T-14、T-17、T-18 共 9 条保留/新增）、
+> **条目数说明**：本轮复核后，本文件实有 **待实现模块 9 条**（T-06、T-08、T-09、T-10、T-11、T-12、T-14、T-17、T-18）、
 > **明确不做 3 条**（T-07、T-15、T-16）、**配套工作 5 条**（P-01、P-02、P-03、P-05、P-06）。
 > 原头部"16 个待实现模块 + 5 项配套工作"的计数已于本轮修正 —— `T-01~T-05` 已于 2026-12-09 落地，`P-04` 已随 AES-CTR 改版消解。
 >
@@ -83,7 +86,7 @@
    覆盖 RFC 8949 常用子集。因此 **CBOR 不需要自研 `CborItem` 树，也完全不必等 T-07**——
    实现降为约 60~100 行的非抛式适配层。这是本轮评审发现的**最大的一处"高估成本"**。
 
-4. **T-13（读写锁 / 带超时信号量）建议不做。** C++17 基线已含 `std::shared_mutex`，
+4. **T-13（读写锁 / 带超时信号量）建议不做 —— 该结论已被第二轮推翻（同日已实现，见第八章），此处仅保留原文备查。** C++17 基线已含 `std::shared_mutex`，
    且**本仓库 `libyytools/src/timer.cpp` 已经在用它**（`std::unique_lock<std::shared_mutex>`）。
    也就是说这个需求在库内**早已被标准库解决**，再加 `yy::ReadWriteLock` 是纯粹的 API 冗余。
    超时信号量用 `std::mutex + std::condition_variable` 即可（`blocking_queue.h` 已示范带超时等待模式）。
@@ -568,7 +571,8 @@
   - 目录创建 → `yy::fs::makeDirs`；文件存在性与大小 → `yy::fs::getInfo`；轮转重命名 → `yy::fs` 的 rename/mv 能力；
   - 保留 Windows 分支行为不变（Windows 本就可用 `std::filesystem`，但为一致性建议**两端统一走 `yy::fs`**）。
 - **验收**：
-  1. `grep -rn "std::filesystem" libyytools/src/` 结果为空（原则被真正执行，而不只是"大部分遵守"）；
+  1. `grep -rn "std::filesystem" libyytools/src/` **除 `exception.cpp` 的 `#if !defined(__QNX__)` 受保护分支外**结果为空
+     （该分支已按平台隔离，QNX 编译单元不含 `<filesystem>`，不属违规；原则被真正执行，而不只是"大部分遵守"）；
   2. QNX 分支**改用真实实现**，`libyytools/CMakeLists.txt` 中的 `debug_log_save_stub.cpp` 可删除；
   3. PC 端日志落盘 + 轮转（按大小 / 按序号 / 按日期）行为与改写前**逐项一致**（现有 `test_yy_savelog` 应不修改即通过）；
   4. Android 端不受影响（bionic 同样无 `std::filesystem` 完整支持，但当前 Android 走的是 Linux 分支，
@@ -654,13 +658,12 @@
 | 单元测试/基准框架自研 | **不做** | Catch2 已内置；基准用 demo 内自计时<br>**2026-12-11 修订**：基准部分改为**自研极简 `bench/` runner**（不引外部基准框架）→ 转 **T-17** |
 | 大而全日志框架 | **不做** | `debug_log.h` 已满足（异步 + 轮转 + 崩溃刷盘） |
 | **T-07 动态类型容器（QVariant 风格）** | **建议不做** | **2026-12-11 评审**：nlohmann/json v3.11.3 已是完备动态类型容器；<br>且"消息总线需要弱类型 payload"与 `message_bus.h` 的**强类型 topic 路由**设计冲突；<br>再加会形成三套弱类型表示，跨模块转换成本反升 |
-| **T-13 读写锁 / 带超时信号量** | **建议不做** | **2026-12-11 评审**：C++17 基线已含 `std::shared_mutex`，<br>且 `timer.cpp` **已在使用**；超时等待用 `condition_variable`（`blocking_queue.h` 已示范） |
 | **T-15 线程局部错误码** | **建议暂不做** | **2026-12-11 评审**：本库已有"返回 bool + `std::string* err` 出参"的一致风格，<br>再加 `thread_local` 全局错误码会形成两套约定并存（隐式状态 vs 显式无状态） |
 | **T-16 原子操作兼容封装** | **建议明确不做** | **2026-12-11 评审**：四端工具链 `std::atomic` 均完整可用；<br>真问题（32 位缺 `__atomic_*`）应加 `-latomic` 而非自研封装 |
 
 ---
 
-## 七、建议排期（2026-12-11 评审后修订）
+## 七、建议排期（2026-12-11 第三轮复核后修订）
 
 > 排序原则：**先补回归网 → 再补平台硬缺口 → 再做纯加法的新能力 → 重构类放最后（且需 QNX 实机背书）**。
 
@@ -678,7 +681,7 @@
 | 10 | **T-10**（TOML）/ **T-09**（zlib） | 触发式：等宿主工程出现真实需求再启动（详见各条评审意见） |
 | 11 | **T-14**（dtoa） | 限定 QNX/老工具链触发；现代平台直接转发 `std::to_chars` |
 | 12 | **P-03**（QNX 实机回归，**需外部资源**） | 单独成批；完成后可解锁 T-18 / T-06 这类重构 |
-| — | ~~T-07 / T-13 / T-15 / T-16~~ | **评审结论：不做**，见第六章 |
+| — | ~~T-07 / T-15 / T-16~~ | **评审结论：不做**，见第六章（T-13 已实现，不在此列） |
 
 ### 7.1 被否决项的"复活条件"（避免每轮重复讨论）
 
@@ -804,3 +807,58 @@ C++17 基线下 `std::counting_semaphore` 不可用（`std::counting_semaphore` 
 | 流式生产者/消费者缓冲 | `yy/stream_buffer.h` | `demo_stream_buffer` | `test_stream_buffer` |
 
 > **附带改动**：`fs::file` 新增 `position()` 与 `flush()`（新 `File` 类需要，本身也是既有缺口）。
+
+---
+
+## 九、2026-12-11 第三轮复核（文档 ↔ 代码一致性）
+
+> 复核方式：逐项对照 `libyytools/include/yy/`、`libyytools/src/`、`demo/`、`catch_test/` 与两份台账，
+> 不依赖文档自述。结论：**大方向准确，但有 7 处漂移**，已就地修正。
+
+### 9.1 已修正的漂移
+
+| # | 文档原写法 | 实际情况 | 处理 |
+|---|---|---|---|
+| 1 | 《已实现》规模统计"公开头文件 **60**" | `ls libyytools/include/yy/*.h` = **61**，漏登 `member_reflect.h`（上一提交新增） | 改为 61，并在 §一.4 补一行 |
+| 2 | 《已实现》维护基线 2026-12-09 | 已有 2026-12-11 的验证记录 | 基线改为 2026-12-11 |
+| 3 | 《待实现》头部"待实现模块 **8** 条" | 原表实列 9 条（T-19 实现后仍为 9 条） | 改为 9 条并同步清单 |
+| 4 | 《待实现》§六把 **T-13** 列为"建议不做" | T-13 已于同日实现（`sync.h`），§四、§八 均已记录 | 删除 §六 的 T-13 行 |
+| 5 | 《待实现》§1.2 第 4 点仍称 T-13"建议不做" | 结论已被第二轮推翻 | 加注"已被推翻，见 §八" |
+| 6 | 《已实现》§五 记"42/42 demo" | demo 可执行目标实际 **43**（42 个 `demo_*.cpp` + `serialize_demo.cpp`） | 加注待复跑确认，不改原断言 |
+| 7 | P-06 验收"`grep std::filesystem` 结果为空" | `exception.cpp:57` 有 `<filesystem>`，但被 `#if !defined(__QNX__) && !defined(YY_NO_FILESYSTEM)` 隔离，QNX 编译单元不含它 | 验收改为"除该受保护分支外为空" |
+
+### 9.2 复核确认：仍然待实现（有源码证据）
+
+- **P-02**：`fs_watcher.cpp:26` 的 `#if !defined(_WIN32) && !defined(__QNX__) && !defined(__QNXNTO__)`
+  把 Windows 与 QNX 一起排除；非 inotify 分支 `start()` 直接 `return false`（`fs_watcher.cpp:410-414`）。
+- **P-06**：`debug_log_save.cpp:16` 仍 `#include <filesystem>`、`:25` `namespace fs = std::filesystem;`；
+  QNX 仍用 `debug_log_save_stub.cpp`（`libyytools/CMakeLists.txt:49`）。
+- **T-06 / T-08 / T-11 / T-12 / T-14 / T-17 / T-18**：`include/yy/` 下无
+  `ring_buffer.h` / `cron.h` / `cbor.h` / `dtoa.h` / `object_pool.h`，
+  `string.h` 无 `StringMatcher`，仓库无 `bench/`。
+- **P-01**：17 项中 **16 项**仍无 Catch2；`sys_info.h` 仅 `SysInfo` 部分由 `test_sysinfo` 覆盖
+  （`os::memInfo/diskFree/stdPath` 仍无）。
+
+### 9.3 复核确认：已落地
+
+- **T-13**：`sync.h` 的 `ReadWriteLock` / `Semaphore`，`demo_sync` + `test_sync` 均在仓库中。
+- **T-01 ~ T-05**：base64url/base32、HTML/XML/shell 转义、进程判活/列表、xxHash/MurmurHash3、
+  枚举字符串映射，对应头文件与单测均存在。
+- **Qt 风格批次 6 项**（§八）：`sync.h` / `double_buffer.h` / `data_stream.h` / `file.h` /
+  `sys_info.h`（`SysInfo`）/ `stream_buffer.h`，6 个 demo + 6 个单测均存在。
+- **T-19**：`flag.h` + `src/flag.cpp`（`DEF_bool/int32/int64/uint32/uint64/double/string` + `FLG_xxx`），
+  并在 `cmd_line.h` 上扩展空格分隔值 / `--` / 值内 `=` / `args()/flags()`；`demo_flag` + `test_flag`。
+- **成员反射**：`member_reflect.h` 已实现，由 `test_data_stream` 覆盖，本轮补入台账。
+
+### 9.4 启动参数一节的结论（对需求方意见的回应）
+
+需求方明确：**"程序启动参数的默认值和解析方式，参考 coost 的简易宏封装即可，不要过度复杂。"**
+复核后确认该判断成立，并已按此实现（**在既有 `CmdLineParser` 上扩展，不另写一套解析器**）：
+`cmd_line.h` 补齐空格分隔值 / `--` / 值内 `=` / `args()/flags()`，`flag.h` 只做 `DEF_xxx + FLG_xxx` 宏层。
+范围与边界：
+
+1. 当前 `CmdLineParser` 的默认值只能写在调用点，参数一多必然出现默认值漂移；
+2. coost 的 `DEF_xxx(name, default, help) + FLG_name` 已足够覆盖「默认值 + 解析 + 帮助」三件事；
+3. **不引入**配置文件覆盖、子命令、环境变量、别名、单位后缀 —— 这些在本库已有承载
+   （`IniSettings` / `json.h` / `getenv`），塞进 flag 只会把 200 行变成 800 行；
+4. 唯一有意偏离 coost 的点：解析失败**返回 false + err**，不 `exit`，以便单测。

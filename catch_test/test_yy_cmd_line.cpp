@@ -75,3 +75,40 @@ TEST_CASE( "case2" )
         CHECK_FALSE( parser.getArg( false, "xxxx" ) );
     }
 }
+
+TEST_CASE( "space separated value" )
+{
+    CmdLineParser p( StringList { "prog", "--name", "John", "--age", "30",
+                                  "--debug" } );
+    CHECK( p[ "--name" ] == "John" );
+    CHECK( p.getArg( 0, "--age" ) == 30 );
+    CHECK( p.has( "--debug" ) );
+    CHECK( p.args().empty() );
+}
+
+TEST_CASE( "equals inside value and empty value" )
+{
+    CmdLineParser p(
+        StringList { "prog", "--expr=a=b", "--empty=", "--", "-x" } );
+    CHECK( p[ "--expr" ] == "a=b" );
+    CHECK( p.has( "--empty" ) );
+    CHECK( p[ "--empty" ].empty() );
+    REQUIRE( p.args().size() == 1 );
+    CHECK( p.args()[ 0 ] == "-x" );
+}
+
+TEST_CASE( "query has no side effect" )
+{
+    CmdLineParser p( StringList { "prog", "--a=1" } );
+    CHECK_FALSE( p.has( "--missing" ) );
+    CHECK( p[ "--missing" ].empty() );
+    CHECK_FALSE( p.has( "--missing" ) );
+}
+
+TEST_CASE( "negative number is positional" )
+{
+    CmdLineParser p( StringList { "prog", "-8", "-0.5" } );
+    REQUIRE( p.args().size() == 2 );
+    CHECK( p.args()[ 0 ] == "-8" );
+    CHECK( p.args()[ 1 ] == "-0.5" );
+}

@@ -61,6 +61,7 @@ yytools/
 │   │   ├── fifo.h              # 命名管道（FIFO）读写
 │   │   ├── file.h              # 文件对象 File / 文件信息 FileInfo（类 QFile / QFileInfo）
 │   │   ├── file_cipher.h       # 整文件流式加解密（AES-CTR + SHA256 校验）
+│   │   ├── flag.h              # 启动参数 flag 宏（DEF_bool/int32/... + FLG_xxx，默认值写在声明处）
 │   │   ├── frame_pool.h        # 帧槽位池 + 侵入式计数句柄（MessageBus 的定长帧复用）
 │   │   ├── fs.h                # 文件系统（file/dir/路径/临时文件/权限）
 │   │   ├── fs_ext.h            # 文件系统扩展（递归遍历/通配符/目录复制）
@@ -116,6 +117,7 @@ yytools/
 │   │   ├── fifo.cpp
 │   │   ├── file.cpp
 │   │   ├── file_cipher.cpp
+│   │   ├── flag.cpp
 │   │   ├── frame_pool.cpp
 │   │   ├── fs.cpp
 │   │   ├── fs_ext.cpp
@@ -167,6 +169,7 @@ yytools/
 │   ├── demo_escape.cpp
 │   ├── demo_exception.cpp
 │   ├── demo_file.cpp
+│   ├── demo_flag.cpp
 │   ├── demo_fs.cpp
 │   ├── demo_fs_ext.cpp
 │   ├── demo_fs_watcher.cpp
@@ -217,13 +220,34 @@ yytools/
 
 ## 功能设计
 
-### 1. 命令行解析 `yy::CmdLineParser`（`cmd_line.h`）
+### 1. 命令行解析 `yy::CmdLineParser` + 启动参数 `yy::flag`（`cmd_line.h` / `flag.h`）
 
-将命令行参数解析成 `key=value` 形式，支持：
+**底层解析 `yy::CmdLineParser`**：把 argv 拆成 `key=value` 映射，支持：
 
-- 从 `argc/argv`、字符串列表、或单字符串构造
-- `has(opt)`、`size()`、`str()`、`cmdLine()` 等查询接口
+- `-k=v` / `--k=v` / `-k v` / `--k v` 四种写法，`-` 与 `--` 等价
+- 布尔开关裸写（`--debug`），也可显式给值（`--debug=false` / `--debug 0`）
+- `--` 之后的 token 全部作为位置参数；`-8` 这类负数按位置参数处理
+- 值里允许再出现 `=`（`--expr=a=b`）；`--key=` 得到空串
+- `has/find/size/str/cmdLine/getArg/args/flags`；`operator[]` 查询不存在的 key 返回空串且**无副作用**
+- 从 `argc/argv`、字符串列表、或单字符串构造（首 token 视为程序名）
 - `getSysCmdline()`：从 `/proc/<pid>/cmdline`（Linux）或 `CommandLineToArgvW`（Windows）获取系统命令行
+
+**启动参数层 `yy::flag`**：coost 风格的声明式宏，默认值与说明只写一次：
+
+```cpp
+DEF_bool( verbose, false, "输出调试日志" );
+DEF_int32( port, 8080, "监听端口" );
+DEF_string( cfg, "app.conf", "配置文件路径" );
+
+int main( int argc, const char** argv )
+{
+    std::string err;
+    if ( !yy::flag::parse( argc, argv, &err ) ) { std::cerr << err; return 1; }
+    std::cout << FLG_port << FLG_cfg << FLG_verbose << std::endl;
+}
+```
+
+`yy::flag::helpText()` 生成 Usage / 默认值 / 说明；解析失败返回 false + err（不退出进程，便于单测）。刻意不做配置文件覆盖、子命令、环境变量绑定、别名与单位后缀。
 
 ### 2. 日期时间 `yy::datatime`（`datatime.h`）
 
@@ -1061,14 +1085,14 @@ bash temp_scripts/deploy_android.sh <设备序列号>
 | 并发 | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
 | IPC / 进程 | `demo_share_memory` `demo_process` |
 | 平台信息 | `demo_platform_info` |
-| 其它 | `demo_cmd_line` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
+| 其它 | `demo_cmd_line` `demo_flag` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
 
 ### 跨平台验证状态
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，43 个 demo 全部通过，40 个单测全绿 |
-| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-11 批次） | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败 |
+| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，44 个 demo 全部通过，41 个单测全绿 |
+| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-11 批次） | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败。`flag` 模块为 PC 端新增，尚未做 Android 实机回归 |
 | Windows (MSVC) | ⚠️ 仅编译报告 | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归 |
 | QNX 7.1 (aarch64) | ⚠️ 未验证 | 当前环境无 SDP 与目标机；代码已按平台宏隔离，需在 BSP 环境回归 |
 
