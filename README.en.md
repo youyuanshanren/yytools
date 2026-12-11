@@ -1056,8 +1056,8 @@ Demos covered (43):
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| Linux x86-64 (GCC 13) | ✅ Verified | 0 error / 0 warning, all 44 demos pass, 41 unit tests green |
-| Android arm64-v8a (NDK r27d) | ✅ Verified (as of the 2026-12-11 batch) | 0 error / 0 warning, all 43 demos pass, 40 unit tests 0 failures (`test_yy_share_memory` skips its SysV case on this platform but exits normally) (real device Android 16). The 6 modules added on 2026-12-11 (`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`) have been re-validated on device; a `vector<bool>` write-path fix was required for NDK libc++ proxy references. The `flag` module was added on PC only and has not been validated on an Android device yet |
+| Linux x86-64 (GCC 13) | ✅ Verified | 0 error / 0 warning, all 44 demos pass, 49 unit tests green |
+| Android arm64-v8a (NDK r27d) | ✅ Verified (as of the 2026-12-11 batch) | 0 error / 0 warning, all 43 demos pass, 40 unit tests 0 failures (`test_yy_share_memory` skips its SysV case on this platform but exits normally) (real device Android 16). The 6 modules added on 2026-12-11 (`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`) have been re-validated on device; a `vector<bool>` write-path fix was required for NDK libc++ proxy references. The `flag` module and the 8 P-01 batch-1 unit tests were added on PC only and have not been validated on an Android device yet |
 | Windows (MSVC) | ⚠️ Compile report only | See `docs/Windows平台MSVC编译测试报告.md`; no real-machine regression this round |
 | QNX 7.1 (aarch64) | ⚠️ Not verified | No SDP and target machine in current environment; code isolated by platform macros, needs BSP-environment regression |
 

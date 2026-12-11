@@ -14,6 +14,9 @@
  *          原写缓冲变为最新的可读空闲缓冲；
  *          渲染线程准备渲染时，原子交换「读缓冲」和「空闲缓冲」，
  *          拿到最新的缓冲进行读取，原读缓冲变为空闲缓冲。
+ *          实现上写/读各自持有**私有索引**，唯一共享的是 _state
+ *          （中间缓冲索引 + 新数据标志），通过 CAS 交接；读侧没有新数据时
+ *          返回上次读到的缓冲，不会在两帧之间来回跳。
  ************************************************************************/
 #pragma once
 
@@ -137,8 +140,24 @@ public:
         {
             *_buffers[ _writeIndex ] = data;
         }
-        std::atomic_thread_fence( std::memory_order_acq_rel );
-        std::swap( _writeIndex, _freeIndex );
+
+        // 把写线程私有缓冲发布为新的“中间”缓冲，并置新数据标志；
+        // 原来的中间缓冲成为下一次写目标。release 保证数据先于索引可见。
+        const uint8_t w = _writeIndex;
+        uint8_t       s = _state.load( std::memory_order_relaxed );
+        for ( ;; )
+        {
+            const uint8_t oldMiddle = static_cast<uint8_t>( s & kIndexMask );
+            const uint8_t next      = static_cast<uint8_t>( w | kNewFlag );
+            if ( _state.compare_exchange_weak( s,
+                                               next,
+                                               std::memory_order_release,
+                                               std::memory_order_relaxed ) )
+            {
+                _writeIndex = oldMiddle;
+                return;
+            }
+        }
     }
 
     /************************************************************************
@@ -147,11 +166,34 @@ public:
      * **********************************************************************
      * @remarks
      * @remarks 渲染线程调用此函数读取数据
+     * @remarks 没有新数据时返回上次读到的缓冲（不会在两帧之间来回跳），
+     *          有新数据时原子换入最新缓冲并清除新数据标志。
      ************************************************************************/
     auto read()
     {
-        std::atomic_thread_fence( std::memory_order_acq_rel );
-        std::swap( _readIndex, _freeIndex );
+        uint8_t s = _state.load( std::memory_order_acquire );
+        if ( ( s & kNewFlag ) != 0 )
+        {
+            const uint8_t r = _readIndex;
+            for ( ;; )
+            {
+                if ( ( s & kNewFlag ) == 0 )
+                {
+                    break;
+                }
+                const uint8_t newRead = static_cast<uint8_t>( s & kIndexMask );
+                // 旧读缓冲成为新的中间缓冲，同时清除新数据标志
+                const uint8_t next = r;
+                if ( _state.compare_exchange_weak( s,
+                                                   next,
+                                                   std::memory_order_acquire,
+                                                   std::memory_order_acquire ) )
+                {
+                    _readIndex = newRead;
+                    break;
+                }
+            }
+        }
 
         if constexpr ( detail::is_smart_ptr_v<T> )
         {
@@ -170,10 +212,13 @@ private:
      ************************************************************************/
     using BufferType = std::conditional_t<detail::is_smart_ptr_v<T>, T, T*>;
 
+    static constexpr uint8_t kIndexMask = 0x03;  ///< 低 2 位：中间缓冲索引
+    static constexpr uint8_t kNewFlag   = 0x04;  ///< 第 3 位：有新数据
+
     BufferType _buffers[ 3 ] {};  ///< 三个缓冲区
-    uint8_t _writeIndex = 0;      ///< 写缓冲区索引
-    uint8_t _readIndex  = 1;      ///< 读缓冲区索引
-    uint8_t _freeIndex  = 2;      ///< 空闲缓冲区索引
+    std::atomic<uint8_t> _state { 2 };  ///< 唯一共享状态：中间索引 + 新数据位
+    uint8_t _writeIndex { 0 };          ///< 写线程私有索引
+    uint8_t _readIndex { 1 };           ///< 读线程私有索引
 };
 
 }  // namespace yy

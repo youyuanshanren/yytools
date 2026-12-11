@@ -1091,8 +1091,8 @@ bash temp_scripts/deploy_android.sh <设备序列号>
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，44 个 demo 全部通过，41 个单测全绿 |
-| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-11 批次） | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败。`flag` 模块为 PC 端新增，尚未做 Android 实机回归 |
+| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，44 个 demo 全部通过，49 个单测全绿 |
+| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-11 批次） | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败。`flag` 模块与 P-01 批次 1 的 8 个单测为 PC 端新增，尚未做 Android 实机回归 |
 | Windows (MSVC) | ⚠️ 仅编译报告 | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归 |
 | QNX 7.1 (aarch64) | ⚠️ 未验证 | 当前环境无 SDP 与目标机；代码已按平台宏隔离，需在 BSP 环境回归 |
 

@@ -19,7 +19,7 @@
 | 公开头文件 | 62 | `libyytools/include/yy/*.h` |
 | 实现源文件 | 38 | `libyytools/src/*.cpp`（含内部私有头） |
 | demo | 44 | `demo/demo_*.cpp` + `serialize_demo.cpp` |
-| Catch2 单测 | 41 | `catch_test/test_*.cpp`（每个独立可执行） |
+| Catch2 单测 | 49 | `catch_test/test_*.cpp`（每个独立可执行） |
 | 第三方依赖 | 1 | nlohmann/json v3.11.3（MIT，单头文件） |
 
 ---
@@ -36,8 +36,8 @@
 | 位图 | `bit_array.h` | `yy::BitArray`：set / test / count / resize | demo_small_tools | test_small_tools |
 | 版本比较 | `version.h` | `yy::Version` 四段版本解析 + `< > ==` 比较（`1.2.3` vs `1.10.0`） | demo_small_tools | test_yy_version |
 | 内存分配 | `memory.h` | `alloc/free/realloc/zalloc`（对齐封装）、`stl_allocator<T>`、`yy_vector/yy_map/yy_deque/...` 别名容器 | demo_memory | test_memory |
-| LRU / TTL 缓存 | `cache.h` | `LruCache`（命中提升、缩容淘汰）、`TtlCache`（惰性过期 + `purgeExpired`）；纯头模板、**非线程安全** | demo_cache | — |
-| 令牌桶限流 | `rate_limit.h` | `yy::TokenBucket`（rate / capacity / tryAcquire / acquire），内部加锁线程安全 | demo_rate_limit | — |
+| LRU / TTL 缓存 | `cache.h` | `LruCache`（命中提升、缩容淘汰）、`TtlCache`（惰性过期 + `purgeExpired`）；纯头模板、**非线程安全** | demo_cache | test_cache |
+| 令牌桶限流 | `rate_limit.h` | `yy::TokenBucket`（rate / capacity / tryAcquire / acquire），内部加锁线程安全 | demo_rate_limit | test_rate_limit |
 | 校验和 | `checksum.h` | CRC32、CRC16-CCITT-FALSE、CRC16-Modbus、Adler-32；一次性 + 流式 | — | test_checksum |
 | 计时器 | `stop_watch.h` | RAII 作用域计时 | — | test_stop_watch |
 | 库生命周期 | `library_guard.h` | `yy::LibraryGuard`：main 栈上构造初始化、析构按序释放（定时器 → 线程池 → 日志刷盘） | demo_small_tools | — |
@@ -57,7 +57,7 @@
 |---|---|---|---|---|
 | 哈希 | `hash.h` | `Md5` / `Sha1` / `Sha256` 流式接口（`update → final/hex`）+ `Hmac<Hasher>`（`HmacMd5/HmacSha1/HmacSha256`） | demo_hash_base64 | test_hash / test_hmac |
 | 非加密哈希 | `hash_fast.h` | `xxHash32/64`（一次性 + `XxHash32/64` 流式，结果恒等）、`murmurHash3_x86_32`、`murmurHash3_x64_128`；纯头文件，按 LE 读取跨平台一致；仅用于哈希表/分片/幂等键 | demo_hash_fast | test_hash_fast |
-| AES | `aes.h` | 自研 AES-128/192/256（FIPS-197），`aesEncryptBlock`、`aesCtrCrypt`、`aesCfbEncrypt/Decrypt`、`aesRandomIv` | demo_aes | — |
+| AES | `aes.h` | 自研 AES-128/192/256（FIPS-197），`aesEncryptBlock`、`aesCtrCrypt`、`aesCfbEncrypt/Decrypt`、`aesRandomIv` | demo_aes | test_aes |
 | 整文件加解密 | `file_cipher.h` | `yy::FileCipher`：固定分段流式（默认 64KB）、AES-256-CTR、文件头 `YYFC2` 含随机 IV 与 SHA256 校验，兼容旧 `YYFC1` | — | test_file_cipher |
 | Base64 / Hex | `base64.h` | RFC 4648 base64 编解码（含换行变体）、hex 编解码；**base64url**（`-`/`_`，默认无填充）与 **base32**（`A-Z2-7`，默认带填充）编解码，严格校验填充布局/长度/尾部填充位 | demo_hash_base64 | test_base64 |
 
@@ -67,7 +67,7 @@
 |---|---|---|---|---|
 | INI 配置 | `settings.h` | `yy::IniSettings`：section 分组、默认值、int/bool/string 类型读写 | demo_settings | test_settings |
 | JSON | `json.h` | nlohmann 非抛式适配：`jsonParse` / `jsonDump` / `jsonFind`（路径取值）/ `jsonGet` / `jsonValue` | demo_json | test_json |
-| CSV | `csv.h` | `csvRead` / `csvWrite` / `csvParseLine`：引号、双引号转义、字段内换行、CRLF/LF | demo_csv | — |
+| CSV | `csv.h` | `csvRead` / `csvWrite` / `csvParseLine`：引号、双引号转义、字段内换行、CRLF/LF | demo_csv | test_csv |
 | 序列化 | `serialize.h` | 类 xpack 风格，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | serialize_demo | — |
 | 结构体打印 | `struct_out_str.h` | `XPACK_EXT_STR` 一行宏把结构体转可读字符串（**C++20 专属**，C++17 下退化为 no-op） | demo_struct_out_str | — |
 | 成员反射 | `member_reflect.h` | `XPACK_EXT_STR(Type, member...)` 在结构体**外部**声明参与反射的成员（≤30 个），生成 `yy::XPackTraits<T>`（成员名 + 成员指针 tuple，`structName()`）；同一份声明供 `DataStream` 自动序列化与 `STR_STRU` 打印复用；纯头文件、C++17 基线，未声明类型在编译期判定为 false | demo_data_stream | test_data_stream |
@@ -79,7 +79,7 @@
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
 | 文件 / 目录基础 | `fs.h` | `fs::file`（r/a/w/m/+ 五模式 RAII）、`fs::dir` 迭代、`mkdir -p / rm -r / mv / symlink / mtime / fsize`、`tempFile/tempDir` + RAII `TempDir/TempFile`、`getInfo` → `StatInfo{exist,isDir,isFile,size,mtime,mode}`、`modeToString` | demo_fs | test_fs |
-| 遍历 / 通配符 / 复制 | `fs_ext.h` | `walkDir`（深度、跳过隐藏、最大深度）、`matchPattern`、`glob`（`**` 跨目录）、`copyTree`、`chmod`、`access` | demo_fs_ext | — |
+| 遍历 / 通配符 / 复制 | `fs_ext.h` | `walkDir`（深度、跳过隐藏、最大深度）、`matchPattern`、`glob`（`**` 跨目录）、`copyTree`、`chmod`、`access` | demo_fs_ext | test_fs_ext |
 | 文件监听 | `fs_watcher.h` | `yy::FileSystemWatcher`：inotify，递归注册子目录，`poll(timeout)` / `run()`，回调同步触发 | demo_fs_watcher | — |
 | 内存映射 | `mapped_file.h` | `yy::MappedFile`：只读 / 读写映射、`flush()`、RAII 自动 munmap、移动语义 | demo_mapped_file | — |
 | 原子写文件 | `save_file.h` | `yy::SaveFile`：写临时文件 → `commit()` 原子 rename，防写坏 | demo_settings | test_save_file |
@@ -109,8 +109,8 @@
 | 消息总线 | `message_bus.h` | topic 路由、零拷贝扇出、每订阅串行 FIFO、丢帧背压（DropOldest/Newest）、统计快照、回调可重入 | demo_message_bus | test_yy_message_bus |
 | 帧池 | `frame_pool.h` | `FramePool<T>` + 侵入式 `Frame<T>` 句柄：定长帧归零即回收，稳态 0 分配 | demo_message_bus | test_yy_frame_pool |
 | 信号槽 | `signal_slot.h` | `yy::Signal` / `Receiver` / `Connection`：Direct / Queued / BlockingQueued / Auto，Receiver 析构自动断连 | demo_signal_slot | test_yy_signal_slot |
-| 无锁三缓冲 | `triple_buffer.h` | `TripleBuffer<T>`：写 / 空闲 / 读三缓冲原子交换 | demo_triple_buffer | — |
-| 多叉树 | `tree.h` | `TreeNode<Key,Value>`：shared_ptr 节点 + 前序迭代器 | demo_tree | — |
+| 无锁三缓冲 | `triple_buffer.h` | `TripleBuffer<T>`：写 / 读各自私有索引 + 共享原子状态（中间缓冲索引 + 新数据标志）；无新数据时重复 `read()` 返回同一帧，有新数据时取最新（中间帧丢弃） | demo_triple_buffer | test_triple_buffer |
+| 多叉树 | `tree.h` | `TreeNode<Key,Value>`：shared_ptr 节点 + 前序迭代器 | demo_tree | test_tree |
 | 读写锁 / 信号量 | `sync.h` | `yy::ReadWriteLock`：多读单写，`lockRead/lockWrite/tryLock*For(timeout)` + RAII 守卫（底层 `std::shared_timed_mutex`）；`yy::Semaphore`：计数信号量，`acquire/tryAcquire/acquireFor/release(n)/available` | demo_sync | test_sync |
 | 双缓冲 | `double_buffer.h` | `yy::DoubleBuffer<T>`：2 槽位单写单读交接，**不丢帧**（写者提交前等读者用完）、读写可流水线重叠；与 `TripleBuffer`（取最新、丢中间帧）语义互补 | demo_double_buffer | test_double_buffer |
 | 流式缓冲 | `stream_buffer.h` | `yy::StreamBuffer<T>`：固定槽位（稳态零分配）+ 双水位流控的生产者/消费者缓冲，`waitWritable/tryWrite/write/read/tryRead/close`；`produceFileChunks()` 把大文件按块读入缓冲 | demo_stream_buffer | test_stream_buffer |
@@ -131,7 +131,7 @@
 |---|---|---|---|---|
 | 命令行解析 | `cmd_line.h` | `yy::CmdLineParser`：`-k=v` / `--k=v` / `-k v` / `--k v` 四种写法；布尔裸开关与显式值；`--` 后全部为位置参数；值内允许 `=`；`has/find/size/str/cmdLine/getArg/args/flags`；`operator[]` 查询无副作用；`getSysCmdline()` | demo_cmd_line | test_yy_cmd_line |
 | 启动参数 flag | `flag.h` | coost 风格声明式宏：`DEF_bool / DEF_int32 / DEF_int64 / DEF_uint32 / DEF_uint64 / DEF_double / DEF_string` 展开出 `FLG_xxx`，默认值与说明写在声明处；`flag::parse`（失败返回 false + err，不退出）、`flag::helpText()`、`flag::args()`；不做配置文件/子命令/环境变量/别名/单位后缀 | demo_flag | test_flag |
-| 日期时间 | `datatime.h` | `getTimestamp/getCurrentTimestamp`、毫秒/分钟计数、`setSystemTime`、`getWriteReadTimeSecondCount` | demo_datatime | — |
+| 日期时间 | `datatime.h` | `getTimestamp/getCurrentTimestamp`、毫秒/分钟计数、`setSystemTime`、`getWriteReadTimeSecondCount` | demo_datatime | test_datatime |
 
 ---
 
@@ -184,6 +184,7 @@
 23. **File / FileInfo**：`yy::File` / `yy::FileInfo` 是 `yy::fs` 的**增量层**，底层完全复用 `fs::file` 与 `fs::getInfo`，**未重复实现 fopen/stat**。命名派生严格对齐 Qt 语义（`baseName` 去全部后缀、`completeBaseName` 只去最后一个、`suffix` 最后一个、`completeSuffix` 全部）。所有 I/O 均为**二进制**（不做换行符转换），`readLine()` 会去掉行尾 `\r\n`。本批为 `fs::file` 补了 `position()` 与 `flush()` 两个原语。
 24. **StreamBuffer**：固定槽位、**稳态零分配**（对比 `BlockingQueue` 用 `std::deque` 运行期仍分配节点），双水位流控（低水位唤醒生产者、槽位占满则阻塞生产者）。**不丢帧** —— 与 `MessageBus` 的 DropOldest/DropNewest 背压策略相反。`close()` 后已入队元素仍可读完，取空后 `read` 返回 false（与 `BlockingQueue` 关闭语义一致）。支持多生产者 + 多消费者。
 25. **命令行解析 / flag 宏**：`CmdLineParser` 支持 `-k=v`、`-k v`、`--` 与值内 `=`；`-8` 这类负数按位置参数处理；`operator[]` 改为返回 `const std::string&`，查询不存在的 key **不再插入空项**（原实现会让随后的 `has()` 变成 true）。`flag.h` 的 `DEF_xxx` 只能写在 `.cpp`（会定义全局变量 `FLG_xxx`），默认值与说明只写声明处；`flag::parse()` 失败返回 false + `err`、库内不 `exit`；`-` 与 `--` 等价，但**不支持短别名**（`-p` 与 `--port` 是两个名字）；配置文件 / 子命令 / 环境变量 / 单位后缀刻意不做。
+26. **TripleBuffer 的并发语义**：写 / 读线程各持有私有索引，唯一共享的是原子 `_state`（低 2 位为中间缓冲索引，第 3 位为「有新数据」标志）。写侧先写数据，再用 release CAS 发布；读侧仅在有新数据时用 acquire CAS 换入最新缓冲。因此**没有新写入时重复 `read()` 返回同一帧**（不会在两帧之间来回跳），模型是**单写单读（SPSC）**，多写或多读需调用方串行化。另：`getMilliSecondsCount()` 用 `steady_clock`，是**单调毫秒计数**而非 Unix 纪元毫秒（超时/耗时用它，墙钟时间用 `getCurrentTimestamp()`）。
 
 ---
 
@@ -221,6 +222,8 @@
 | 2026-12-11 | **Qt 风格能力补齐批次**（`sync.h` 读写锁+信号量、`double_buffer.h` 双缓冲、`data_stream.h` 二进制数据流、`file.h` 文件对象+文件信息、`sys_info.h` 的 `yy::SysInfo`、`stream_buffer.h` 流式生产者/消费者缓冲） | PC（GCC 13.3）：库 **0 error / 0 warning**，**6 个新单测全绿**（38 + 522 + 68 + 93 + 1076 + 15 = 1812 断言）、**6 个新 demo 全部 PASS**；**全量回归：40/40 单测通过、42/42 demo 通过**（含全部既有模块，无回归）。顺带为 `fs::file` 补 `position()` / `flush()`；修正 `FileInfo::completeSuffix` 的多级后缀取点规则（改为第一个点） | 本文件 §五 |
 | 2026-12-11 | **启动参数 flag 批次**（`cmd_line.h` 扩展 + `flag.h` / `src/flag.cpp`） | PC（GCC 13.3）：库 **0 error / 0 warning**，新增 `test_flag`（7 用例 / 50 断言）全绿；**全量 41/41 单测通过**；`demo_flag` / `demo_cmd_line` 手工验证通过（默认值、四种写法、`--`、未知参数、`--help`）。顺带修正 `demo_cmd_line` 的 Test 4/5（原 Test 5 因首 token 被当程序名而输出 age=1）与字符串构造的空格分词缺陷 | 本文件 §五 |
 
+| 2026-12-11 | **P-01 单测补齐批次 1**（`test_aes` / `test_cache` / `test_csv` / `test_fs_ext` / `test_rate_limit` / `test_tree` / `test_triple_buffer` / `test_datatime`） | PC（GCC 13.3）：库 **0 error / 0 warning**；新增 8 个单测（AES 4 用例、cache 5、csv 3、fs_ext 4、rate_limit 5、tree 3、triple_buffer 3、datatime 3）；**全量 49/49 单测通过**，`test_triple_buffer` 并发用例重复 20 次 0 失败。顺带修正 `TripleBuffer` 的并发实现（共享原子状态 + 新数据标志，重复 `read()` 不再回跳）与 `getMilliSecondsCount` 的错误注释（实为单调时钟） | 本文件 §五 |
+
 > 注（2026-12-11 复核）：上表 2026-12-11 那行记的"42/42 demo"与当时仓库实际可执行目标数
 > **43**（42 个 `demo_*.cpp` + `serialize_demo.cpp`）不一致；本批新增 `demo_flag` 后为 **44**。
 > 需下次全量复跑确认后修正原记录。
@@ -233,9 +236,10 @@
 
 > 这些模块目前只有 demo 级验证，改动时需人工跑 demo。补齐计划见《yytools待实现模块.md》"配套项"。
 
-`aes.h`、`cache.h`、`csv.h`、`fs_ext.h`、`fs_watcher.h`、`sys_info.h`（仅 `os::memInfo/diskFree/stdPath` 未覆盖，`SysInfo` 已有 `test_sysinfo`）、`rate_limit.h`、`daemon.h`、`mapped_file.h`、`tree.h`、`triple_buffer.h`、`datatime.h`、`serialize.h`、`struct_out_str.h`、`exception.h`、`fifo.h`、`library_guard.h`。
+`fs_watcher.h`、`sys_info.h`（仅 `os::memInfo/diskFree/stdPath` 未覆盖，`SysInfo` 已有 `test_sysinfo`）、`daemon.h`、`mapped_file.h`、`serialize.h`、`struct_out_str.h`、`exception.h`、`fifo.h`、`library_guard.h`。
 
-> 计数：**16 个完整缺口 + 1 个部分缺口**（`sys_info.h`）。`member_reflect.h` 由 `test_data_stream` 覆盖，不在缺口内。
+> 计数：**8 个完整缺口 + 1 个部分缺口**（`sys_info.h`）。`member_reflect.h` 由 `test_data_stream` 覆盖，不在缺口内。
+> 2026-12-11 已补：`test_aes` / `test_cache` / `test_csv` / `test_fs_ext` / `test_rate_limit` / `test_tree` / `test_triple_buffer` / `test_datatime`（8 个模块，从本清单移除）。
 
 > `os.h` 已随 P0 批次补上 `test_os_proc`（进程判活 / 进程列表），从本清单移除。
 > 原 P-04 记录的"`test_file_cipher` 需随 AES-CTR 调整 XOR 占位断言"已确认消解：

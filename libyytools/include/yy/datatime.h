@@ -79,10 +79,10 @@ YY_API const char* getCurrentTimestamp( ETimestampType type = E_DayTime );
 YY_API const char* getCurrentTimestamp( const char* format );
 
 /************************************************************************
- * @brief   返回当前时间距离的纪元间的毫秒时间量
+ * @brief   返回单调时钟的毫秒计数（非 Unix 纪元，不受系统时间调整影响）
  * @return  返回 int64_t 类型的值
  * **********************************************************************
- * @remarks
+ * @remarks 适合计算超时/耗时；需要墙钟时间请用 getCurrentTimestamp()
  ************************************************************************/
 YY_API int64_t getMilliSecondsCount();
 
