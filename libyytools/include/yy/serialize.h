@@ -1,3 +1,38 @@
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   通用序列化 / 反序列化框架（类 xpack 风格，纯头文件实现）
+ *          内置 buffer / serializer / deserializer / pack 与便捷 write / read
+ *          API，支持结构体成员级自动序列化与外部宏声明。
+ * @file    serialize.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-11
+ * **********************************************************************
+ * @remarks
+ * - 纯头文件、零第三方依赖，只使用 C 标准库与 STL 容器；
+ * - 按 __cplusplus 与特性宏自动检测标准版本，兼容 C++03 / C++14 /
+ *   C++17 / C++20；也可手动定义 SERIALIZE_CPP03 / SERIALIZE_CPP14 /
+ *   SERIALIZE_CPP17 / SERIALIZE_CPP20 强制指定实现路径；
+ * - 基础用法：serialize::write / read 将对象与 vector 或外部缓冲互转；
+ *   serializer / deserializer 用于多次流式读写；
+ * - 自定义结构体两种方式：类内 SERIALIZE_BEGIN / SERIALIZE_END，或
+ *   类外 XSER_OUT( Type, member1, member2, ... )（最多 32 个成员）；
+ * - 定义 SERIALIZE_COMPRESS 后，pack 类额外支持游程编码（RLE）压缩；
+ * - C++20 下提供基于 std::span 的零拷贝接口。
+ *
+ * 使用示例：
+ *   struct Point { int x; int y; };
+ *   XSER_OUT( Point, x, y );            // 类外声明成员级序列化（或用类内宏）
+ *
+ *   Point p{ 1, 2 };
+ *   std::vector<char> out;
+ *   serialize::write( p, out );         // 序列化到 vector
+ *
+ *   Point q;
+ *   serialize::read( q, out );          // 从 vector 反序列化，失败返回 false
+ ************************************************************************/
 #ifndef SERIALIZE_H
 #define SERIALIZE_H
 

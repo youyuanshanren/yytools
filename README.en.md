@@ -48,14 +48,17 @@ yytools/
 │   │   ├── cmd_line.h          # Command-line argument parsing
 │   │   ├── csv.h               # CSV read/write (quoting/escaping/newlines in fields)
 │   │   ├── daemon.h            # Daemonization (double-fork + pidfile)
+│   │   ├── data_stream.h      # Binary data stream (QDataStream style: streaming + byte order + version)
 │   │   ├── datatime.h          # Date/time / timestamp
 │   │   ├── debug_log.h         # Tiered logging (console + file)
+│   │   ├── double_buffer.h     # Double buffer (lossless hand-off; complements triple_buffer.h)
 │   │   ├── debug_simple.h      # Lightweight debug print (no file write)
 │   │   ├── encoding.h          # Encoding detection and conversion (GBK/UTF-8/UTF-16/Latin1)
 │   │   ├── enum_str.h          # Enum <-> string bidirectional mapping (macro registration, pure header)
 │   │   ├── exception.h         # Exception classification and unified handling
 │   │   ├── export.h            # Export macro (YY_API)
 │   │   ├── fifo.h              # Named pipe (FIFO) read/write
+│   │   ├── file.h              # File object / FileInfo (QFile / QFileInfo style)
 │   │   ├── file_cipher.h       # Whole-file streaming encrypt/decrypt (AES-CTR + SHA256 checksum)
 │   │   ├── frame_pool.h        # Frame slot pool + intrusive count handle (fixed-size frame reuse for MessageBus)
 │   │   ├── fs.h                # Filesystem (file/dir/path/temp file/permissions)
@@ -83,9 +86,11 @@ yytools/
 │   │   ├── share_memory.h      # Shared memory (POSIX / SysV / anonymous / DMA / fd passing)
 │   │   ├── signal_slot.h       # Signal-slot (Direct / Queued / BlockingQueued / Auto)
 │   │   ├── stop_watch.h        # Timer (RAII scope timing)
+│   │   ├── stream_buffer.h     # Stream buffer (fixed slots + dual-watermark producer/consumer)
 │   │   ├── string.h            # String utilities (split, path, escape, etc.)
 │   │   ├── struct_out_str.h    # Struct -> string (XPACK_EXT_STR, C++20 only)
-│   │   ├── sys_info.h          # Memory info / disk space / standard path location
+│   │   ├── sync.h              # ReadWriteLock / counting Semaphore
+│   │   ├── sys_info.h          # Memory info / disk space / standard path location / platform identity SysInfo
 │   │   ├── task_thread_pool.h  # Task thread pool
 │   │   ├── timer.h             # Queue timer (one-shot / periodic)
 │   │   ├── tree.h              # N-ary tree (iterator traversal)
@@ -108,6 +113,7 @@ yytools/
 │   │   ├── encoding.cpp
 │   │   ├── exception.cpp
 │   │   ├── fifo.cpp
+│   │   ├── file.cpp
 │   │   ├── file_cipher.cpp
 │   │   ├── frame_pool.cpp
 │   │   ├── fs.cpp
@@ -151,12 +157,15 @@ yytools/
 │   ├── demo_cmd_line.cpp
 │   ├── demo_csv.cpp
 │   ├── demo_daemon.cpp
+│   ├── demo_data_stream.cpp
 │   ├── demo_datatime.cpp
 │   ├── demo_debug_log.cpp
+│   ├── demo_double_buffer.cpp
 │   ├── demo_encoding.cpp
 │   ├── demo_enum_str.cpp
 │   ├── demo_escape.cpp
 │   ├── demo_exception.cpp
+│   ├── demo_file.cpp
 │   ├── demo_fs.cpp
 │   ├── demo_fs_ext.cpp
 │   ├── demo_fs_watcher.cpp
@@ -167,14 +176,17 @@ yytools/
 │   ├── demo_mapped_file.cpp
 │   ├── demo_memory.cpp
 │   ├── demo_message_bus.cpp
+│   ├── demo_platform_info.cpp
 │   ├── demo_process.cpp
 │   ├── demo_rate_limit.cpp
 │   ├── demo_settings.cpp
 │   ├── demo_share_memory.cpp
 │   ├── demo_signal_slot.cpp
 │   ├── demo_small_tools.cpp
+│   ├── demo_stream_buffer.cpp
 │   ├── demo_string.cpp
 │   ├── demo_struct_out_str.cpp
+│   ├── demo_sync.cpp
 │   ├── demo_sys_info.cpp
 │   ├── demo_task_thread_pool.cpp
 │   ├── demo_timer.cpp
@@ -781,6 +793,144 @@ p.startDetached( "sh", { "-c", "sleep 1; do-something" } );  // double-fork + se
 
 ---
 
+### 36. Read/Write Lock & Counting Semaphore (`sync.h`)
+
+```cpp
+yy::ReadWriteLock lock;
+{
+    auto guard = lock.readLock();     // RAII read guard (auto unlock on scope exit)
+    // ... multiple readers may enter concurrently
+}
+{
+    auto guard = lock.writeLock();    // RAII write guard (writer exclusive)
+}
+lock.tryLockReadFor( 120 );           // timed acquire (std::shared_mutex cannot do this)
+
+yy::Semaphore sem( 3 );               // 3 resource tokens
+sem.acquire();                        // blocking acquire
+sem.acquireFor( 500 );                // timed acquire
+sem.release();                        // give one back
+```
+
+- Built on `std::shared_timed_mutex` (deliberately **not** `std::shared_mutex`, which has no
+  timed acquire), so no reader/writer starvation bugs are hand-rolled; writer priority is
+  **not** guaranteed.
+- `yy::Semaphore` is self-implemented with `mutex + condition_variable` because
+  `std::counting_semaphore` is C++20 while this library targets C++17.
+- **Trap**: POSIX forbids acquiring a read lock on a rwlock already write-locked by the same
+  thread (EDEADLK). On Linux this fails *immediately* (0 ms) instead of waiting for the timeout.
+
+### 37. Double Buffer (`double_buffer.h`)
+
+```cpp
+yy::DoubleBuffer<Frame> buf;
+// writer
+Frame* w = buf.acquireForWrite();    // blocks until the write slot is safe to use
+w->score = 0.9;
+buf.commit();                        // publish (waits until the previous frame is consumed)
+// reader
+const Frame* r = buf.acquireForRead();  // blocks until a new frame arrives
+use( *r );
+buf.release();
+```
+
+- **Not a replacement for `yy::TripleBuffer` — the semantics differ**:
+  `TripleBuffer` is latest-wins (intermediate frames are dropped, the writer never blocks);
+  `DoubleBuffer` is **lossless** (the writer waits for the reader to finish the previous frame,
+  so it is back-pressured) but read and write can overlap in a pipeline.
+- Use `TripleBuffer` for rendering/preview, `DoubleBuffer` for frame-by-frame consumption.
+
+### 38. Platform Identity (`yy::SysInfo` in `sys_info.h`)
+
+```cpp
+yy::SysInfo::kernelType();             // "linux" / "windows" / "macos" / "qnx" / "android"
+yy::SysInfo::kernelVersion();          // "7.0.0-44-generic"
+yy::SysInfo::productType();            // same set, Android reported separately
+yy::SysInfo::productVersion();         // "22.04"
+yy::SysInfo::prettyProductName();      // "Linux Mint 22.3"
+yy::SysInfo::machineUniqueId();        // /etc/machine-id or registry MachineGuid
+yy::SysInfo::hostName();
+yy::SysInfo::currentCpuArchitecture(); // "x86_64" / "arm64"
+yy::SysInfo::buildAbi();               // "linux-gnu" / "windows-msvc"
+```
+
+- Fills a category that was completely absent from the library: the existing `os.h` /
+  `sys_info.h` expose resource values, these expose *platform identity*.
+- Linux reads `/etc/os-release`; Android uses the compile-time API level; Windows reads the
+  registry `MachineGuid`.
+
+### 39. Binary Data Stream (`data_stream.h`)
+
+```cpp
+yy::DataStream ds;
+ds.setByteOrder( yy::ByteOrder::LittleEndian );
+ds.writeHeader();                    // magic + version + byte order
+
+ds << name << id << score;           // write several objects in a row
+std::vector<int>    v { 1, 2, 3 };
+std::map<std::string, std::vector<int>> m;
+ds << v << m;                        // full STL container coverage, incl. nesting
+
+yy::DataStream in( ds.data() );
+in.readHeader();
+in >> name >> id >> score >> v >> m; // read them back in order
+```
+
+- **Different scope from `yy::serialize`**: `serialize.h` is *object-level* (one struct to
+  JSON/XML/binary); `data_stream.h` is *stream-level* (many objects in one byte stream, with
+  byte order and version control).
+- Covers `vector` (incl. `vector<bool>`) / `list` / `deque` / `set` / `unordered_*` / `map` /
+  `array` / `pair` / `tuple` / `optional` / `variant` and arbitrary nesting.
+- **Big endian by default** (same as QDataStream); container length prefixes are bounded by
+  `maxElementCount` to defend against corrupt or hostile data.
+
+### 40. File Object / File Information (`file.h`)
+
+```cpp
+yy::File f( "/data/config.ini", yy::FileMode::ReadOnly );
+const std::string first = f.readLine();
+const std::string all   = f.readAll();
+
+yy::FileInfo info( "/data/config.ini" );
+info.exists();  info.isFile();  info.size();  info.lastModified();
+info.baseName();          // "config"
+info.completeBaseName();  // "config"
+info.suffix();            // "ini"
+info.completeSuffix();    // "ini"
+info.absolutePath();      // absolute path of the containing directory
+info.canonicalPath();     // canonical path (symlinks resolved on POSIX)
+```
+
+- `yy::File` / `yy::FileInfo` are an **additive layer** over `yy::fs`: they reuse `fs::file`
+  and `fs::getInfo` and do **not** reimplement `fopen` / `stat`. Name derivation follows Qt
+  semantics exactly.
+- All I/O is **binary** (no newline translation); `readLine()` strips a trailing `
+`.
+
+### 41. Streaming Producer / Consumer Buffer (`stream_buffer.h`)
+
+```cpp
+yy::StreamBuffer<std::string> buf( 8, 2 );   // 8 slots, low watermark 2
+
+// producer: feed a large file in chunks
+std::thread producer( [ & ] {
+    yy::produceFileChunks( buf, "/data/big.iso", 64 * 1024, 5000 );
+    buf.close();
+} );
+// consumer
+std::string chunk;
+while ( buf.read( chunk, -1 ) ) { consume( chunk ); }
+```
+
+- **Fixed slots, zero allocation in steady state** (unlike `BlockingQueue`, whose `std::deque`
+  still allocates nodes at run time).
+- **Dual-watermark flow control**: once free slots pass the low watermark the producer is
+  woken up; when all slots are taken the producer blocks (back-pressure).
+- **Never drops frames** (the opposite of `MessageBus`'s DropOldest/DropNewest back-pressure);
+  after `close()` the remaining elements can still be drained, and `read` then returns false.
+
+---
+
 ## Build & Install
 
 ### Dependencies
@@ -848,7 +998,7 @@ cd build
 ctest --output-on-failure
 ```
 
-Unit tests are based on Catch2 (`catch_test/catch/catch.hpp`); `catch_test/CMakeLists.txt` auto-generates one executable per `test_*.cpp` under `catch_test/` and registers it with ctest. Coverage includes: command-line parsing, logging, frame pool, loop task queue, message bus, shared memory, signal-slot, thread pool, timers, version comparison, strings (incl. HTML/XML/shell escaping), encoding, hashing, non-cryptographic hashes (xxHash/MurmurHash3), Base64 / Base64url / Base32, enum-string mapping, file encryption, memory allocators, filesystem, atomic writes, file locks, INI config, JSON, URL, process control (env vars / detached sessions), process liveness and process lists, checksums, HMAC, backtrace, blocking queues, timers, etc.
+Unit tests are based on Catch2 (`catch_test/catch/catch.hpp`); `catch_test/CMakeLists.txt` auto-generates one executable per `test_*.cpp` under `catch_test/` and registers it with ctest. Coverage includes: command-line parsing, logging, frame pool, loop task queue, message bus, shared memory, signal-slot, thread pool, timers, version comparison, strings (incl. HTML/XML/shell escaping), encoding, hashing, non-cryptographic hashes (xxHash/MurmurHash3), Base64 / Base64url / Base32, enum-string mapping, file encryption, memory allocators, filesystem, atomic writes, file locks, INI config, JSON, URL, process control (env vars / detached sessions), process liveness and process lists, checksums, HMAC, backtrace, blocking queues, timers, read/write lock and semaphore, double buffer, binary data stream, file object and file information, platform identity, and the streaming producer/consumer buffer.
 
 > Catch2 is a single-header library; every test file re-expands it during compilation, so the full unit-test build takes noticeably longer than the library itself. For a quick functional check, build only the library and demos: `bash temp_scripts/build_yytools_pc.sh --no-tests`
 
@@ -865,24 +1015,25 @@ bash temp_scripts/build_yytools_android.sh --no-tests
 bash temp_scripts/deploy_android.sh <device serial>
 ```
 
-Demos covered (37):
+Demos covered (43):
 
 | Category | demos |
 | --- | --- |
 | Basic tools | `demo_small_tools` `demo_string` `demo_escape` `demo_enum_str` `demo_datatime` `demo_url` `demo_tree` |
 | Encoding / crypto | `demo_encoding` `demo_hash_base64` `demo_hash_fast` `demo_aes` |
-| Config / data | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` |
-| Filesystem | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` |
-| Concurrency | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` |
+| Config / data | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` `demo_data_stream` |
+| Filesystem | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` `demo_file` |
+| Concurrency | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
 | IPC / processes | `demo_share_memory` `demo_process` |
+| Platform info | `demo_platform_info` |
 | Others | `demo_cmd_line` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
 
 ### Cross-Platform Verification Status
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| Linux x86-64 (GCC 13) | ✅ Verified | 0 error / 0 warning, all 37 demos pass, 34 unit tests green |
-| Android arm64-v8a (NDK r27d) | ✅ Verified | 0 error / 0 warning, all 37 demos pass, 34 unit tests 0 failures (33 pass + `test_yy_share_memory` skips, no SysV shared memory on the platform) (real device Android 16) |
+| Linux x86-64 (GCC 13) | ✅ Verified | 0 error / 0 warning, all 43 demos pass, 40 unit tests green |
+| Android arm64-v8a (NDK r27d) | ✅ Verified (as of the 2026-12-11 batch) | 0 error / 0 warning, all 43 demos pass, 40 unit tests 0 failures (`test_yy_share_memory` skips its SysV case on this platform but exits normally) (real device Android 16). The 6 modules added on 2026-12-11 (`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`) have been re-validated on device; a `vector<bool>` write-path fix was required for NDK libc++ proxy references |
 | Windows (MSVC) | ⚠️ Compile report only | See `docs/Windows平台MSVC编译测试报告.md`; no real-machine regression this round |
 | QNX 7.1 (aarch64) | ⚠️ Not verified | No SDP and target machine in current environment; code isolated by platform macros, needs BSP-environment regression |
 

@@ -24,6 +24,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #if defined( _WIN32 )
 #ifndef NOMINMAX
@@ -36,6 +37,7 @@
 #else
 #include <sys/statvfs.h>
 #include <sys/types.h>
+#include <sys/utsname.h>
 #include <unistd.h>
 #endif
 
@@ -483,4 +485,369 @@ std::string stdPath( StdPath type )
 }
 
 }  // namespace os
+
+// ===========================================================================
+// SysInfo：平台标识信息（类 QSysInfo 风格）
+// ===========================================================================
+
+namespace {
+
+/************************************************************************
+ * @brief   读取文件全部内容
+ * @param   path 文件路径
+ * @return  std::string 文件内容；读取失败返回空串
+ ************************************************************************/
+std::string readWholeFile( const std::string& path )
+{
+    std::ifstream ifs( path.c_str(), std::ios::binary );
+    if ( !ifs.is_open() )
+    {
+        return {};
+    }
+    std::ostringstream oss;
+    oss << ifs.rdbuf();
+    return oss.str();
+}
+
+/************************************************************************
+ * @brief   解析 /etc/os-release 中某个键的值
+ * @param   content os-release 全文
+ * @param   key     键名（如 "VERSION_ID" / "PRETTY_NAME"）
+ * @return  std::string 去掉引号后的值；未找到返回空串
+ ************************************************************************/
+std::string parseOsRelease( const std::string& content, const std::string& key )
+{
+    std::istringstream iss( content );
+    std::string line;
+    while ( std::getline( iss, line ) )
+    {
+        if ( line.compare( 0, key.size(), key ) != 0 )
+        {
+            continue;
+        }
+        size_t pos = line.find( '=' );
+        if ( pos == std::string::npos )
+        {
+            continue;
+        }
+        std::string value = line.substr( pos + 1 );
+        // 去掉首尾空白与成对引号
+        size_t b = value.find_first_not_of( " \t\r\n" );
+        if ( b == std::string::npos )
+        {
+            return {};
+        }
+        size_t e = value.find_last_not_of( " \t\r\n" );
+        value = value.substr( b, e - b + 1 );
+        if ( value.size() >= 2 && value.front() == '"' && value.back() == '"' )
+        {
+            value = value.substr( 1, value.size() - 2 );
+        }
+        return value;
+    }
+    return {};
+}
+
+/************************************************************************
+ * @brief   去除字符串首尾空白
+ ************************************************************************/
+std::string trim( const std::string& s )
+{
+    size_t b = s.find_first_not_of( " \t\r\n" );
+    if ( b == std::string::npos )
+    {
+        return {};
+    }
+    size_t e = s.find_last_not_of( " \t\r\n" );
+    return s.substr( b, e - b + 1 );
+}
+
+}  // namespace
+
+/************************************************************************
+ * @brief   内核类型
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::kernelType()
+{
+#if defined( _WIN32 )
+    return "windows";
+#elif defined( __ANDROID__ )
+    return "android";
+#elif defined( __QNX__ ) || defined( __QNXNTO__ )
+    return "qnx";
+#elif defined( __APPLE__ )
+    return "macos";
+#elif defined( __linux__ )
+    return "linux";
+#else
+    return "unknown";
+#endif
+}
+
+/************************************************************************
+ * @brief   内核版本
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::kernelVersion()
+{
+#if defined( _WIN32 )
+    // RtlGetVersion 比 GetVersionEx 可靠（不受 manifest 兼容性影响），
+    // 但它是 ntdll 未公开导出，用 GetVersionEx + manifest 兜底。
+    OSVERSIONINFOEXA vi;
+    std::memset( &vi, 0, sizeof( vi ) );
+    vi.dwOSVersionInfoSize = sizeof( vi );
+    if ( GetVersionExA( &vi ) == 0 )
+    {
+        return {};
+    }
+    char buf[ 64 ];
+    std::snprintf( buf,
+                   sizeof( buf ),
+                   "%lu.%lu.%lu",
+                   static_cast<unsigned long>( vi.dwMajorVersion ),
+                   static_cast<unsigned long>( vi.dwMinorVersion ),
+                   static_cast<unsigned long>( vi.dwBuildNumber ) );
+    return buf;
+#elif defined( __QNX__ ) || defined( __QNXNTO__ ) || defined( __linux__ ) \
+    || defined( __ANDROID__ )
+    struct utsname u;
+    if ( uname( &u ) != 0 )
+    {
+        return {};
+    }
+    return std::string( u.release );
+#else
+    return {};
+#endif
+}
+
+/************************************************************************
+ * @brief   产品类型
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::productType()
+{
+#if defined( _WIN32 )
+    return "windows";
+#elif defined( __ANDROID__ )
+    return "android";
+#elif defined( __QNX__ ) || defined( __QNXNTO__ )
+    return "qnx";
+#elif defined( __APPLE__ )
+    return "macos";
+#elif defined( __linux__ )
+    return "linux";
+#else
+    return "unknown";
+#endif
+}
+
+/************************************************************************
+ * @brief   产品版本
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::productVersion()
+{
+#if defined( _WIN32 )
+    OSVERSIONINFOEXA vi;
+    std::memset( &vi, 0, sizeof( vi ) );
+    vi.dwOSVersionInfoSize = sizeof( vi );
+    if ( GetVersionExA( &vi ) == 0 )
+    {
+        return {};
+    }
+    char buf[ 64 ];
+    std::snprintf( buf,
+                   sizeof( buf ),
+                   "%lu.%lu",
+                   static_cast<unsigned long>( vi.dwMajorVersion ),
+                   static_cast<unsigned long>( vi.dwMinorVersion ) );
+    return buf;
+#elif defined( __ANDROID__ )
+    // Android 无 os-release；用编译期 API 级别，至少能区分设备代际
+    const std::string content = readWholeFile( "/etc/os-release" );
+    const std::string version = parseOsRelease( content, "VERSION_ID" );
+    if ( !version.empty() )
+    {
+        return version;
+    }
+#if defined( __ANDROID_API__ )
+    return std::to_string( __ANDROID_API__ );
+#else
+    return {};
+#endif
+#elif defined( __linux__ ) || defined( __QNX__ ) || defined( __QNXNTO__ )
+    const std::string content = readWholeFile( "/etc/os-release" );
+    const std::string version = parseOsRelease( content, "VERSION_ID" );
+    if ( !version.empty() )
+    {
+        return version;
+    }
+    // 退化：返回内核版本
+    return kernelVersion();
+#else
+    return {};
+#endif
+}
+
+/************************************************************************
+ * @brief   人类可读的产品名
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::prettyProductName()
+{
+#if defined( _WIN32 )
+    const std::string version = productVersion();
+    return version.empty() ? std::string( "Windows" ) : ( "Windows " + version );
+#elif defined( __ANDROID__ )
+    const std::string version = productVersion();
+    return version.empty() ? std::string( "Android" ) : ( "Android API " + version );
+#elif defined( __linux__ ) || defined( __QNX__ ) || defined( __QNXNTO__ )
+    const std::string content = readWholeFile( "/etc/os-release" );
+    const std::string pretty = parseOsRelease( content, "PRETTY_NAME" );
+    if ( !pretty.empty() )
+    {
+        return pretty;
+    }
+    const std::string name = parseOsRelease( content, "NAME" );
+    const std::string version = productVersion();
+    if ( !name.empty() && !version.empty() )
+    {
+        return name + " " + version;
+    }
+    return name.empty() ? productType() : name;
+#else
+    return productType();
+#endif
+}
+
+/************************************************************************
+ * @brief   机器唯一标识
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::machineUniqueId()
+{
+#if defined( _WIN32 )
+    // 注册表 MachineGuid：Windows 侧与 Linux machine-id 对应的稳定标识
+    HKEY key       = nullptr;
+    DWORD size      = 0;
+    DWORD type      = 0;
+    const char* sub = "SOFTWARE\\Microsoft\\Cryptography";
+    if ( RegOpenKeyExA( HKEY_LOCAL_MACHINE, sub, 0, KEY_READ, &key ) != ERROR_SUCCESS )
+    {
+        return {};
+    }
+    std::string result;
+    if ( RegQueryValueExA( key,
+                           "MachineGuid",
+                           nullptr,
+                           &type,
+                           nullptr,
+                           &size ) == ERROR_SUCCESS
+         && size > 0 )
+    {
+        std::vector<char> buf( size, '\0' );
+        if ( RegQueryValueExA( key,
+                               "MachineGuid",
+                               nullptr,
+                               &type,
+                               reinterpret_cast<LPBYTE>( buf.data() ),
+                               &size ) == ERROR_SUCCESS )
+        {
+            result = trim( std::string( buf.data() ) );
+        }
+    }
+    RegCloseKey( key );
+    return result;
+#elif defined( __ANDROID__ )
+    std::string id = trim( readWholeFile( "/sys/class/dmi/id/product_uuid" ) );
+    if ( id.empty() )
+    {
+        id = trim( readWholeFile( "/proc/sys/kernel/random/boot_id" ) );
+    }
+    return id;
+#elif defined( __linux__ ) || defined( __QNX__ ) || defined( __QNXNTO__ )
+    std::string id = trim( readWholeFile( "/etc/machine-id" ) );
+    if ( id.empty() )
+    {
+        id = trim( readWholeFile( "/var/lib/dbus/machine-id" ) );
+    }
+    return id;
+#else
+    return {};
+#endif
+}
+
+/************************************************************************
+ * @brief   主机名
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::hostName()
+{
+#if defined( _WIN32 )
+    char buf[ 256 ] = { 0 };
+    DWORD size      = sizeof( buf );
+    if ( GetComputerNameA( buf, &size ) == 0 )
+    {
+        return {};
+    }
+    return std::string( buf, size );
+#elif defined( __QNX__ ) || defined( __QNXNTO__ ) || defined( __linux__ ) \
+    || defined( __ANDROID__ )
+    char buf[ 256 ] = { 0 };
+    if ( gethostname( buf, sizeof( buf ) - 1 ) != 0 )
+    {
+        return {};
+    }
+    return std::string( buf );
+#else
+    return {};
+#endif
+}
+
+/************************************************************************
+ * @brief   当前 CPU 架构
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::currentCpuArchitecture()
+{
+#if defined( __x86_64__ ) || defined( _M_X64 ) || defined( __amd64__ )
+    return "x86_64";
+#elif defined( __aarch64__ ) || defined( _M_ARM64 ) || defined( __arm64__ )
+    return "arm64";
+#elif defined( __i386__ ) || defined( _M_IX86 ) || defined( __i686__ )
+    return "x86";
+#elif defined( __arm__ ) || defined( _M_ARM )
+    return "arm";
+#elif defined( __riscv )
+    return "riscv64";
+#elif defined( __powerpc64__ )
+    return "ppc64";
+#else
+    return "unknown";
+#endif
+}
+
+/************************************************************************
+ * @brief   运行时 ABI 标识
+ * @date    2026-12-11
+ ************************************************************************/
+std::string SysInfo::buildAbi()
+{
+#if defined( _WIN32 )
+    return "windows-msvc";
+#elif defined( __ANDROID__ )
+    return "linux-android";
+#elif defined( __QNX__ ) || defined( __QNXNTO__ )
+    return "qnx-nto";
+#elif defined( __APPLE__ )
+    return "darwin";
+#elif defined( __linux__ )
+    return "linux-gnu";
+#else
+    return "unknown";
+#endif
+}
+
 }  // namespace yy

@@ -48,14 +48,18 @@ yytools/
 │   │   ├── cmd_line.h          # 命令行参数解析
 │   │   ├── csv.h               # CSV 读写（引号/转义/字段内换行）
 │   │   ├── daemon.h            # 守护进程化（double-fork + pidfile）
+│   │   ├── data_stream.h      # 二进制数据流（类 QDataStream：流式读写 + 字节序 + 版本）
+│   │   ├── member_reflect.h    # 结构体成员反射（XPACK_EXT_STR → 成员指针元数据，data_stream / struct_out_str 共用）
 │   │   ├── datatime.h          # 日期时间 / 时间戳
 │   │   ├── debug_log.h         # 分级日志（控制台 + 文件）
+│   │   ├── double_buffer.h     # 双缓冲（不丢帧的读写交接，与 triple_buffer 语义互补）
 │   │   ├── debug_simple.h      # 轻量级调试打印（无文件落盘）
 │   │   ├── encoding.h          # 编码检测与转换（GBK/UTF-8/UTF-16/Latin1）
 │   │   ├── enum_str.h          # 枚举 <-> 字符串双向映射（宏注册，纯头文件）
 │   │   ├── exception.h         # 异常分类与统一处理
 │   │   ├── export.h            # 导出宏（YY_API）
 │   │   ├── fifo.h              # 命名管道（FIFO）读写
+│   │   ├── file.h              # 文件对象 File / 文件信息 FileInfo（类 QFile / QFileInfo）
 │   │   ├── file_cipher.h       # 整文件流式加解密（AES-CTR + SHA256 校验）
 │   │   ├── frame_pool.h        # 帧槽位池 + 侵入式计数句柄（MessageBus 的定长帧复用）
 │   │   ├── fs.h                # 文件系统（file/dir/路径/临时文件/权限）
@@ -83,9 +87,11 @@ yytools/
 │   │   ├── share_memory.h      # 共享内存（POSIX / SysV / 匿名 / DMA / fd 传递）
 │   │   ├── signal_slot.h       # 信号槽（Direct / Queued / BlockingQueued / Auto）
 │   │   ├── stop_watch.h        # 计时器（RAII 作用域计时）
+│   │   ├── stream_buffer.h     # 流式缓冲（固定槽位 + 双水位流控的生产者/消费者）
 │   │   ├── string.h            # 字符串工具（分割、路径、转义等）
 │   │   ├── struct_out_str.h    # 结构体 → 字符串（XPACK_EXT_STR，C++20 专属）
-│   │   ├── sys_info.h          # 内存信息 / 磁盘空间 / 标准路径定位
+│   │   ├── sync.h              # 读写锁 ReadWriteLock / 计数信号量 Semaphore
+│   │   ├── sys_info.h          # 内存信息 / 磁盘空间 / 标准路径定位 / 平台标识 SysInfo
 │   │   ├── task_thread_pool.h  # 任务线程池
 │   │   ├── timer.h             # 队列定时器（单次 / 周期）
 │   │   ├── tree.h              # 多叉树（迭代器遍历）
@@ -108,6 +114,7 @@ yytools/
 │   │   ├── encoding.cpp
 │   │   ├── exception.cpp
 │   │   ├── fifo.cpp
+│   │   ├── file.cpp
 │   │   ├── file_cipher.cpp
 │   │   ├── frame_pool.cpp
 │   │   ├── fs.cpp
@@ -151,12 +158,15 @@ yytools/
 │   ├── demo_cmd_line.cpp
 │   ├── demo_csv.cpp
 │   ├── demo_daemon.cpp
+│   ├── demo_data_stream.cpp
 │   ├── demo_datatime.cpp
 │   ├── demo_debug_log.cpp
+│   ├── demo_double_buffer.cpp
 │   ├── demo_encoding.cpp
 │   ├── demo_enum_str.cpp
 │   ├── demo_escape.cpp
 │   ├── demo_exception.cpp
+│   ├── demo_file.cpp
 │   ├── demo_fs.cpp
 │   ├── demo_fs_ext.cpp
 │   ├── demo_fs_watcher.cpp
@@ -167,14 +177,17 @@ yytools/
 │   ├── demo_mapped_file.cpp
 │   ├── demo_memory.cpp
 │   ├── demo_message_bus.cpp
+│   ├── demo_platform_info.cpp
 │   ├── demo_process.cpp
 │   ├── demo_rate_limit.cpp
 │   ├── demo_settings.cpp
 │   ├── demo_share_memory.cpp
 │   ├── demo_signal_slot.cpp
 │   ├── demo_small_tools.cpp
+│   ├── demo_stream_buffer.cpp
 │   ├── demo_string.cpp
 │   ├── demo_struct_out_str.cpp
+│   ├── demo_sync.cpp
 │   ├── demo_sys_info.cpp
 │   ├── demo_task_thread_pool.cpp
 │   ├── demo_timer.cpp
@@ -298,6 +311,9 @@ yytools/
 ### 12. 结构体打印 `XPACK_EXT_STR`（`struct_out_str.h`）
 
 一行宏把任意结构体转成可读字符串，支持嵌套结构、数组、第三方结构体。
+成员声明定义在 `member_reflect.h`（C++17 反射），与 `data_stream.h`
+的 `DataStream::write / read` 共用同一份 `XPACK_EXT_STR` 声明——声明
+一次，即可打印（C++20）也可流式序列化（C++17）。
 
 ### 13. 多叉树 `TreeNode<Key, Value>`（`tree.h`）
 
@@ -807,6 +823,138 @@ p.startDetached( "sh", { "-c", "sleep 1; do-something" } );  // double-fork + se
 
 ---
 
+### 36. 读写锁 / 计数信号量（`sync.h`）
+
+```cpp
+yy::ReadWriteLock lock;
+{
+    auto guard = lock.readLock();     // RAII 读锁守卫（析构自动解锁）
+    // ... 多个读线程可同时进入
+}
+{
+    auto guard = lock.writeLock();    // RAII 写锁守卫（写者独占）
+    // ...
+}
+lock.tryLockReadFor( 120 );           // 带超时获取读锁（std::shared_mutex 没有的能力）
+
+yy::Semaphore sem( 3 );               // 3 个资源令牌
+sem.acquire();                        // 阻塞获取
+sem.acquireFor( 500 );                // 带超时获取
+sem.release();                        // 归还一个
+```
+
+- 底层复用 `std::shared_timed_mutex`（**不是** `std::shared_mutex` —— 后者没有超时获取），
+  不自研读写锁算法，因此不保证写者优先。
+- `yy::Semaphore` 因 C++17 基线没有 `std::counting_semaphore`（C++20 才有），
+  用 `mutex + condition_variable` 实现。
+- **陷阱**：POSIX 规定「已持写锁的线程再取同锁的读锁」是错误用法（EDEADLK），
+  在 Linux 上表现为立即失败且耗时 0ms，而非等待超时。
+
+### 37. 双缓冲（`double_buffer.h`）
+
+```cpp
+yy::DoubleBuffer<Frame> buf;
+// 写线程
+Frame* w = buf.acquireForWrite();    // 阻塞直到写槽可安全使用
+w->score = 0.9;
+buf.commit();                        // 发布（会等上一帧被读完）
+// 读线程
+const Frame* r = buf.acquireForRead();  // 阻塞直到有新帧
+use( *r );
+buf.release();
+```
+
+- **与 `yy::TripleBuffer` 语义不同，不是替代关系**：
+  `TripleBuffer` 取最新（连写两帧时中间帧被丢弃）、写者永不阻塞；
+  `DoubleBuffer` **不丢帧**（写者提交前等读者用完上一帧）、读写可流水线重叠。
+- 适用：渲染/预览用 `TripleBuffer`，逐帧消费/录像用 `DoubleBuffer`。
+
+### 38. 平台标识信息（`sys_info.h` 的 `yy::SysInfo`）
+
+```cpp
+yy::SysInfo::kernelType();             // "linux" / "windows" / "macos" / "qnx" / "android"
+yy::SysInfo::kernelVersion();          // "7.0.0-44-generic"
+yy::SysInfo::productType();            // 同上，但 Android 单独归类
+yy::SysInfo::productVersion();         // "22.04"
+yy::SysInfo::prettyProductName();      // "Linux Mint 22.3"
+yy::SysInfo::machineUniqueId();        // /etc/machine-id / 注册表 MachineGuid
+yy::SysInfo::hostName();
+yy::SysInfo::currentCpuArchitecture(); // "x86_64" / "arm64"
+yy::SysInfo::buildAbi();               // "linux-gnu" / "windows-msvc"
+```
+
+- 补的是库内原本完全空白的「平台身份」信息（原有 `os.h` / `sys_info.h` 给的是资源数值）。
+- Linux 读 `/etc/os-release`；Android 用编译期 API 级别；Windows 读注册表 `MachineGuid`。
+
+### 39. 二进制数据流（`data_stream.h`）
+
+```cpp
+yy::DataStream ds;
+ds.setByteOrder( yy::ByteOrder::LittleEndian );
+ds.writeHeader();                    // magic + 版本 + 字节序
+
+ds << name << id << score;           // 连续写入多个对象
+std::vector<int>    v { 1, 2, 3 };
+std::map<std::string, std::vector<int>> m;
+ds << v << m;                        // 全套 STL 容器 + 任意嵌套
+
+yy::DataStream in( ds.data() );
+in.readHeader();
+in >> name >> id >> score >> v >> m; // 按序读回
+```
+
+- **与 `yy::serialize` 定位不同**：`serialize.h` 是**对象级**（一次一个结构体 → JSON/XML/二进制包）；
+  `data_stream.h` 是**流级**（一条字节流连续写读多个对象，带字节序与版本）。
+- 覆盖 `vector`（含 `vector<bool>`）/ `list` / `deque` / `set` / `unordered_*` / `map` /
+  `array` / `pair` / `tuple` / `optional` / `variant` 及任意嵌套组合。
+- **自定义结构体**：用 `XPACK_EXT_STR( Type, m1, m2, ... )`（`member_reflect.h`）
+  在类外声明成员后，`write` / `read` 自动按成员顺序序列化——嵌套反射结构体
+  递归、C 数组成员带长度前缀；与 `struct_out_str.h` 的可读打印共用同一份声明。
+- 默认**大端**（与 QDataStream 一致）；读取容器长度前缀有 `maxElementCount` 上限防御伪造数据。
+
+### 40. 文件对象 / 文件信息（`file.h`）
+
+```cpp
+yy::File f( "/data/config.ini", yy::FileMode::ReadOnly );
+const std::string first = f.readLine();
+const std::string all   = f.readAll();
+
+yy::FileInfo info( "/data/config.ini" );
+info.exists();  info.isFile();  info.size();  info.lastModified();
+info.baseName();          // "config"
+info.completeBaseName();  // "config"
+info.suffix();            // "ini"
+info.completeSuffix();    // "ini"
+info.absolutePath();      // 所在目录的绝对路径
+info.canonicalPath();     // 解析符号链接后的规范路径
+```
+
+- `yy::File` / `yy::FileInfo` 是 `yy::fs` 的**增量层**，底层复用 `fs::file` 与 `fs::getInfo`，
+  不重复实现 `fopen` / `stat`；命名派生严格对齐 Qt 语义。
+- 所有 I/O 均为**二进制**（不做换行符转换），`readLine()` 会去掉行尾 `\r\n`。
+
+### 41. 流式生产者 / 消费者缓冲（`stream_buffer.h`）
+
+```cpp
+yy::StreamBuffer<std::string> buf( 8, 2 );   // 8 个槽位，低水位 2
+
+// 生产者：把大文件按块读进缓冲
+std::thread producer( [ & ] {
+    yy::produceFileChunks( buf, "/data/big.iso", 64 * 1024, 5000 );
+    buf.close();
+} );
+// 消费者
+std::string chunk;
+while ( buf.read( chunk, -1 ) ) { consume( chunk ); }
+```
+
+- **固定槽位、稳态零分配**（对比 `BlockingQueue` 用 `std::deque` 运行期仍分配节点）。
+- **双水位流控**：空闲槽越过低水位 → 生产者被唤醒继续填；槽位占满 → 生产者阻塞（背压）。
+- **不丢帧**（与 `MessageBus` 的 DropOldest/DropNewest 背压策略相反）；
+  `close()` 后剩余元素仍可读完，取空后 `read` 返回 false。
+
+---
+
 ## 构建与安装
 
 ### 依赖
@@ -881,7 +1029,8 @@ ctest --output-on-failure
 非加密哈希（xxHash/MurmurHash3）、Base64 / Base64url / Base32、枚举字符串映射、
 文件加密、内存分配器、文件系统、原子写、文件锁、INI 配置、JSON、URL、
 进程控制（含环境变量 / 脱离会话）、进程判活与进程列表、校验和、HMAC、回溯、
-阻塞队列、计时器等模块。
+阻塞队列、计时器、读写锁与信号量、双缓冲、二进制数据流、文件对象与文件信息、
+平台标识信息、流式生产者/消费者缓冲等模块。
 
 > Catch2 为单头文件库，每个测试文件都要重复展开编译，整套单测的构建耗时明显
 > 长于库本体。若只想快速验证功能，可只构建库与 demo：
@@ -901,24 +1050,25 @@ bash temp_scripts/build_yytools_android.sh --no-tests
 bash temp_scripts/deploy_android.sh <设备序列号>
 ```
 
-覆盖的 demo（37 个）：
+覆盖的 demo（43 个）：
 
 | 分类 | demo |
 | --- | --- |
 | 基础工具 | `demo_small_tools` `demo_string` `demo_escape` `demo_enum_str` `demo_datatime` `demo_url` `demo_tree` |
 | 编码 / 加密 | `demo_encoding` `demo_hash_base64` `demo_hash_fast` `demo_aes` |
-| 配置 / 数据 | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` |
-| 文件系统 | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` |
-| 并发 | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` |
+| 配置 / 数据 | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` `demo_data_stream` |
+| 文件系统 | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` `demo_file` |
+| 并发 | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
 | IPC / 进程 | `demo_share_memory` `demo_process` |
+| 平台信息 | `demo_platform_info` |
 | 其它 | `demo_cmd_line` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
 
 ### 跨平台验证状态
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，37 个 demo 全部通过，34 个单测全绿 |
-| Android arm64-v8a (NDK r27d) | ✅ 已验证 | 0 error / 0 warning，37 个 demo 全部通过，34 个单测 0 失败（33 通过 + `test_yy_share_memory` 无 SysV 共享内存，平台跳过）（实机 Android 16） |
+| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，43 个 demo 全部通过，40 个单测全绿 |
+| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-11 批次） | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败 |
 | Windows (MSVC) | ⚠️ 仅编译报告 | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归 |
 | QNX 7.1 (aarch64) | ⚠️ 未验证 | 当前环境无 SDP 与目标机；代码已按平台宏隔离，需在 BSP 环境回归 |
 

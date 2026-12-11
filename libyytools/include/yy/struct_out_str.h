@@ -1,81 +1,50 @@
-/*******************************************************************************
- * @copyright
- * *****************************************************************************
- * @brief
+/************************************************************************
+ * @copyright Copyright (c) 2025
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   结构体可读字符串打印（XPACK_EXT_STR + STR_STRU）
+ *          一行宏把任意结构体转成可读文本，支持嵌套结构、数组与第三方结构体。
  * @file    struct_out_str.h
- * @author  wyl
+ * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2025-03-13
- * *****************************************************************************
+ * **********************************************************************
  * @remarks
- ******************************************************************************/
-
-/***********************************************************************
-//使用示例
-struct TestStruct
-{
-    int module_id;
-    int algo_id;
-    int enable;
-    int channel_output;
-    float dc_value;
-    std::string str;
-};
-
-XPACK_EXT_STR( TestStruct,
-               module_id,
-               algo_id,
-               enable,
-               channel_output,
-               dc_value,
-               str );
-
-struct ThirdPartyStruct
-{
-    int x;
-    char c;
-    double d[ 2 ];
-};
-
-XPACK_EXT_STR( ThirdPartyStruct, x, c, d );  // 外部声明
-
-struct Test2
-{
-    int a {};
-    TestStruct b[ 2 ];
-    char c {};
-    int d[ 10 ] {};
-};
-
-XPACK_EXT_STR( Test2, a, b, c, d );
-
-int test()
-{
-    // 测试嵌套结构和第三方结构体
-    Test2 obj = {
-        .a = 42,
-        .b = { { 9, 32, 1, 7, 3.1415F, "223" }, { 1, 2, 3, 4, 5.5, "aaaa" } },
-        .c = 65, // ASCII 码 'A'
-        .d = { 1, 2, 3, 4, 5, 6 }
-    };
-
-    ThirdPartyStruct tps = { 100, 'Z', { 2.71828 } };
-
-    std::string txt;
-    STR_STRU( obj, txt );
-    std::cout << txt << "\n\n";
-
-    STR_STRU( tps, txt );
-    std::cout << txt << "\n";
-}
-************************************************************************/
+ * - XPACK_EXT_STR( Type, member1, member2, ... )（定义在 member_reflect.h）：
+ *   在结构体外声明参与打印的成员，支持嵌套结构体、数组（含结构体数组），
+ *   以及无法改动的第三方结构体（外部声明即可）；同一份成员声明同时供
+ *   data_stream.h 的 DataStream 序列化复用；
+ * - STR_STRU( obj, txt )：把对象打印成"成员名 = 值"的可读字符串，含嵌套；
+ *   根对象输出"类型名 变量名 = { ... };"，标量浮点固定 4 位小数（数组
+ *   元素按默认格式输出），字符按整数值输出，字符串加引号，最内层数值
+ *   数组单行、外层数组换行缩进；
+ * - C++20 专属实现（concepts + std::format）：整个实现用 YY_HAS_CXX20
+ *   隔离，C++17 下误 include 不报错，STR_STRU 退化为 no-op；
+ * - YY_HAS_CXX20 探测须先包含 <version> 再判 __cpp_lib_format：库特性宏
+ *   只有在包含对应标准库头（或 <version>）之后才会被定义；
+ * - 本工具仅供 demo / 调试使用（xms 工程按 C++17 构建，不 include 本文件）。
+ *
+ * 使用示例：
+ *   struct Point { int x; int y; };
+ *   struct CameraCfg
+ *   {
+ *       int         id;
+ *       Point       offset;      // 嵌套结构体
+ *       float       gains[ 2 ];  // 数值数组（单行输出）
+ *       std::string name;
+ *   };
+ *   XPACK_EXT_STR( Point, x, y );
+ *   XPACK_EXT_STR( CameraCfg, id, offset, gains, name );
+ *
+ *   CameraCfg cfg = { 1, { 2, 3 }, { 1.5F, 2.5F }, "cam0" };
+ *   std::string txt;
+ *   STR_STRU( cfg, txt );        // 生成含嵌套与数组的可读文本
+ *   std::cout << txt << "\n";
+ ************************************************************************/
 #pragma once
 
-// 本头文件是 C++20 专属的调试工具（concepts + std::format），仅供 demo 使用；
-// xms 工程按 C++17 构建，不 include 它。为让 C++17 下误 include 时不编译失败，
-// 用 YY_HAS_CXX20 隔离整个实现，C++17 下 STR_STRU 退化为 no-op。
-// 库特性宏（如 __cpp_lib_format）只有在包含对应标准库头文件（或 <version>）之后
-// 才会被定义，因此先引入 <version> 再做探测，否则探测恒为假。
+#include "yy/member_reflect.h"
+
 #if defined( __has_include )
 #if __has_include( <version> )
 #include <version>
@@ -91,10 +60,11 @@ int test()
 
 #include <string>
 
-// C++17 fallback：编译通过但不产出结构化字符串（本头在工程中无实际使用）。
+// C++17 fallback：STR_STRU 编译通过但不产出结构化文本（打印实现是
+// C++20 专属，本头在工程中无实际使用）。XPACK_EXT_STR / XPackTraits
+// 来自 member_reflect.h，C++17 下仍生成成员元数据（供 DataStream 等
+// 使用），不再退化为 no-op。
 #define STR_STRU( A, B ) ( (void)sizeof( A ), ( B ).clear() )
-// 字段声明在本模式下退化为空操作，保证误用本头的 C++17 翻译单元仍能编译。
-#define XPACK_EXT_STR( StructName, ... )
 
 #else  // YY_HAS_CXX20
 
@@ -105,185 +75,20 @@ int test()
 #include <tuple>
 #include <type_traits>
 
-// 宏展开辅助
-// 基础宏
-#define EXPAND( ... )            __VA_ARGS__
-#define FOR_EACH_1( What, T, X ) What( T, X )
-#define FOR_EACH_2( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_1( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_3( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_2( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_4( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_3( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_5( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_4( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_6( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_5( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_7( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_6( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_8( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_7( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_9( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_8( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_10( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_9( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_11( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_10( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_12( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_11( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_13( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_12( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_14( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_13( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_15( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_14( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_16( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_15( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_17( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_16( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_18( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_17( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_19( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_18( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_20( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_19( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_21( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_20( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_22( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_21( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_23( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_22( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_24( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_23( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_25( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_24( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_26( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_25( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_27( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_26( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_28( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_27( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_29( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_28( What, T, __VA_ARGS__ ) )
-#define FOR_EACH_30( What, T, X, ... ) \
-    What( T, X ), EXPAND( FOR_EACH_29( What, T, __VA_ARGS__ ) )
 
-// 参数选择器宏
-#define GET_MACRO( _1,   \
-                   _2,   \
-                   _3,   \
-                   _4,   \
-                   _5,   \
-                   _6,   \
-                   _7,   \
-                   _8,   \
-                   _9,   \
-                   _10,  \
-                   _11,  \
-                   _12,  \
-                   _13,  \
-                   _14,  \
-                   _15,  \
-                   _16,  \
-                   _17,  \
-                   _18,  \
-                   _19,  \
-                   _20,  \
-                   _21,  \
-                   _22,  \
-                   _23,  \
-                   _24,  \
-                   _25,  \
-                   _26,  \
-                   _27,  \
-                   _28,  \
-                   _29,  \
-                   _30,  \
-                   NAME, \
-                   ... ) \
-    NAME
 
-// 主入口宏
-#define FOR_EACH( What, T, ... )    \
-    EXPAND( GET_MACRO( __VA_ARGS__, \
-                       FOR_EACH_30, \
-                       FOR_EACH_29, \
-                       FOR_EACH_28, \
-                       FOR_EACH_27, \
-                       FOR_EACH_26, \
-                       FOR_EACH_25, \
-                       FOR_EACH_24, \
-                       FOR_EACH_23, \
-                       FOR_EACH_22, \
-                       FOR_EACH_21, \
-                       FOR_EACH_20, \
-                       FOR_EACH_19, \
-                       FOR_EACH_18, \
-                       FOR_EACH_17, \
-                       FOR_EACH_16, \
-                       FOR_EACH_15, \
-                       FOR_EACH_14, \
-                       FOR_EACH_13, \
-                       FOR_EACH_12, \
-                       FOR_EACH_11, \
-                       FOR_EACH_10, \
-                       FOR_EACH_9,  \
-                       FOR_EACH_8,  \
-                       FOR_EACH_7,  \
-                       FOR_EACH_6,  \
-                       FOR_EACH_5,  \
-                       FOR_EACH_4,  \
-                       FOR_EACH_3,  \
-                       FOR_EACH_2,  \
-                       FOR_EACH_1 )( What, T, __VA_ARGS__ ) )
+// 成员反射基础设施（YYR_* 宏、XPackTraits 主模板、XPACK_EXT_STR 外部
+// 声明宏、is_xpack_struct 判定）统一来自 member_reflect.h（C++17 即可用），
+// 本头只负责把元数据转成可读文本；此处通过 yy:: 前缀引用元数据模板。
 
-#define XPACK_MAKE_PAIR( T, X ) std::make_pair( #X, &T::X )
-
-// 元数据存储模板
-template <typename T>
-struct XPackTraits
-{
-    /************************************************************************
-     * @brief   禁止默认元数据模板直接提供字段列表
-     * **********************************************************************
-     * @remarks
-     * XPackTraits 是元数据存储模板
-     * 具体类型由 XPACK_EXT_STR 宏提供特化实现，返回字段名与成员指针组成的 tuple
-     ************************************************************************/
-    static constexpr auto fields() = delete;
-
-    /************************************************************************
-     * @brief   禁止默认元数据模板直接提供结构体名称
-     * **********************************************************************
-     * @remarks
-     * XPackTraits 是元数据存储模板
-     * 具体类型由 XPACK_EXT_STR 宏提供特化实现，返回类型名的字符串字面量
-     ************************************************************************/
-    static constexpr const char* structName() = delete;
-};
-
-// 可序列化概念
+// 可打印结构体概念（已由 XPACK_EXT_STR 声明成员元数据的类型）
 template <typename T>
 concept XPackStruct = requires {
-    { XPackTraits<T>::structName() } -> std::convertible_to<const char*>;
+    { yy::XPackTraits<T>::structName() } -> std::convertible_to<const char*>;
     {
-        XPackTraits<T>::fields()
-    } -> std::same_as<decltype( XPackTraits<T>::fields() )>;
+        yy::XPackTraits<T>::fields()
+    } -> std::same_as<decltype( yy::XPackTraits<T>::fields() )>;
 };
-
-// 外部声明宏
-#define XPACK_EXT_STR( StructName, ... )                                  \
-    template <>                                                           \
-    struct XPackTraits<StructName>                                        \
-    {                                                                     \
-        static constexpr auto fields()                                    \
-        {                                                                 \
-            using T = StructName;                                         \
-            return std::make_tuple(                                       \
-                FOR_EACH( XPACK_MAKE_PAIR, T, __VA_ARGS__ ) );            \
-        }                                                                 \
-        static constexpr const char* structName() { return #StructName; } \
-    };
 
 namespace XPACK::txt {
 
@@ -467,7 +272,7 @@ void codeImpl( const T& obj,
     // 结构体头
     if ( is_root )
     {
-        ss << indent << XPackTraits<T>::structName() << " " << name << " = {\n";
+        ss << indent << yy::XPackTraits<T>::structName() << " " << name << " = {\n";
     }
     else if ( !compact )
     {
@@ -479,7 +284,7 @@ void codeImpl( const T& obj,
     }
 
     // 处理字段
-    constexpr auto fields = XPackTraits<T>::fields();
+    constexpr auto fields = yy::XPackTraits<T>::fields();
     std::apply(
         [ & ]( const auto&... field )
         {

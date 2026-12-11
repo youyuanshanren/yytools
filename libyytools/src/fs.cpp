@@ -455,6 +455,28 @@ void file::close()
     _mode = 0;
 }
 
+int64_t file::position()
+{
+    if ( _f == nullptr )
+    {
+        return -1;
+    }
+#ifdef _WIN32
+    return static_cast<int64_t>( ::_ftelli64( _f ) );
+#else
+    return static_cast<int64_t>( ::ftello( _f ) );
+#endif
+}
+
+bool file::flush()
+{
+    if ( _f == nullptr )
+    {
+        return false;
+    }
+    return std::fflush( _f ) == 0;
+}
+
 file::operator bool() const
 {
     return _f != nullptr;

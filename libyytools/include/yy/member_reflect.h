@@ -1,0 +1,277 @@
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   结构体成员反射（C++17）：XPACK_EXT_STR 类外声明成员列表，
+ *          生成 yy::XPackTraits 元数据（成员名 + 成员指针 tuple），
+ *          同一份声明供多个模块复用：
+ *            data_stream.h  —— DataStream::write / read 自动序列化；
+ *            struct_out_str.h —— STR_STRU 可读打印。
+ * @file    member_reflect.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-11
+ * **********************************************************************
+ * @remarks
+ * - XPACK_EXT_STR( Type, member1, member2, ... )：在结构体**外部**声明
+ *   参与反射的成员（最多 30 个），生成 yy::XPackTraits<Type> 特化：
+ *   fields() 返回 (成员名, 成员指针) 组成的 tuple，structName() 返回
+ *   类型名字符串。第三方/不可改动的结构体同样适用（外部声明即可）；
+ * - 主模板为空：未声明反射的类型没有 fields()/structName() 成员，
+ *   is_xpack_struct<T> 据此在编译期区分（未反射类型为 false）；
+ * - 成员顺序即序列化顺序：写读两端使用同一 tuple 顺序，天然一致；
+ * - 纯头文件、零依赖，仅用 C++17 基线（tuple / 折叠表达式 / void_t）；
+ * - 注意：与 serialize.h 的 XSER_OUT 是两套独立机制。serialize.h 完全
+ *   独立可移植（C++03 兼容），其成员声明不能驱动 DataStream；需要让
+ *   DataStream 支持自定义结构体时，用本头的 XPACK_EXT_STR 声明。
+ *
+ * 使用示例：
+ *   #include "yy/data_stream.h"
+ *
+ *   struct Point { int x; int y; };
+ *   struct CameraCfg
+ *   {
+ *       int         id;
+ *       Point       offset;      // 嵌套反射结构体，自动递归
+ *       float       gains[ 2 ];  // C 数组成员（uint32 长度前缀 + 逐元素）
+ *       std::string name;
+ *   };
+ *   XPACK_EXT_STR( Point, x, y );
+ *   XPACK_EXT_STR( CameraCfg, id, offset, gains, name );
+ *
+ *   CameraCfg cfg { 1, { 2, 3 }, { 1.5F, 2.5F }, "cam0" };
+ *   yy::DataStream ds;
+ *   ds << cfg;                          // 按成员顺序自动写入
+ *
+ *   yy::DataStream in( ds.data() );
+ *   CameraCfg back;
+ *   in >> back;                         // 按同一顺序读回
+ ************************************************************************/
+#ifndef YY_MEMBER_REFLECT_H
+#define YY_MEMBER_REFLECT_H
+
+#include <cstddef>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+
+//=============================================================================
+// 宏展开基础设施：支持最多 30 个成员
+// 采用 xpack 风格的 "展开宏 → 参数消费" 模式，兼容 MSVC 预处理器
+// 原理: 将 __VA_ARGS__ 与逆序数字序列拼接，从序列中取第 N 个值得到参数个数
+//=============================================================================
+
+#define YYR_EXPAND( ... )              __VA_ARGS__
+#define YYR_FOR_EACH_1( What, T, X )   What( T, X )
+#define YYR_FOR_EACH_2( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_1( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_3( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_2( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_4( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_3( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_5( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_4( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_6( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_5( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_7( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_6( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_8( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_7( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_9( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_8( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_10( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_9( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_11( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_10( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_12( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_11( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_13( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_12( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_14( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_13( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_15( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_14( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_16( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_15( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_17( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_16( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_18( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_17( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_19( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_18( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_20( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_19( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_21( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_20( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_22( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_21( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_23( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_22( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_24( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_23( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_25( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_24( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_26( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_25( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_27( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_26( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_28( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_27( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_29( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_28( What, T, __VA_ARGS__ ) )
+#define YYR_FOR_EACH_30( What, T, X, ... ) \
+    What( T, X ), YYR_EXPAND( YYR_FOR_EACH_29( What, T, __VA_ARGS__ ) )
+
+// 参数选择器宏
+#define YYR_GET_MACRO( _1,  \
+                       _2,  \
+                       _3,  \
+                       _4,  \
+                       _5,  \
+                       _6,  \
+                       _7,  \
+                       _8,  \
+                       _9,  \
+                       _10, \
+                       _11, \
+                       _12, \
+                       _13, \
+                       _14, \
+                       _15, \
+                       _16, \
+                       _17, \
+                       _18, \
+                       _19, \
+                       _20, \
+                       _21, \
+                       _22, \
+                       _23, \
+                       _24, \
+                       _25, \
+                       _26, \
+                       _27, \
+                       _28, \
+                       _29, \
+                       _30, \
+                       NAME, \
+                       ... ) \
+    NAME
+
+// 主入口宏
+#define YYR_FOR_EACH( What, T, ... )     \
+    YYR_EXPAND( YYR_GET_MACRO( __VA_ARGS__, \
+                               YYR_FOR_EACH_30, \
+                               YYR_FOR_EACH_29, \
+                               YYR_FOR_EACH_28, \
+                               YYR_FOR_EACH_27, \
+                               YYR_FOR_EACH_26, \
+                               YYR_FOR_EACH_25, \
+                               YYR_FOR_EACH_24, \
+                               YYR_FOR_EACH_23, \
+                               YYR_FOR_EACH_22, \
+                               YYR_FOR_EACH_21, \
+                               YYR_FOR_EACH_20, \
+                               YYR_FOR_EACH_19, \
+                               YYR_FOR_EACH_18, \
+                               YYR_FOR_EACH_17, \
+                               YYR_FOR_EACH_16, \
+                               YYR_FOR_EACH_15, \
+                               YYR_FOR_EACH_14, \
+                               YYR_FOR_EACH_13, \
+                               YYR_FOR_EACH_12, \
+                               YYR_FOR_EACH_11, \
+                               YYR_FOR_EACH_10, \
+                               YYR_FOR_EACH_9,  \
+                               YYR_FOR_EACH_8,  \
+                               YYR_FOR_EACH_7,  \
+                               YYR_FOR_EACH_6,  \
+                               YYR_FOR_EACH_5,  \
+                               YYR_FOR_EACH_4,  \
+                               YYR_FOR_EACH_3,  \
+                               YYR_FOR_EACH_2,  \
+                               YYR_FOR_EACH_1 )( What, T, __VA_ARGS__ ) )
+
+#define YYR_MAKE_PAIR( T, X ) std::make_pair( #X, &T::X )
+
+namespace yy {
+
+//=============================================================================
+// 成员元数据存储模板：主模板为空，具体类型由 XPACK_EXT_STR 生成特化
+//=============================================================================
+
+/************************************************************************
+ * @brief   结构体成员元数据存储模板
+ * @tparam T 目标结构体类型
+ * **********************************************************************
+ * @remarks
+ * 主模板为空（不提供 fields / structName），只有经过 XPACK_EXT_STR
+ * 声明的类型才有对应特化；is_xpack_struct<T> 据此做编译期判定
+ ************************************************************************/
+template <typename T>
+struct XPackTraits
+{
+};
+
+//=============================================================================
+// 编译期判定：类型是否已通过 XPACK_EXT_STR 声明成员反射
+//=============================================================================
+
+/************************************************************************
+ * @brief   判断类型是否已声明成员反射
+ * @tparam T 待检查的类型
+ * **********************************************************************
+ * @remarks
+ * 未反射类型（主模板无 fields/structName 成员）在 void_t 检测处
+ * 替换失败，退化为 false_type，不会产生编译错误
+ ************************************************************************/
+template <typename T, typename = void>
+struct is_xpack_struct : std::false_type
+{
+};
+
+/************************************************************************
+ * @brief   判断类型是否已声明成员反射（已声明类型的偏特化）
+ * @tparam T 已通过 XPACK_EXT_STR 声明反射的类型
+ * **********************************************************************
+ * @remarks
+ * 同时探测 fields() 与 structName() 两个元数据接口的可用性
+ ************************************************************************/
+template <typename T>
+struct is_xpack_struct<
+    T,
+    std::void_t<decltype( XPackTraits<T>::fields() ),
+                decltype( XPackTraits<T>::structName() )>>
+    : std::true_type
+{
+};
+
+}  // namespace yy
+
+//=============================================================================
+// 外部声明宏：生成 yy::XPackTraits<Type> 特化
+//=============================================================================
+
+/************************************************************************
+ * @brief   在结构体外部声明参与反射的成员（类 xpack 风格）
+ * @param   StructName 目标结构体类型名
+ * @param   ... 成员名列表（最多 30 个，顺序即序列化顺序）
+ * **********************************************************************
+ * @remarks
+ * 生成 yy::XPackTraits<StructName> 特化：fields() 返回 (成员名,
+ * 成员指针) tuple，structName() 返回类型名。支持在第三方结构体
+ * 定义之外声明，不必修改其定义
+ ************************************************************************/
+#define XPACK_EXT_STR( StructName, ... )                                     \
+    template <>                                                              \
+    struct yy::XPackTraits<StructName>                                       \
+    {                                                                        \
+        static constexpr auto fields()                                       \
+        {                                                                    \
+            using T = StructName;                                            \
+            return std::make_tuple(                                          \
+                YYR_FOR_EACH( YYR_MAKE_PAIR, T, __VA_ARGS__ ) );            \
+        }                                                                    \
+        static constexpr const char* structName() { return #StructName; }    \
+    };
+
+#endif  // YY_MEMBER_REFLECT_H

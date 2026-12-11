@@ -10,6 +10,7 @@ set(YYTOOLS_SOURCES
     src/encoding.cpp
     src/exception.cpp
     src/fifo.cpp
+    src/file.cpp
     src/file_cipher.cpp
     src/frame_pool.cpp
     src/fs.cpp
@@ -74,6 +75,7 @@ set(YYTOOLS_HEADERS
     include/yy/enum_str.h
     include/yy/exception.h
     include/yy/fifo.h
+    include/yy/file.h
     include/yy/file_cipher.h
     include/yy/fs.h
     include/yy/fs_ext.h
@@ -95,7 +97,9 @@ set(YYTOOLS_HEADERS
     include/yy/share_memory.h
     include/yy/signal_slot.h
     include/yy/stop_watch.h
+    include/yy/stream_buffer.h
     include/yy/string.h
+    include/yy/sync.h
     include/yy/sys_info.h
     include/yy/task_thread_pool.h
     include/yy/timer.h
@@ -104,7 +108,10 @@ set(YYTOOLS_HEADERS
     include/yy/tree.h
     include/yy/triple_buffer.h
     include/yy/url.h
-    include/yy/uuid.h)
+    include/yy/uuid.h
+    include/yy/data_stream.h
+    include/yy/double_buffer.h
+    include/yy/member_reflect.h)
 
 # 动态/静态双模式（YYTOOLS_BUILD_SHARED，默认静态）。两种模式目标名都是
 # yytools，工程内 demo / catch_test 无需区分。

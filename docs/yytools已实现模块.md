@@ -16,10 +16,10 @@
 
 | 项 | 数量 | 说明 |
 |---|---|---|
-| 公开头文件 | 55 | `libyytools/include/yy/*.h` |
-| 实现源文件 | 36 | `libyytools/src/*.cpp`（含内部私有头） |
-| demo | 37 | `demo/demo_*.cpp` + `serialize_demo.cpp` |
-| Catch2 单测 | 34 | `catch_test/test_*.cpp`（每个独立可执行） |
+| 公开头文件 | 60 | `libyytools/include/yy/*.h` |
+| 实现源文件 | 37 | `libyytools/src/*.cpp`（含内部私有头） |
+| demo | 43 | `demo/demo_*.cpp` + `serialize_demo.cpp` |
+| Catch2 单测 | 40 | `catch_test/test_*.cpp`（每个独立可执行） |
 | 第三方依赖 | 1 | nlohmann/json v3.11.3（MIT，单头文件） |
 
 ---
@@ -71,6 +71,7 @@
 | 序列化 | `serialize.h` | 类 xpack 风格，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | serialize_demo | — |
 | 结构体打印 | `struct_out_str.h` | `XPACK_EXT_STR` 一行宏把结构体转可读字符串（**C++20 专属**，C++17 下退化为 no-op） | demo_struct_out_str | — |
 | URL | `url.h` | `parseUrl` / `urlToString` / `urlEncode` / `urlDecode` / `buildQuery` / `parseQuery` | demo_url | test_url |
+| 二进制数据流 | `data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖 `vector/list/deque/set/unordered_*/map/array/pair/tuple/optional/variant` 及任意嵌套 | demo_data_stream | test_data_stream |
 
 ### 5. 文件系统
 
@@ -82,6 +83,7 @@
 | 内存映射 | `mapped_file.h` | `yy::MappedFile`：只读 / 读写映射、`flush()`、RAII 自动 munmap、移动语义 | demo_mapped_file | — |
 | 原子写文件 | `save_file.h` | `yy::SaveFile`：写临时文件 → `commit()` 原子 rename，防写坏 | demo_settings | test_save_file |
 | 跨进程文件锁 | `lock_file.h` | `yy::LockFile`：O_EXCL + PID 存活检测 + mtime 心跳，陈旧锁自动抢占 | demo_settings | test_lock_file |
+| 文件对象 / 文件信息 | `file.h` | `yy::File`（类 QFile）：绑定路径 + `readAll/readLine/writeLine/seek/size/pos/flush/atEnd/errorString`，`FileMode` 可组合；`yy::FileInfo`（类 QFileInfo）：绑定路径，`exists/isDir/isFile/size/lastModified/baseName/completeBaseName/suffix/completeSuffix/absolutePath/canonicalPath`；底层复用 `yy::fs` | demo_file | test_file |
 
 ### 6. 系统 / 进程 / IPC
 
@@ -89,6 +91,7 @@
 |---|---|---|---|---|
 | 系统信息 | `os.h` | `env / homedir / cwd / exepath / exedir / exename / pid / cpunum / pagesize / sleep`；**进程**：`isProcessAlive`（僵尸按已退出处理）、`listProcesses` → `ProcEntry{pid,ppid,name,cmdline}`（/proc 或 Toolhelp32） | demo_sys_info | test_os_proc |
 | 资源与标准路径 | `sys_info.h` | `os::memInfo()`（含进程 RSS / swap）、`os::diskFree(path)`、`os::stdPath(StdPath)`（XDG / APPDATA / Android 私有目录） | demo_sys_info | — |
+| 平台标识信息 | `sys_info.h` | `yy::SysInfo`（类 QSysInfo，全静态）：`kernelType/kernelVersion/productType/productVersion/prettyProductName/machineUniqueId/hostName/currentCpuArchitecture/buildAbi` | demo_platform_info | test_sysinfo |
 | 守护进程化 | `daemon.h` | `yy::daemonize(DaemonOptions)`：double-fork + setsid + chdir + umask + stdio 重定向 + pidfile | demo_daemon | — |
 | 子进程 | `process.h` | `yy::Process`：start / 管道捕获 stdout+stderr / `waitForFinished(timeout)` / `terminate` / `kill`（**按进程组终止整棵树**）；`setEnvironment` / `clearEnvironment` / `setWorkingDir`（只影响子进程）、`startDetached`（POSIX double-fork / Windows `DETACHED_PROCESS`） | demo_process | test_process |
 | 共享内存 | `share_memory.h` | `PosixShareMemory` / `SysvShareMemory` / `AnonymousShareMemory` / `DmaShareMemory`（dma-heap、QNX typed memory）/ `ShmFdTransfer`（SCM_RIGHTS 传 fd） | demo_share_memory | test_yy_share_memory |
@@ -107,6 +110,9 @@
 | 信号槽 | `signal_slot.h` | `yy::Signal` / `Receiver` / `Connection`：Direct / Queued / BlockingQueued / Auto，Receiver 析构自动断连 | demo_signal_slot | test_yy_signal_slot |
 | 无锁三缓冲 | `triple_buffer.h` | `TripleBuffer<T>`：写 / 空闲 / 读三缓冲原子交换 | demo_triple_buffer | — |
 | 多叉树 | `tree.h` | `TreeNode<Key,Value>`：shared_ptr 节点 + 前序迭代器 | demo_tree | — |
+| 读写锁 / 信号量 | `sync.h` | `yy::ReadWriteLock`：多读单写，`lockRead/lockWrite/tryLock*For(timeout)` + RAII 守卫（底层 `std::shared_timed_mutex`）；`yy::Semaphore`：计数信号量，`acquire/tryAcquire/acquireFor/release(n)/available` | demo_sync | test_sync |
+| 双缓冲 | `double_buffer.h` | `yy::DoubleBuffer<T>`：2 槽位单写单读交接，**不丢帧**（写者提交前等读者用完）、读写可流水线重叠；与 `TripleBuffer`（取最新、丢中间帧）语义互补 | demo_double_buffer | test_double_buffer |
+| 流式缓冲 | `stream_buffer.h` | `yy::StreamBuffer<T>`：固定槽位（稳态零分配）+ 双水位流控的生产者/消费者缓冲，`waitWritable/tryWrite/write/read/tryRead/close`；`produceFileChunks()` 把大文件按块读入缓冲 | demo_stream_buffer | test_stream_buffer |
 
 ### 8. 日志 / 调试 / 诊断
 
@@ -142,6 +148,10 @@
 | 文件权限 / 执行位 | 完整 | 完整 | 仅只读/可写映射（0400/0200） | 完整 |
 | 进程判活 / 进程列表 | 已验证（`kill` + `/proc`） | 已验证（实机，`/proc`） | 已实现（`OpenProcess` / Toolhelp32），未实机验证 | `/proc`，未验证 |
 | 子进程环境 / 脱离会话 | 已验证（`clearenv`+`setenv` / double-fork） | 已验证（实机） | 已实现（环境块 / `DETACHED_PROCESS`），未实机验证 | 未验证 |
+| 读写锁 / 信号量 / 双缓冲 / 流式缓冲 | 已验证（`std::shared_timed_mutex` + `condition_variable`） | 未验证（纯标准 C++17，预计可用） | 未验证（纯标准 C++17，预计可用） | 未验证 |
+| 二进制数据流 | 已验证 | 未验证（纯标准 C++17，预计可用） | 未验证（纯标准 C++17，预计可用） | 未验证 |
+| 文件对象 / 文件信息 | 已验证 | 未验证（POSIX 路径，预计可用） | 未验证（WinAPI 路径；`canonicalPath` 需实机验证） | 未验证 |
+| 平台标识信息 | 已验证 | 未验证（`/etc/os-release` 与 `__ANDROID_API__` 路径，需实机验证） | 未验证（注册表 `MachineGuid` 路径，需实机验证） | 未验证 |
 
 ---
 
@@ -166,6 +176,11 @@
 17. **hash_fast 是非加密哈希**：仅用于哈希表 / 分片 / 幂等键，完整性校验请用 `hash.h`；xxHash 的流式类与一次性函数结果恒等，`digest()` 不修改状态；MurmurHash3 只提供一次性接口。
 18. **enum_str**：`YY_ENUM_DEFINE` 必须在全局作用域展开（特化 `yy::EnumTraits`），条目上限 32 个，名字区分大小写；映射表放在内联成员函数的静态数组里，多编译单元共享同一份。
 19. **进程判活**：POSIX 用 `kill(pid,0)`（EPERM 视为存活），Linux/Android 额外读 `/proc/<pid>/stat` 把僵尸（Z/X）判为已退出；pid 复用无法区分，需结合启动时间等判据。**startDetached 不等待子进程，exec 失败无法回报**，返回 true 只代表派生成功。
+20. **ReadWriteLock / Semaphore**：`yy::ReadWriteLock` 底层复用 `std::shared_timed_mutex`（**不是** `std::shared_mutex`，因为标准库那个没有超时获取），不自研读写锁算法；因此**不保证写者优先**，读持续涌入时写者可能被延迟。**陷阱**：POSIX 规定「已持写锁的线程再取同锁的读锁」是错误用法（EDEADLK），在 Linux(glibc) 上表现为**立即失败且耗时 0ms**，而非等待超时 —— 带超时语义必须用**另一个线程**持锁来验证。`yy::Semaphore` 因 C++17 基线无 `std::counting_semaphore`，用 `mutex + condition_variable` 自研。
+21. **DoubleBuffer vs TripleBuffer**：两者**语义不同，不是替代关系**。`TripleBuffer` 是「取最新」（latest-wins，连写两帧时**中间帧被丢弃**），写者**永不阻塞**；`DoubleBuffer` 是「**不丢帧**」，写者提交新帧前必须等读者用完上一帧（会被反压），但读写可流水线重叠。选型：渲染/预览用前者，逐帧消费/录像用后者。
+22. **DataStream vs serialize**：两者定位不同。`serialize.h` 是**对象级**（一次一个结构体 → JSON/XML/二进制包，xpack 风格，带 C++03/14/17/20 多分支兼容）；`data_stream.h` 是**流级**（往一条字节流连续写多个对象，带字节序与版本，容器覆盖更全）。`serialize.h` 是移植代码、兼容承诺敏感，**未做改动**。`DataStream` 默认**大端**（与 QDataStream 一致）；读取容器长度前缀时有 `maxElementCount` 上限（默认 16M）防御伪造数据撑爆内存。
+23. **File / FileInfo**：`yy::File` / `yy::FileInfo` 是 `yy::fs` 的**增量层**，底层完全复用 `fs::file` 与 `fs::getInfo`，**未重复实现 fopen/stat**。命名派生严格对齐 Qt 语义（`baseName` 去全部后缀、`completeBaseName` 只去最后一个、`suffix` 最后一个、`completeSuffix` 全部）。所有 I/O 均为**二进制**（不做换行符转换），`readLine()` 会去掉行尾 `\r\n`。本批为 `fs::file` 补了 `position()` 与 `flush()` 两个原语。
+24. **StreamBuffer**：固定槽位、**稳态零分配**（对比 `BlockingQueue` 用 `std::deque` 运行期仍分配节点），双水位流控（低水位唤醒生产者、槽位占满则阻塞生产者）。**不丢帧** —— 与 `MessageBus` 的 DropOldest/DropNewest 背压策略相反。`close()` 后已入队元素仍可读完，取空后 `read` 返回 false（与 `BlockingQueue` 关闭语义一致）。支持多生产者 + 多消费者。
 
 ---
 
@@ -200,6 +215,7 @@
 | 2026-11-27 | Windows / MSVC | 库 + 21 demo + 24 单测全生成，**0 error / 0 warning**，24/24 单测通过 | 《Windows平台MSVC编译测试报告.md》 |
 | 2026-12-09 | PC + Android（P1 批次 12 项：AES / mmap / watcher / walk+glob / copyTree / stdPath / mem+disk / CSV / LRU-TTL / 令牌桶 / daemonize / chmod） | 双端 **0 error / 0 warning**，34/34 demo PASS；修复 3 个功能级缺陷（进程超时失效、超时后返回慢、fd 传递失败） | 《yytools双端编译测试报告.md》 |
 | 2026-12-09 | **P0 批次**（T-01 ~ T-05：base64url/base32、HTML/XML/shell 转义、进程判活/进程列表、子进程环境+脱离会话、xxHash/MurmurHash3、枚举↔字符串） | PC：**34/34 单测全绿**（新增 `test_os_proc` / `test_hash_fast` / `test_enum_str`）、**37/37 demo 通过**；Android（arm64-v8a / Android 16 实机）：交叉编译 0 error / 0 warning，**37/37 demo PASS、34 个单测 0 失败**（33 通过 + `test_yy_share_memory` 因无 System V 共享内存按平台跳过）；顺带修复 `test_blocking_queue` mpmc 死锁、`test_encoding` 的 Android iconv 用例、`test_yy_share_memory` 的 Android 平台守卫 | 本文件 §五 |
+| 2026-12-11 | **Qt 风格能力补齐批次**（`sync.h` 读写锁+信号量、`double_buffer.h` 双缓冲、`data_stream.h` 二进制数据流、`file.h` 文件对象+文件信息、`sys_info.h` 的 `yy::SysInfo`、`stream_buffer.h` 流式生产者/消费者缓冲） | PC（GCC 13.3）：库 **0 error / 0 warning**，**6 个新单测全绿**（38 + 522 + 68 + 93 + 1076 + 15 = 1812 断言）、**6 个新 demo 全部 PASS**；**全量回归：40/40 单测通过、42/42 demo 通过**（含全部既有模块，无回归）。顺带为 `fs::file` 补 `position()` / `flush()`；修正 `FileInfo::completeSuffix` 的多级后缀取点规则（改为第一个点） | 本文件 §五 |
 
 复现命令见《yytools双端编译测试报告.md》第六章。
 
