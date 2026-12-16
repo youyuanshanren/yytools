@@ -15,9 +15,9 @@
 
 #include <string>
 
-#include "yy/flag.h"
-
 #include "catch.hpp"
+
+#include "yy/flag.h"
 
 DEF_bool( t_verbose, false, "test bool" );
 DEF_int32( t_port, 8080, "test int32" );
@@ -63,8 +63,8 @@ TEST_CASE( "flag value forms" )
     }
     {
         // 标准 main 的 char** 也能直接传入（const char* const* 形参）
-        char  prog[] = "prog";
-        char  opt[]  = "--t_port=9004";
+        char prog[]  = "prog";
+        char opt[]   = "--t_port=9004";
         char* argv[] = { prog, opt };
         CHECK( yy::flag::parse( 2, argv ) );
         CHECK( FLG_t_port == 9004 );
@@ -111,8 +111,8 @@ TEST_CASE( "flag value contains equal sign" )
 
 TEST_CASE( "flag positional args" )
 {
-    const char* argv[] = { "prog", "--t_port", "9000", "in.txt", "--", "-x",
-                           "--t_port=1" };
+    const char* argv[] = { "prog", "--t_port", "9000",      "in.txt",
+                           "--",   "-x",       "--t_port=1" };
     CHECK( yy::flag::parse( 7, argv ) );
     CHECK( FLG_t_port == 9000 );  // "--" 之后的 --t_port=1 不再生效
 
@@ -154,7 +154,8 @@ TEST_CASE( "flag help text" )
 {
     const std::string help = yy::flag::helpText();
     CHECK( help.find( "Usage:" ) != std::string::npos );
-    CHECK( help.find( "--t_port" ) != std::string::npos );
+    // 帮助文本按 coost 风格展示：-name,-alias（-- 等价写法不重复展示）
+    CHECK( help.find( "-t_port" ) != std::string::npos );
     CHECK( help.find( "8080" ) != std::string::npos );
     CHECK( help.find( "test int32" ) != std::string::npos );
 }

@@ -40,13 +40,8 @@ set(YYTOOLS_SOURCES
 # typeinfo（见 3rd/README.md），QNX 上改用空实现 stub 满足 debug_log.cpp 的链接。
 # crash_exit.cpp 必须保留：share_memory.cpp 强依赖 CrashExit::getCrashExit()。
 if(QNX OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
-    # QNX 7.1 SDP + GNU libstdc++（gcc_ntoaarch64le_gpp 变体）已知冲突：
-    # <yvals.h> 定义 _C2=1，破坏 libstdc++ <map>/<multimap> 的模板参数 _C2。
-    # 用前缀头先展开 yvals.h 再 #undef _C2（见 platform/qnx/qnx_gpp_fix.h）。
-    add_compile_options("-include" "${CMAKE_CURRENT_SOURCE_DIR}/platform/qnx/qnx_gpp_fix.h")
-    # 严格 c++17 下 <chrono>/<mutex> 解析异常（ratio/steady_clock::period
-    # 报错），需启用 gnu++17 扩展（与 zmw 的 zmwOptions.cmake 一致）。
-    set(CMAKE_CXX_EXTENSIONS ON)
+    # _C2 前缀头修复与 CMAKE_CXX_EXTENSIONS 已在顶层 CMakeLists.txt 全局设置
+    # （demo/catch_test 同样需要），此处仅保留源文件列表差异。
     list(APPEND YYTOOLS_SOURCES src/debug_log_save_stub.cpp)
 else()
     list(APPEND YYTOOLS_SOURCES src/debug_log_save.cpp)
@@ -185,6 +180,14 @@ if(UNIX)
     # QNX 的 libc 已含 pthread，rt 亦不需要（且 QNX 无 librt）。
     if(NOT ANDROID AND NOT QNX AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
         target_link_libraries(yytools PUBLIC pthread rt)
+    endif()
+    if(QNX OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
+        # QNX 平台链接库：
+        # - iconv：encoding.cpp 的 iconv_open/iconv/iconv_close（QNX 的
+        #   iconv 在独立库 libiconv 中，glibc 则内置于 libc）；
+        # - socket：share_memory.cpp 的 socket/bind/listen/accept/connect/
+        #   sendmsg/recvmsg（QNX 的 BSD socket 在 libsocket，Linux 在 libc）。
+        target_link_libraries(yytools PRIVATE iconv socket)
     endif()
     if(ANDROID)
         # share_memory.cpp 在 API>=26 直调 ASharedMemory_create/getSize

@@ -27,6 +27,20 @@ option(YYTOOLS_BUILD_SHARED "Build yytools as a shared library (default: static)
 option(YYTOOLS_BUILD_DOC "Build Doxygen documentation (requires Doxygen installed)" OFF)
 option(YYTOOLS_BUILD_DOC_PDF "Also generate PDF documentation (requires LaTeX)" OFF)
 
+# QNX 7.1 SDP + GNU libstdc++（gcc_ntoaarch64le_gpp 变体）已知冲突：
+# <yvals.h> 定义 _C2=1，破坏 libstdc++ <map>/<multimap> 的模板参数 _C2。
+# 用前缀头先展开 yvals.h 再 #undef _C2（见 platform/qnx/qnx_gpp_fix.h）。
+# 必须在顶层全局生效：demo/catch_test 也包含 <map>，仅 libyytools 目录级
+# add_compile_options 覆盖不到子目录（历史原因见 libyytools/CMakeLists.txt）。
+# 严格 c++17 下 <chrono>/<mutex> 解析异常（ratio/steady_clock::period 报错），
+# 同样需要全局启用 gnu++17 扩展（与 zmw 的 zmwOptions.cmake 一致）。
+if(QNX OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
+    add_compile_options(
+        "-include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/libyytools/platform/qnx/qnx_gpp_fix.h")
+    set(CMAKE_CXX_EXTENSIONS ON)
+endif()
+
 add_subdirectory(libyytools)
 
 if(YYTOOLS_BUILD_DOC)
