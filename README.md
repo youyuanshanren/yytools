@@ -61,7 +61,7 @@ yytools/
 │   │   ├── fifo.h              # 命名管道（FIFO）读写
 │   │   ├── file.h              # 文件对象 File / 文件信息 FileInfo（类 QFile / QFileInfo）
 │   │   ├── file_cipher.h       # 整文件流式加解密（AES-CTR + SHA256 校验）
-│   │   ├── flag.h              # 启动参数 flag 宏（DEF_bool/int32/... + FLG_xxx，默认值写在声明处）
+│   │   ├── flag.h              # 启动参数 flag 宏（DEF_bool/int32/... + FLG_xxx + 模板版 DEF_FIELD，默认值写在声明处，支持别名）
 │   │   ├── frame_pool.h        # 帧槽位池 + 侵入式计数句柄（MessageBus 的定长帧复用）
 │   │   ├── fs.h                # 文件系统（file/dir/路径/临时文件/权限）
 │   │   ├── fs_ext.h            # 文件系统扩展（递归遍历/通配符/目录复制）
@@ -170,6 +170,7 @@ yytools/
 │   ├── demo_exception.cpp
 │   ├── demo_file.cpp
 │   ├── demo_flag.cpp
+│   ├── demo_flag_field.cpp
 │   ├── demo_fs.cpp
 │   ├── demo_fs_ext.cpp
 │   ├── demo_fs_watcher.cpp
@@ -247,7 +248,22 @@ int main( int argc, const char** argv )
 }
 ```
 
-`yy::flag::helpText()` 生成 Usage / 默认值 / 说明；解析失败返回 false + err（不退出进程，便于单测）。刻意不做配置文件覆盖、子命令、环境变量绑定、别名与单位后缀。
+**模板版 `DEF_FIELD`**：绑定配置结构体成员，类型由成员自动推导（bool / 8~64 位整数含 char / float / double / std::string），默认值取自结构体声明处的初始化，并支持**不限个数的别名**：
+
+```cpp
+struct AppConfig { bool verbose = false; int port = 8080; double ratio = 1.5; };
+AppConfig g_cfg;
+DEF_FIELD( port,  g_cfg.port,  "监听端口", "p" );
+DEF_FIELD( ratio, g_cfg.ratio, "采样率", "r", "sample-rate" );
+
+int main( int argc, const char** argv )
+{
+    yy::flag::parse( argc, argv );
+    std::cout << g_cfg.port << g_cfg.ratio << std::endl;  // -p 9000 或 --sample-rate=2.5 均可
+}
+```
+
+`yy::flag::helpText()` 生成 Usage / 默认值 / 说明（DEF_FIELD 显示为 `-port,-p  [int, default=8080]` 风格）；解析失败返回 false + err（不退出进程，便于单测）。刻意不做配置文件覆盖、子命令、环境变量绑定与单位后缀。
 
 ### 2. 日期时间 `yy::datatime`（`datatime.h`）
 
@@ -1085,16 +1101,17 @@ bash temp_scripts/deploy_android.sh <设备序列号>
 | 并发 | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
 | IPC / 进程 | `demo_share_memory` `demo_process` |
 | 平台信息 | `demo_platform_info` |
-| 其它 | `demo_cmd_line` `demo_flag` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
+| 其它 | `demo_cmd_line` `demo_flag` `demo_flag_field` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
 
 ### 跨平台验证状态
 
 | 平台 | 状态 | 说明 |
 | --- | --- | --- |
 | Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，44 个 demo 全部通过，49 个单测全绿 |
-| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-11 批次） | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败。`flag` 模块与 P-01 批次 1 的 8 个单测为 PC 端新增，尚未做 Android 实机回归 |
+| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-16 flag 批次） | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败。`flag` 模块（DEF_FIELD 批次）已完成 Android 实机回归：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常 |
 | Windows (MSVC) | ⚠️ 仅编译报告 | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归 |
-| QNX 7.1 (aarch64) | ⚠️ 未验证 | 当前环境无 SDP 与目标机；代码已按平台宏隔离，需在 BSP 环境回归 |
+| Windows x86 (MinGW i686) | ✅ 已验证（2026-12-16 flag 批次） | mingw 交叉编译（静态链接 PE32）→ 拷到 Win10 Pro 实机执行：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常。注意：与 MSVC 实机回归是两回事，MSVC 侧仍只有编译报告 |
+| QNX 7.1 (aarch64) | ⚠️ 仅交叉编译（2026-12-16 flag 批次） | 用 QNX 7.1 SDP（`cmake/qnx-aarch64.toolchain.cmake`）交叉编译 **195/195 目标 0 error / 0 warning**；期间修复 4 处平台缺口（`process.cpp` 的 `pipe2`/`environ`、顶层 CMake 的 `_C2` 前缀头作用域、`iconv`/`socket` 链接库）。无目标机，未实机运行 |
 
 详见 `docs/yytools双端编译测试报告.md`。
 

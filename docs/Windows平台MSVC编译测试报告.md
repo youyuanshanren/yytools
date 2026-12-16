@@ -94,3 +94,20 @@ tools\build_windows_msvc.bat all
 这些代码只依赖 C++17 标准库，按现有 MSVC 配置预计可编译；`test_fs_ext` 的 `chmod/access`
 用例已用 `#ifndef _WIN32` 守卫，Windows 下只跑跨平台部分。下次 Windows 环境复核时需补跑
 `flag` / P-01 批次 1 的单测与 44 个 demo。
+
+## 7. MinGW i686 交叉 + Win10 实机补充验证（2026-12-16，flag 批次）
+
+2026-12-16 的模板版 flag 批次（`DEF_FIELD`）在 Windows 侧做了 **MinGW i686 交叉编译 +
+Win10 Pro 实机执行**验证（`cmake/mingw-i686.toolchain.cmake`，产物静态链接 PE32，
+`CMAKE_EXE_LINKER_FLAGS_INIT` 含 `-static -static-libgcc -static-libstdc++`，可直接
+拷到 Win10 运行，不依赖运行时 DLL）：
+
+| 项 | 结果 |
+| --- | --- |
+| 编译（i686-w64-mingw32-g++ 交叉） | `test_flag.exe` / `test_flag_field.exe` / `demo_flag_field.exe` 全部生成，0 error |
+| Win10 Pro 实机执行（ssh `win10` → `10.75.50.208`） | `test_flag` **50 断言 / 7 用例全绿**、`test_flag_field` **60 断言 / 7 用例全绿**；`demo_flag_field --port=9000 -v --cfg=t.conf` 解析正常，`--help` 输出 `-port,-p [int, default=8080]` 等 coost 风格别名 |
+
+注意边界：**这验证的是 mingw（GCC）工具链下的 Windows 行为，不是 MSVC**。MSVC 语义差异
+（`/utf-8`、`NOMINMAX`、`__imp_` 符号等，见本报告 §3.1/§4）与第 6 节遗留的 MSVC 实机
+回归仍待补做——`flag` 模块含 `std::from_chars`（整数）与 `std::strtod`（浮点），MSVC
+下预计可编译，但按本报告惯例仍需实机复核。
