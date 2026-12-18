@@ -54,12 +54,12 @@ yytools/
 │   │   ├── yypack_json.h      # JSON codec entry (YY_PACK_JSON + yypack::json_pack)
 │   │   ├── yypack/            # Internal yypack implementation headers (not directly included)
 │   │   ├── standalone/        # Standalone single-file headers (multi-C++ standard compatible)
+│   │   │   ├── debug_simple.h
 │   │   │   ├── serialize.h
 │   │   │   └── struct_out_str.h
 │   │   ├── datatime.h          # Date/time / timestamp
 │   │   ├── debug_log.h         # Tiered logging (console + file)
 │   │   ├── double_buffer.h     # Double buffer (lossless hand-off; complements triple_buffer.h)
-│   │   ├── debug_simple.h      # Lightweight debug print (no file write)
 │   │   ├── encoding.h          # Encoding detection and conversion (GBK/UTF-8/UTF-16/Latin1)
 │   │   ├── enum_str.h          # Enum <-> string bidirectional mapping (macro registration, pure header)
 │   │   ├── exception.h         # Exception classification and unified handling
@@ -193,7 +193,7 @@ yytools/
 │   ├── demo_small_tools.cpp
 │   ├── demo_stream_buffer.cpp
 │   ├── demo_string.cpp
-│   ├── demo_struct_out_str.cpp
+│   ├── demo_standalone_struct_out_str.cpp
 │   ├── demo_sync.cpp
 │   ├── demo_sys_info.cpp
 │   ├── demo_task_thread_pool.cpp
@@ -201,7 +201,9 @@ yytools/
 │   ├── demo_tree.cpp
 │   ├── demo_triple_buffer.cpp
 │   ├── demo_url.cpp
-│   └── serialize_demo.cpp
+│   ├── demo_standalone_serialize.cpp
+│   ├── demo_struct_str.cpp
+│   └── demo_yypack_json.cpp
 │
 ├── docs/                       # Design docs and test reports
 │   ├── yytools已实现模块.md      # Implemented capability ledger (module/header/demo/unit test/platform limits)
@@ -270,7 +272,7 @@ int main( int argc, const char** argv )
 - Crash protection: registers `SIGTERM / SIGSEGV / SIGABRT` signals, flushes before exit
 - Macros: `yyFatal / yyCritica / yyError / yyWarning / yyNotice / yyInfo / yyDebug / yyTrace`, auto-injects filename, line number, function name
 
-### 4. Lightweight Debug Print `debug_simple.h`
+### 4. Lightweight Debug Print `standalone/debug_simple.h`
 
 No file write, console only, suitable for temporary debugging.
 
@@ -1101,7 +1103,7 @@ Demos covered (43):
 | Concurrency | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
 | IPC / processes | `demo_share_memory` `demo_process` |
 | Platform info | `demo_platform_info` |
-| Others | `demo_cmd_line` `demo_flag` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
+| Others | `demo_cmd_line` `demo_flag` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_standalone_struct_out_str` `demo_standalone_serialize` `demo_struct_str` `demo_yypack_json` |
 
 ### Cross-Platform Verification Status
 

@@ -54,12 +54,12 @@ yytools/
 │   │   ├── yypack_json.h       # JSON 编解码入口（YY_PACK_JSON + yypack::json_pack）
 │   │   ├── yypack/             # yypack 内部实现头（非直接引用，统一 yypack_ 前缀）
 │   │   ├── standalone/         # 独立单文件头（可单独拷贝，多 C++ 标准兼容）
+│   │   │   ├── debug_simple.h  # 独立版轻量级调试打印（线程 ID 已内联）
 │   │   │   ├── serialize.h     # 独立版通用序列化（原 serialize.h）
 │   │   │   └── struct_out_str.h # 独立版结构体打印（原 struct_out_str.h）
 │   │   ├── datatime.h          # 日期时间 / 时间戳
 │   │   ├── debug_log.h         # 分级日志（控制台 + 文件）
 │   │   ├── double_buffer.h     # 双缓冲（不丢帧的读写交接，与 triple_buffer 语义互补）
-│   │   ├── debug_simple.h      # 轻量级调试打印（无文件落盘）
 │   │   ├── encoding.h          # 编码检测与转换（GBK/UTF-8/UTF-16/Latin1）
 │   │   ├── enum_str.h          # 枚举 <-> 字符串双向映射（宏注册，纯头文件）
 │   │   ├── exception.h         # 异常分类与统一处理
@@ -194,7 +194,7 @@ yytools/
 │   ├── demo_small_tools.cpp
 │   ├── demo_stream_buffer.cpp
 │   ├── demo_string.cpp
-│   ├── demo_struct_out_str.cpp
+│   ├── demo_standalone_struct_out_str.cpp
 │   ├── demo_sync.cpp
 │   ├── demo_sys_info.cpp
 │   ├── demo_task_thread_pool.cpp
@@ -202,7 +202,9 @@ yytools/
 │   ├── demo_tree.cpp
 │   ├── demo_triple_buffer.cpp
 │   ├── demo_url.cpp
-│   └── serialize_demo.cpp
+│   ├── demo_standalone_serialize.cpp
+│   ├── demo_struct_str.cpp
+│   └── demo_yypack_json.cpp
 │
 ├── docs/                       # 设计文档与测试报告
 │   ├── yytools已实现模块.md      # 已落地能力台账（模块/头文件/demo/单测/平台限制）
@@ -286,7 +288,7 @@ int main( int argc, const char** argv )
 - 崩溃保护：注册 `SIGTERM / SIGSEGV / SIGABRT` 等信号，退出前刷盘
 - 宏：`yyFatal / yyCritica / yyError / yyWarning / yyNotice / yyInfo / yyDebug / yyTrace`，自动注入文件名、行号、函数名
 
-### 4. 轻量调试打印 `debug_simple.h`
+### 4. 轻量调试打印 `standalone/debug_simple.h`
 
 不写文件、只输出到控制台，适合临时调试。
 
@@ -546,11 +548,11 @@ queue.stop();                                   // 跑完当前任务后退出�
 
 与相近模块的分工：
 
-| 模块 | 定位 |
-| --- | --- |
-| `TaskThreadPool` | 一次性任务，执行完即移除，多线程并行 |
-| `QueueTimer` | 每任务一个对象、独立计时，到期投递到线程池（可并行） |
-| `LoopTaskQueue` | 集中注册常驻任务，单线程串行轮询，按 id 动态增删 |
+| 模块               | 定位                                                 |
+| ------------------ | ---------------------------------------------------- |
+| `TaskThreadPool` | 一次性任务，执行完即移除，多线程并行                 |
+| `QueueTimer`     | 每任务一个对象、独立计时，到期投递到线程池（可并行） |
+| `LoopTaskQueue`  | 集中注册常驻任务，单线程串行轮询，按 id 动态增删     |
 
 生命周期约定：
 
@@ -693,11 +695,11 @@ auto disk = yy::os::diskFree( "/var" );
 std::string cfg = yy::os::stdPath( yy::os::StdPath::ConfigDir );
 ```
 
-| 能力 | Linux / Android | Windows | QNX |
-| --- | --- | --- | --- |
-| `memInfo` | `sysinfo()` + `/proc/self/statm` 取 RSS | `GlobalMemoryStatusEx` | 解析 `/proc/meminfo`，不可用时置 0 |
-| `diskFree` | `statvfs`（区分 free / available） | `GetDiskFreeSpaceExW` | `statvfs` |
-| `stdPath` | XDG 变量（`XDG_CONFIG_HOME` 等） | `%APPDATA%` / `%LOCALAPPDATA%` | XDG 变量，RuntimeDir 回退 `/tmp` |
+| 能力         | Linux / Android                             | Windows                            | QNX                                  |
+| ------------ | ------------------------------------------- | ---------------------------------- | ------------------------------------ |
+| `memInfo`  | `sysinfo()` + `/proc/self/statm` 取 RSS | `GlobalMemoryStatusEx`           | 解析 `/proc/meminfo`，不可用时置 0 |
+| `diskFree` | `statvfs`（区分 free / available）        | `GetDiskFreeSpaceExW`            | `statvfs`                          |
+| `stdPath`  | XDG 变量（`XDG_CONFIG_HOME` 等）          | `%APPDATA%` / `%LOCALAPPDATA%` | XDG 变量，RuntimeDir 回退 `/tmp`   |
 
 - Android 上建议由宿主注入 `YY_ANDROID_APP_HOME` 环境变量指向应用私有目录；
   未设置时回退到 `/data/local/tmp/yytools_<exeName>` 下的子目录。
@@ -1060,13 +1062,13 @@ cmake --build build -j
 
 ### 构建选项
 
-| 选项 | 默认值 | 说明 |
-| --- | --- | --- |
-| `BUILD_SHARED_LIBS` | ON | 构建动态库（OFF 则构建静态库） |
-| `BUILD_DEMO` | ON | 构建 demo 示例程序 |
-| `BUILD_TESTS` | ON | 构建单元测试 |
-| `YYTOOLS_BUILD_DOC` | OFF | 构建 Doxygen 帮助文档（需要本机安装 Doxygen，未安装时自动跳过） |
-| `YYTOOLS_BUILD_DOC_PDF` | OFF | 同时生成 PDF 文档（需要本机安装 LaTeX/pdflatex） |
+| 选项                      | 默认值 | 说明                                                            |
+| ------------------------- | ------ | --------------------------------------------------------------- |
+| `BUILD_SHARED_LIBS`     | ON     | 构建动态库（OFF 则构建静态库）                                  |
+| `BUILD_DEMO`            | ON     | 构建 demo 示例程序                                              |
+| `BUILD_TESTS`           | ON     | 构建单元测试                                                    |
+| `YYTOOLS_BUILD_DOC`     | OFF    | 构建 Doxygen 帮助文档（需要本机安装 Doxygen，未安装时自动跳过） |
+| `YYTOOLS_BUILD_DOC_PDF` | OFF    | 同时生成 PDF 文档（需要本机安装 LaTeX/pdflatex）                |
 
 ### 帮助文档
 
@@ -1139,26 +1141,26 @@ bash temp_scripts/deploy_android.sh <设备序列号>
 
 覆盖的 demo（43 个）：
 
-| 分类 | demo |
-| --- | --- |
-| 基础工具 | `demo_small_tools` `demo_string` `demo_escape` `demo_enum_str` `demo_datatime` `demo_url` `demo_tree` |
-| 编码 / 加密 | `demo_encoding` `demo_hash_base64` `demo_hash_fast` `demo_aes` |
-| 配置 / 数据 | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` `demo_data_stream` |
-| 文件系统 | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` `demo_file` |
-| 并发 | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
-| IPC / 进程 | `demo_share_memory` `demo_process` |
-| 平台信息 | `demo_platform_info` |
-| 其它 | `demo_cmd_line` `demo_flag` `demo_flag_field` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_struct_out_str` `serialize_demo` |
+| 分类        | demo                                                                                                                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 基础工具    | `demo_small_tools` `demo_string` `demo_escape` `demo_enum_str` `demo_datatime` `demo_url` `demo_tree`                                                                            |
+| 编码 / 加密 | `demo_encoding` `demo_hash_base64` `demo_hash_fast` `demo_aes`                                                                                                                         |
+| 配置 / 数据 | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` `demo_data_stream`                                                                                           |
+| 文件系统    | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` `demo_file`                                                                           |
+| 并发        | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
+| IPC / 进程  | `demo_share_memory` `demo_process`                                                                                                                                                         |
+| 平台信息    | `demo_platform_info`                                                                                                                                                                         |
+| 其它        | `demo_cmd_line` `demo_flag` `demo_flag_field` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_standalone_struct_out_str` `demo_standalone_serialize` `demo_struct_str` `demo_yypack_json`                        |
 
 ### 跨平台验证状态
 
-| 平台 | 状态 | 说明 |
-| --- | --- | --- |
-| Linux x86-64 (GCC 13) | ✅ 已验证 | 0 error / 0 warning，44 个 demo 全部通过，49 个单测全绿 |
-| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-16 flag 批次） | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败。`flag` 模块（DEF_FIELD 批次）已完成 Android 实机回归：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常 |
-| Windows (MSVC) | ⚠️ 仅编译报告 | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归 |
-| Windows x86 (MinGW i686) | ✅ 已验证（2026-12-16 flag 批次） | mingw 交叉编译（静态链接 PE32）→ 拷到 Win10 Pro 实机执行：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常。注意：与 MSVC 实机回归是两回事，MSVC 侧仍只有编译报告 |
-| QNX 7.1 (aarch64) | ⚠️ 仅交叉编译（2026-12-16 flag 批次） | 用 QNX 7.1 SDP（`cmake/qnx-aarch64.toolchain.cmake`）交叉编译 **195/195 目标 0 error / 0 warning**；期间修复 4 处平台缺口（`process.cpp` 的 `pipe2`/`environ`、顶层 CMake 的 `_C2` 前缀头作用域、`iconv`/`socket` 链接库）。无目标机，未实机运行 |
+| 平台                         | 状态                                    | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux x86-64 (GCC 13)        | ✅ 已验证                               | 0 error / 0 warning，44 个 demo 全部通过，49 个单测全绿                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-16 flag 批次）  | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败。`flag` 模块（DEF_FIELD 批次）已完成 Android 实机回归：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常 |
+| Windows (MSVC)               | ⚠️ 仅编译报告                         | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Windows x86 (MinGW i686)     | ✅ 已验证（2026-12-16 flag 批次）       | mingw 交叉编译（静态链接 PE32）→ 拷到 Win10 Pro 实机执行：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常。注意：与 MSVC 实机回归是两回事，MSVC 侧仍只有编译报告                                                                                                                                                                                                                                                                                                                        |
+| QNX 7.1 (aarch64)            | ⚠️ 仅交叉编译（2026-12-16 flag 批次） | 用 QNX 7.1 SDP（`cmake/qnx-aarch64.toolchain.cmake`）交叉编译 **195/195 目标 0 error / 0 warning**；期间修复 4 处平台缺口（`process.cpp` 的 `pipe2`/`environ`、顶层 CMake 的 `_C2` 前缀头作用域、`iconv`/`socket` 链接库）。无目标机，未实机运行                                                                                                                                                                                                                                                          |
 
 详见 `docs/yytools双端编译测试报告.md`。
 
@@ -1185,9 +1187,9 @@ Copyright (c) 2023, Wang Yongliang (youyuanshanren@163.com)
 
 本库引入以下第三方代码，许可证声明如下：
 
-| 组件 | 版本 | 许可证 | 位置 | 用途 |
-|---|---|---|---|---|
-| nlohmann/json | v3.11.3 | MIT | `third_party/nlohmann/nlohmann/json.hpp`（许可证全文见 `third_party/nlohmann/LICENSE.MIT`） | JSON 解析/生成，`include/yy/json.h` 为其非抛式适配层 |
+| 组件          | 版本    | 许可证 | 位置                                                                                            | 用途                                                   |
+| ------------- | ------- | ------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| nlohmann/json | v3.11.3 | MIT    | `third_party/nlohmann/nlohmann/json.hpp`（许可证全文见 `third_party/nlohmann/LICENSE.MIT`） | JSON 解析/生成，`include/yy/json.h` 为其非抛式适配层 |
 
 nlohmann/json 版权声明：
 

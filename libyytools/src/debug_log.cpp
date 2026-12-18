@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   此处有意不包含 "yy/debug_simple.h"，因为其宏（如 yyFatal）与
+ * @brief   此处有意不包含 "yy/standalone/debug_simple.h"，因为其宏（如 yyFatal）与
  * @file    debug_log.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -27,7 +27,7 @@
 
 #include "yy/platform_compat.h"
 
-// 此处有意不包含 "yy/debug_simple.h"，因为其宏（如 yyFatal）与
+// 此处有意不包含 "yy/standalone/debug_simple.h"，因为其宏（如 yyFatal）与
 // yy/debug_log.h 的宏冲突。debug_log.cpp 使用 debug_log.h 中基于
 // MessageLogger 的宏。从 debug_simple.h 仅需要颜色转义码：
 #define RESET       "\033[0m"

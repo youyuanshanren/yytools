@@ -66,7 +66,7 @@ set(YYTOOLS_HEADERS
     include/yy/daemon.h
     include/yy/datatime.h
     include/yy/debug_log.h
-    include/yy/debug_simple.h
+    include/yy/standalone/debug_simple.h
     include/yy/encoding.h
     include/yy/enum_str.h
     include/yy/exception.h

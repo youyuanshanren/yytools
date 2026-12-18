@@ -16,7 +16,7 @@
 
 | 项 | 数量 | 说明 |
 |---|---|---|
-| 公开头文件 | 76 | 顶层 `libyytools/include/yy/*.h` 62 个 + `yypack/` 12 个 + `standalone/` 2 个 |
+| 公开头文件 | 76 | 顶层 `libyytools/include/yy/*.h` 61 个 + `yypack/` 12 个 + `standalone/` 3 个 |
 | 实现源文件 | 38 | `libyytools/src/*.cpp`（含内部私有头） |
 | demo | 47 | `demo/demo_*.cpp` |
 | Catch2 单测 | 52 | `catch_test/test_*.cpp`（每个独立可执行） |
@@ -122,7 +122,7 @@
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
 | 分级日志 | `debug_log.h` | `MessageLogger` / `MessageLoggerCtrl`：9 级、控制台彩色 / 文件 / 回调、异步线程、轮转（大小/序号/日期）、崩溃信号刷盘、`yyInfo` 等宏 | demo_debug_log | test_yy_debug_log / test_yy_savelog |
-| 轻量调试输出 | `debug_simple.h` | 只输出控制台、不落盘，适合临时调试 | — | test_yy_simple_debug |
+| 轻量调试输出 | `standalone/debug_simple.h` | 独立单文件控制台调试打印（线程 ID 已内联，无主库依赖） | — | test_yy_simple_debug |
 | 调用栈回溯 | `backtrace.h` | 崩溃现场符号化回溯 | demo_backtrace | test_backtrace |
 | 异常处理 | `exception.h` | `processCatchException()`：分类打印 logic/runtime/system_error、bad_alloc | demo_exception | — |
 | 崩溃清理 | `src/crash_exit.h`（内部） | `atexit` + POSIX 信号回调，按注册顺序清理（刷日志、释放共享内存） | — | — |

@@ -11,7 +11,7 @@
  * @remarks
  ************************************************************************/
 
-#include "yy/debug_simple.h"
+#include "yy/standalone/debug_simple.h"
 
 #include "catch.hpp"
 
