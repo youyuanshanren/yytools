@@ -2,13 +2,26 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief
- * @file version.h
+ * @brief   版本号模块：多段版本号（major.minor.patch.build）的构造、
+ *          格式化与比较
+ *          支持 1~4 段版本（1.1 / 1.1.1 / 1.1.1.1），既可传数字段，
+ *          也可传字符串段（内部转成整数），提供 Version 类的构造 /
+ *          设置 / 取值，以及 > / < / == 运算符与静态 compare() 比较函数。
+ * @file    version.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-04 16:12
  * **********************************************************************
  * @remarks
+ * - 格式类型 FormatType 决定输出段数：MAJ_MIN(1.1) / MAJ_MIN_PAT(1.1.1) /
+ *   MAJ_MIN_PAT_BUI(1.1.1.1)，由实际设置的段数自动判定。
+ * - 所有版本段最终都按整数参与比较，**按 major -> minor -> patch ->
+ *   build 顺序逐段比较**；因此不支持 "1.2.3-beta" 这类带非数字后缀的
+ *   语义化版本（setVersion 传入非数字段会转换失败并返回 false）。
+ * - 缺省段按 0 处理，例如 compare( "1.2", "1.2.0" ) == 0。
+ * - setVersion( str_ver ) 用正则从字符串中提取版本片段；
+ *   解析失败时对象被 reset() 为 0.0 并返回 false。
+ * - Version 对象非线程安全，但只要不再修改，仅做读取与比较是安全的。
  ************************************************************************/
 #pragma once
 

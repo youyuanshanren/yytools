@@ -1,13 +1,37 @@
-﻿/**
- * Copyright (c)
- * All rights reserved.
- *------------------------------------------------------------------------------
- * \file global.h
- * \brief
- *------------------------------------------------------------------------------
- * \author WangYongliang:  youyuanshanren@163.com
- * \date   2023-04-06
- ******************************************************************************/
+﻿/************************************************************************
+ * @copyright Copyright (c) 2023
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   全局通用宏集合：类型转换、字符串化、数据成员管理
+ *          提供 TO_* / SCAST / RCAST 等类型转换宏、NO_USED 等语句宏，
+ *          以及 DATA_STRUCT / DATA_NEW / DATA_DELET 一族用于把类的
+ *          实现数据放进 PImpl 隐藏结构的成员管理宏，
+ *          还有 DELETE_COPY / DELETE_MOVE 等拷贝/移动语义禁用宏。
+ * @file    global_macro.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2023-04-06
+ * **********************************************************************
+ * @remarks
+ * - 本头是全库的基础宏头，被几乎所有其它头依赖，
+ *   只包含标准头 <memory>，请勿在其中引入业务头文件，避免循环依赖。
+ * - PImpl 三件套的使用约定：
+ *     class Foo {
+ *         DATA_STRUCT_UNIQUE( Foo )   // 声明 std::unique_ptr<FooData> _pdata;
+ *     public:
+ *         Foo() : DATA_NEW_UNIQUE( Foo ) {}     // 构造并 new
+ *         ~Foo() { DATA_DELET }                // 析构并 delete
+ *     };
+ *   DATA_STRUCT 家族有 raw / shared / unique 三个版本，
+ *   配套的 DATA_NEW / DATA_INIT / DATA_DELET 必须成对使用。
+ * - DATA_DELET 用 delete 而非 delete[]，仅适用于 new 出来的单对象。
+ * - DELETE_COPY / DELETE_MOVE / DELETE_COPY_MOVE 会把相应构造函数与
+ *   赋值运算符声明为 deleted，用于表达"该类型不可拷贝/移动"的语义。
+ * - CONSTRUCT_MOVE_COPY 提供移动构造的自定义实现，
+ *   用于管理 _pdata 的所有权转移；需配合 DATA_STRUCT 家族使用。
+ * - TO_* 系列基于 static_cast 做显式类型转换，
+ *   RCAST 基于 reinterpret_cast；两者都不做运行时检查。
+ ************************************************************************/
 
 #pragma once
 

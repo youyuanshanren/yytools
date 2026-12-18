@@ -2,13 +2,24 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief
- * @file datatime.h
+ * @brief   日期时间工具：时间戳格式化、单调时钟计时、系统时间设置
+ *          提供秒 / 毫秒 / 微秒三种精度的时间戳输出、自定义格式化、
+ *          单调时钟毫秒计数（用于耗时与超时计算）以及 Linux 下的
+ *          系统时钟设置能力。
+ * @file    datatime.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-28 17:18
  * **********************************************************************
  * @remarks
+ * - 时间戳接口返回的是内部缓冲区的 const char* 指针，**非线程安全**，
+ *   需要长期持有请自行拷贝到 std::string。
+ * - getTimestamp / getCurrentTimestamp 使用本地时区（localtime）。
+ * - getMilliSecondsCount 返回的是单调时钟计数，不以 Unix 纪元为起点，
+ *   不受系统时间调整（NTP 校时、手动改表）影响，适合计算耗时与超时；
+ *   若需要"当前墙钟时间"请用 getCurrentTimestamp()。
+ * - setSystemTime 为 Linux 专用实现，需要具备 CAP_SYS_TIME 权限（通常需 root），
+ *   失败时返回 false。
  ************************************************************************/
 #pragma once
 #include <chrono>

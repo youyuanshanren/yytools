@@ -2,13 +2,27 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief
- * @file task_thread_pool.h
+ * @brief   任务线程池：固定数量工作线程 + 任务队列
+ *          提供 pushBack / pushFront 两种入队方式，支持 commit 提交
+ *          异步任务并返回 std::future；线程池停止时自动退化为同步执行，
+ *          便于调用方在退出阶段安全地收尾。
+ * @file    task_thread_pool.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-21 17:50
  * **********************************************************************
  * @remarks
+ * - 线程数量在 startRun( threadNum ) 时指定，默认为 1；同一线程池重复调用
+ *   startRun 会重新设定工作线程数量。
+ * - 队列为 FIFO；pushFront 会插到队头执行，从而打乱流水线顺序，
+ *   使用前请确认语义。
+ * - commit 在线程池已停止（isStop()）时**同步执行**任务，不返回后台执行；
+ *   future.get() 仍可正常取到结果，但会阻塞调用线程。
+ * - tryStop 只置停止标志，实际停止发生在下一个任务执行时；
+ *   正在执行中的任务不会被中断。
+ * - waitStop 阻塞等待所有工作线程退出，析构时会自动调用。
+ * - clearTask 会丢弃队列中尚未执行的任务（数据一并释放，不可恢复）。
+ * - 全局默认线程池由 getDefaultQueue() 提供，多处共用同一个实例。
  ************************************************************************/
 #pragma once
 

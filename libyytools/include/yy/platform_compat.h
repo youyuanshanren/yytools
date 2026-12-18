@@ -1,3 +1,31 @@
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   跨平台兼容层：当前线程 ID 的跨平台获取
+ *          提供 yy::compat::currentThreadId()，屏蔽 Windows / Linux /
+ *          Android / QNX 之间获取线程标识的差异，统一返回 int64_t。
+ * @file    platform_compat.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-18
+ * **********************************************************************
+ * @remarks
+ * - 本头是纯头文件实现（inline 函数），不建 .cpp。
+ * - 三端差异：
+ *   Windows        : GetCurrentThreadId()；
+ *   Linux (glibc)  : syscall( SYS_gettid )，取内核线程 ID；
+ *   Android(bionic): bionic 无 SYS_gettid 头文件支持，用 pthread_self()；
+ *   QNX 7.1        : 无 SYS_gettid，同样用 pthread_self()。
+ * - 返回值**只用于日志里的 TID 标识**，不用于调度、信号或同步原语，
+ *   各平台数值不同无碍；需要 POSIX 线程语义请直接用 pthread_self()。
+ * - pthread_t 在 Android(bionic) 上是整型、在 QNX 上是指针类型，
+ *   故用两个重载（整型 / 指针型）分别转换，避免对整型做
+ *   reinterpret_cast 造成的编译错误。
+ * - 包含本头会引入 <windows.h>（Windows 下），已预先定义
+ *   NOMINMAX 与 WIN32_LEAN_AND_MEAN 以避免 min/max 宏污染
+ *   std::numeric_limits 等写法。
+ ************************************************************************/
 #ifndef YY_PLATFORM_COMPAT_H
 #define YY_PLATFORM_COMPAT_H
 

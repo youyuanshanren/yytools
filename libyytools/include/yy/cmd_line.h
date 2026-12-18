@@ -2,32 +2,57 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief 解析命令行参数
- * 例如:
- * int main( int argc, const char **argv ) {
- *     CmdLineParser args( argc, argv );
- *
- *     if( args.has("-v") || args.has("--version") ) {
- *         std::cout << args["0"] << "1.0.0" << __DATE__ << std::endl;
- *     }
- *
- *     if( args.has("--depth") ) {
- *         int depth = atoi( args["--depth"].c_str() );
- *         std::cout << "depth set to " << depth << std::endl;
- *     }
- *
- *     bool help = args.getArg( false, "-h", "--help", "-?" );
- *     int version = args.getArg( 0, "-v", "--version", "--show-version" );
- *     std::string file = args.getArg( "", "-f", "--file" );
- *
- *     int depth = CmdLineParser::getSysDefaultCmdLine().getArg( 1, "-d",
- *                      "--depth", "--max-depth");
+ * @brief   命令行参数解析器
+ *          支持 "-k=v" / "-k v" / "-k" 三种写法（"-" 与 "--" 等价），
+ *          提供按名查值、取位置参数、列出全部 flag、按类型取默认值
+ *          等接口；另提供 as<T>() 泛型转换辅助。
  * @file cmd_line.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.1.1
  * @date    2023-04-21 15:59
  * **********************************************************************
  * @remarks
+ * 用法示例：
+ * @code
+ *   int main( int argc, const char** argv )
+ *   {
+ *       CmdLineParser args( argc, argv );
+ *
+ *       if ( args.has("-v") || args.has("--version") )
+ *       {
+ *           std::cout << args["0"] << "1.0.0" << __DATE__ << std::endl;
+ *       }
+ *
+ *       if ( args.has("--depth") )
+ *       {
+ *           int depth = atoi( args["--depth"].c_str() );
+ *           std::cout << "depth set to " << depth << std::endl;
+ *       }
+ *
+ *       bool help        = args.getArg( false, "-h", "--help", "-?" );
+ *       int version      = args.getArg( 0, "-v", "--version", "--show-version" );
+ *       std::string file = args.getArg( "", "-f", "--file" );
+ *
+ *       int depth = CmdLineParser::getSysDefaultCmdLine().getArg(
+ *                        1, "-d", "--depth", "--max-depth" );
+ *   }
+ * @endcode
+ *
+ * 约定与注意事项：
+ * - argv[0] 视为程序名，不参与参数解析；"--" 之后的 token 全部作为
+ *   位置参数（args()），不参与 flag 解析。
+ * - getArg( defaults, ... ) 依次尝试多个候选名，命中第一个即返回；
+ *   全部未命中时返回 defaults。模板版会按 T 做类型转换，
+ *   转换失败同样回落到 defaults。
+ * - ArgTypeHint 回调用于告诉解析器哪些 flag 是布尔开关（不吞值），
+ *   flag.h 的宏注册表即通过它接入；不传时按"下一个 token 不是 flag
+ *   就视为该 flag 的值"处理。
+ * - operator[] 查询不存在的键时返回**空字符串引用**，但不像
+ *   std::map::operator[] 那样插入新项，查询无副作用；
+ *   需要区分"存在但为空"与"不存在"时请用 find()。
+ * - getSysDefaultCmdLine() 返回进程级共享的默认解析器（解析 main 的
+ *   原始 argv），适合在无法传递参数的深层调用栈中读取启动参数。
+ * - 本类非线程安全；多个线程共享同一个解析器实例需自行加锁。
  ************************************************************************/
 #pragma once
 

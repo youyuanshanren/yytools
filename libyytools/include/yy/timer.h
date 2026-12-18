@@ -2,13 +2,27 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief
- * @file timer.h
+ * @brief   定时器模块：基于单一调度线程的时间轮 + 线程池回调
+ *          提供 QueueTimer 单次 / 周期定时器，以及 laterWorkOnce
+ *          延时执行一次的任务；所有超时回调统一投递到线程池执行，
+ *          不在定时器线程内直接跑用户逻辑。
+ * @file    timer.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-21 17:56
  * **********************************************************************
  * @remarks
+ * - 全局仅有一个定时器调度线程，所有 QueueTimer 共享，
+ *   触发精度受调度线程轮询间隔限制，不适合毫秒级硬实时场景。
+ * - 超时回调被 pushFront 到线程池执行（即插到队头，优先于普通任务），
+ *   因此回调可能与调用 stop()/restart() 的线程并发运行；
+ *   stop()/restart() **不能**中断已在执行中的回调。
+ * - 定时器回调内部若再操作同一个 QueueTimer，属于自锁风险，需自行避免。
+ * - 未 setDefaultThreadPool 时，回调默认投递到 TaskThreadPool 的默认线程池。
+ * - stopTimerSystem() 停掉整个定时器系统（幂等），
+ *   由 yy::LibraryGuard 析构调用；调用后所有定时器不再触发。
+ * - 析构 QueueTimer 会自动停止计时；laterWorkOnce 创建的一次性定时器
+ *   在触发后自动销毁。
  ************************************************************************/
 #pragma once
 

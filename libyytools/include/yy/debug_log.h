@@ -2,13 +2,25 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief
+ * @brief   分级日志模块：控制台 / 文件 / 用户自定义处理器三路输出
+ *          提供 MsgLevel 级别枚举与 OutType 输出目标配置，
+ *          通过 MessageLoggerCtrl 全局配置日志级别、输出目标、
+ *          文件命名与滚动策略；业务侧用 yyFatal / yyError / yyDebug
+ *          等宏输出带时间、线程 ID、文件名、行号的日志。
  * @file    debug_log.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-21 16:03
  * **********************************************************************
  * @remarks
+ * - MessageLoggerCtrl 的全部配置接口均为**全局静态**，进程内唯一；
+ *   需在首次打日志前完成配置（通常放在 main 开头）。
+ * - MsgLogCfg::name_type 为 Name_Fixed 时，
+ *   setChangeFileType / setMaxFileSize / setMaxFilesNum 不生效。
+ * - Out_User 依赖 setUserMessageHandler 注册的回调；未注册时该路输出为空操作。
+ * - yyDebug 在未定义 DEBUG 宏时被编译为 No_DEBUG_MACRO（空操作），
+ *   也可通过定义 No_XXX_Output 单独关闭任意级别。
+ * - 日志文件输出为异步缓冲，进程异常退出前应调用 flush() 落盘。
  ************************************************************************/
 #pragma once
 #include <cstdarg>

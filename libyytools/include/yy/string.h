@@ -2,13 +2,25 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief
- * @file string.h
+ * @brief   字符串工具集：分割、查找、替换、裁剪、填充、大小写转换、
+ *          数值转换、HTML/XML 转义与 shell 转义
+ *          全部基于 std::string_view 实现，不做无谓的内存拷贝；
+ *          另提供基于容器的 join 模板用于拼接字符串序列。
+ * @file    string.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-28 17:18
  * **********************************************************************
  * @remarks
+ * - 依赖 std::string_view（<string_view>），基线为 C++17。
+ * - string_view 系列接口不拷贝数据，返回的视图**有效期与源字符串绑定**，
+ *   源字符串销毁后视图失效；trim 系列返回的也是视图，
+ *   若需长期持有请自行转 std::string。
+ * - toInt / toDouble 解析失败时返回调用方传入的默认值，不抛异常。
+ * - htmlEscape / htmlUnescape、xmlEscape / xmlUnescape 为成对使用，
+ *   XML 解码时非法实体（如 &#1;）会被丢弃而非报错。
+ * - shellQuote / shellEscape 用于把外部输入安全地拼进命令行，
+ *   仍需调用方自行校验业务白名单——转义不等于授权。
  ************************************************************************/
 #pragma once
 #include <string>

@@ -2,13 +2,31 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief
+ * @brief   独立单文件调试日志头：零依赖、可单独拷贝使用
+ *          提供带颜色分级、时间戳与线程 ID 的日志宏（yy* 系列走 printf，
+ *          yc* 系列走 std::cout），以及日志级别过滤与输出开关；
+ *          不依赖 yytools 的其它任何头文件。
  * @file    debug_simple.h
+ * @note    独立单文件头（yy/standalone/）：不依赖 yytools 其他头，可单独拷贝使用；
+ *          跨平台线程 ID 获取逻辑已内联，保持与 yy/platform_compat.h 一致的行为。
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-21 17:24
  * **********************************************************************
  * @remarks
+ * - 面向"复制粘贴到任意工程"的场景：只需拷贝本文件即可获得日志能力，
+ *   适合不想引入整个 yytools 的第三方代码或临时调试工程。
+ * - 日志宏分两组：
+ *   yyFatal / yyCritica / yyError / yyWarning / yyNotice / yyInfo /
+ *   yyDebug / yyTrace 为 printf 风格，参数为 ( format, ... )；
+ *   ycFatal / ycCritica / ... / ycTrace 为 C++ 流风格，参数为单个流对象。
+ * - 日志级别由 SET_LEVEL( v ) 设置（全局变量 g_debugLevel），
+ *   低于当前级别的日志不输出；yyTest 只打印日志头不打印正文。
+ * - 定义 NO_MSG 可一次性关闭全部日志输出，此时所有宏展开为空语句。
+ * - PROJECT_NAME 宏决定日志头里的工程名，默认 "Mid"；
+ *   FILE_BASE_NAME_ 宏决定显示的文件名，默认取 __FILE__。
+ * - 时间戳格式为 "%F %T:mmm"（毫秒级），线程 ID 的获取方式与
+ *   yy/platform_compat.h 保持一致，仅用于日志标识。
  ************************************************************************/
 #pragma once
 
@@ -25,13 +43,64 @@
 
 #include <chrono>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <iostream>
 #include <thread>
 
-#include "yy/platform_compat.h"
+#ifndef _WIN32
+#include <pthread.h>
+#endif
+
+#if !defined( _WIN32 ) && !defined( __ANDROID__ ) && !defined( __QNX__ ) \
+    && !defined( __QNXNTO__ )
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+
+namespace debug_simple_detail {
+
+#if !defined( _WIN32 )
+
+/************************************************************************
+ * @brief   将整型 pthread_t 线程 ID 转换为 int64_t
+ ************************************************************************/
+inline int64_t pthreadIdToInt( pthread_t t )
+{
+    return static_cast<int64_t>( t );
+}
+
+/************************************************************************
+ * @brief   将指针型 pthread_t 线程 ID 转换为 int64_t
+ ************************************************************************/
+inline int64_t pthreadIdToInt( void* p )
+{
+    return static_cast<int64_t>( reinterpret_cast<uintptr_t>( p ) );
+}
+
+#endif
+
+/************************************************************************
+ * @brief   跨平台获取当前线程 ID 标识（仅用于日志 TID）
+ * **********************************************************************
+ * @remarks
+ * Windows 取 GetCurrentThreadId；QNX/Android 取 pthread_self；
+ * Linux glibc 取内核 TID
+ ************************************************************************/
+inline int64_t currentThreadId()
+{
+#ifdef _WIN32
+    return static_cast<int64_t>( GetCurrentThreadId() );
+#elif defined( __QNX__ ) || defined( __QNXNTO__ ) || defined( __ANDROID__ )
+    return pthreadIdToInt( pthread_self() );
+#else
+    return static_cast<int64_t>( syscall( SYS_gettid ) );
+#endif
+}
+
+}  // namespace debug_simple_detail
 
 /************************************************************************
  * @brief   获取当前线程 ID 并转换为 long
@@ -42,7 +111,7 @@
  ************************************************************************/
 inline long gettidCompat()
 {
-    return static_cast<long>( yy::compat::currentThreadId() );
+    return static_cast<long>( debug_simple_detail::currentThreadId() );
 }
 
 // 跨平台未使用属性
