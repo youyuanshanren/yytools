@@ -100,15 +100,29 @@ set(YYTOOLS_HEADERS
     include/yy/sys_info.h
     include/yy/task_thread_pool.h
     include/yy/timer.h
-    include/yy/serialize.h
-    include/yy/struct_out_str.h
+    include/yy/standalone/serialize.h
+    include/yy/standalone/struct_out_str.h
     include/yy/tree.h
     include/yy/triple_buffer.h
     include/yy/url.h
     include/yy/uuid.h
-    include/yy/data_stream.h
-    include/yy/double_buffer.h
-    include/yy/member_reflect.h)
+    include/yy/yypack_reflect.h
+    include/yy/yypack_data_stream.h
+    include/yy/yypack_struct_str.h
+    include/yy/yypack_json.h
+    include/yy/yypack/yypack_config.h
+    include/yy/yypack/yypack_traits.h
+    include/yy/yypack/yypack_numeric.h
+    include/yy/yypack/yypack_util.h
+    include/yy/yypack/yypack_extend.h
+    include/yy/yypack/yypack_expand.h
+    include/yy/yypack/yypack_macro.h
+    include/yy/yypack/yypack_encoder.h
+    include/yy/yypack/yypack_decoder.h
+    include/yy/yypack/yypack_json_encoder.h
+    include/yy/yypack/yypack_json_decoder.h
+    include/yy/yypack/yypack_json_pack.h
+    include/yy/double_buffer.h)
 
 # 动态/静态双模式（YYTOOLS_BUILD_SHARED，默认静态）。两种模式目标名都是
 # yytools，工程内 demo / catch_test 无需区分。
@@ -146,8 +160,8 @@ target_compile_definitions(yytools PRIVATE
     YY_LOG_NO_FILE_SAVE
 )
 
-# C++17 是硬基线；C++20 专属代码（struct_out_str.h）由头文件内的
-# __cplusplus 检测隔离，不支持时提供 fallback。
+# C++17 是硬基线；主目录新增头全部纯 C++17 实现。
+# standalone/ 下的独立单文件头保留各自原有的多标准兼容逻辑。
 target_compile_features(yytools PUBLIC cxx_std_17)
 
 # 未使用函数剔除：库自身按函数/数据分 section；--gc-sections 通过 INTERFACE

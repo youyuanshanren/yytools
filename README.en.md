@@ -13,7 +13,7 @@ This repository takes its interface style from `QtCore` and `coost`, and combine
 #### Features
 
 - **Cross-platform**: same API, Windows and Linux/Android automatically switch underlying implementations (shared memory, FIFO, thread ID, process path, file watching, etc.).
-- **C++17 baseline**: whole project unified on C++17 (QNX 7.1 libc++8 / Android NDK / MSVC all compilable); C++20-only code (`struct_out_str.h` concepts + `std::format`) isolated with `YY_HAS_CXX20` macro, auto-degrades to compatible implementation under C++17.
+- **C++17 baseline**: whole project unified on C++17 (QNX 7.1 libc++8 / Android NDK / MSVC all compilable); new main-directory `yypack_*` headers are pure C++17, while multi-standard standalone single-file headers are collected under `standalone/`.
 - **Zero third-party dependencies**: only nlohmann/json (MIT, single header) bundled; encryption (AES), hashing, CSV, cache, rate limiting all self-developed.
 - **No std::filesystem dependency**: filesystem capabilities based on POSIX / WinAPI native APIs, for QNX libc++8 compatibility.
 - **Pimpl style**: stable headers, binary compatible; public interface decoupled from implementation.
@@ -48,7 +48,14 @@ yytools/
 │   │   ├── cmd_line.h          # Command-line argument parsing
 │   │   ├── csv.h               # CSV read/write (quoting/escaping/newlines in fields)
 │   │   ├── daemon.h            # Daemonization (double-fork + pidfile)
-│   │   ├── data_stream.h      # Binary data stream (QDataStream style: streaming + byte order + version)
+│   │   ├── yypack_reflect.h   # Struct member reflection (YY_PACK_REFLECT -> YYReflectTraits, C++17)
+│   │   ├── yypack_data_stream.h # Binary data stream (QDataStream style: streaming + byte order + version)
+│   │   ├── yypack_struct_str.h # Struct -> readable string (C++17, YY_STRUCT_STR / yy::structToStr)
+│   │   ├── yypack_json.h      # JSON codec entry (YY_PACK_JSON + yypack::json_pack)
+│   │   ├── yypack/            # Internal yypack implementation headers (not directly included)
+│   │   ├── standalone/        # Standalone single-file headers (multi-C++ standard compatible)
+│   │   │   ├── serialize.h
+│   │   │   └── struct_out_str.h
 │   │   ├── datatime.h          # Date/time / timestamp
 │   │   ├── debug_log.h         # Tiered logging (console + file)
 │   │   ├── double_buffer.h     # Double buffer (lossless hand-off; complements triple_buffer.h)
@@ -82,14 +89,12 @@ yytools/
 │   │   ├── rate_limit.h        # Token bucket rate limiter (pure header template)
 │   │   ├── save_file.h         # Atomic file write (temp file + rename)
 │   │   ├── scope_guard.h       # Scope guard / defer
-│   │   ├── serialize.h         # Serialization (xpack style, supports C++03~C++20)
 │   │   ├── settings.h          # INI config read/write (QSettings style)
 │   │   ├── share_memory.h      # Shared memory (POSIX / SysV / anonymous / DMA / fd passing)
 │   │   ├── signal_slot.h       # Signal-slot (Direct / Queued / BlockingQueued / Auto)
 │   │   ├── stop_watch.h        # Timer (RAII scope timing)
 │   │   ├── stream_buffer.h     # Stream buffer (fixed slots + dual-watermark producer/consumer)
 │   │   ├── string.h            # String utilities (split, path, escape, etc.)
-│   │   ├── struct_out_str.h    # Struct -> string (XPACK_EXT_STR, C++20 only)
 │   │   ├── sync.h              # ReadWriteLock / counting Semaphore
 │   │   ├── sys_info.h          # Memory info / disk space / standard path location / platform identity SysInfo
 │   │   ├── task_thread_pool.h  # Task thread pool
@@ -316,14 +321,60 @@ No file write, console only, suitable for temporary debugging.
 - `shellQuote`: POSIX single-quote wrapping (internal `'` written as `'\''`, empty string outputs `''`); `shellEscape(str, ShellFlavor::Windows)`: cmd.exe double-quote wrapping, `"` → `\"`, `%` → `%%`
 - Escaping only handles injection semantics, distinct from `encoding.h`'s "charset transcoding", not interchangeable
 
-### 11. Serialization `serialize.h`
+### 11. Struct Reflection & JSON Codec (`yypack_json.h`)
 
-- xpack style, supports struct <-> string / JSON / XML etc.
-- Auto-detects compiler version, compatible with C++03 / C++14 / C++17 / C++20
+Class-external JSON codec backed by nlohmann/json; `YY_PACK_REFLECT` metadata is shared by DataStream, struct printing and JSON.
 
-### 12. Struct Printing `XPACK_EXT_STR` (`struct_out_str.h`)
+```cpp
+#include "yy/yypack_json.h"
 
-One-line macro converts any struct to readable string, supports nested structs, arrays, third-party structs.
+struct DeviceConfig
+{
+    int              id;
+    std::string      name;
+    std::string      serial;
+    std::vector<int> channels;
+};
+
+YY_PACK_REFLECT( DeviceConfig, id, name, serial, channels );
+YY_PACK_JSON( DeviceConfig,
+              X(F(OE), name),       // omit empty string
+              M(serial),            // throw if missing on decode
+              X(F(SL), channels) ); // single-line array in pretty output
+
+DeviceConfig cfg { 1, "cam0", "SN-ABC", { 1, 2, 3 } };
+std::string text = yypack::json_pack::encode( cfg, 4, ' ' ); // 4-space pretty
+
+DeviceConfig out;
+std::string  err;
+bool ok = yypack::json_pack::decode( text, out, &err );      // non-throwing: false + err
+```
+
+- `yypack_reflect.h`: `YY_PACK_REFLECT(Type, m1, ...)` declares up to 30 members outside the struct, generating `yy::YYReflectTraits<T>`;
+- `yypack_json.h`: `YY_PACK_JSON(Type, ...)` supports `O / M / X / A / AF / I / B / C / E` groups and `OE / M / EN / SL` flags; third-party structs (e.g. `timeval`) work the same way;
+- when declared together with `YY_PACK_REFLECT`, members not explicitly listed in `YY_PACK_JSON` are absorbed automatically with default `O` behavior;
+- convenience API: `yypack::json_pack::encode(val, indentCount = -1, indentChar = ' ')`, `decode(text, val, &err)`, `decode_file(file, val, &err)`;
+- standalone object serialization remains in `standalone/serialize.h` (original `serialize.h`, C++03~C++20 single-file).
+
+### 12. Struct Printing (`yypack_struct_str.h`)
+
+Pure C++17, driven by `YY_PACK_REFLECT`, without concepts / `std::format`:
+
+```cpp
+#include "yy/yypack_reflect.h"
+#include "yy/yypack_struct_str.h"
+
+struct Person { int id; std::string name; float score; };
+YY_PACK_REFLECT( Person, id, name, score );
+
+Person p { 1, "John Doe", 95.5F };
+std::string txt;
+YY_STRUCT_STR( p, txt );                       // same as yy::structToStr(p, "p")
+std::string txt2 = yy::structToStr( p, "p" );
+```
+
+- Supports nested structs, struct arrays, C arrays and third-party structs; scalar floats use 4 decimals, char prints as integer;
+- standalone version remains in `standalone/struct_out_str.h` (original C++20 full output, C++17 no-op).
 
 ### 13. N-ary Tree `TreeNode<Key, Value>` (`tree.h`)
 
@@ -883,7 +934,7 @@ yy::SysInfo::buildAbi();               // "linux-gnu" / "windows-msvc"
 - Linux reads `/etc/os-release`; Android uses the compile-time API level; Windows reads the
   registry `MachineGuid`.
 
-### 39. Binary Data Stream (`data_stream.h`)
+### 39. Binary Data Stream (`yypack_data_stream.h`)
 
 ```cpp
 yy::DataStream ds;
@@ -900,8 +951,8 @@ in.readHeader();
 in >> name >> id >> score >> v >> m; // read them back in order
 ```
 
-- **Different scope from `yy::serialize`**: `serialize.h` is *object-level* (one struct to
-  JSON/XML/binary); `data_stream.h` is *stream-level* (many objects in one byte stream, with
+- **Different scope from `standalone/serialize.h`**: `serialize.h` is *object-level* (one struct to
+  JSON/XML/binary); `yypack_data_stream.h` is *stream-level* (many objects in one byte stream, with
   byte order and version control).
 - Covers `vector` (incl. `vector<bool>`) / `list` / `deque` / `set` / `unordered_*` / `map` /
   `array` / `pair` / `tuple` / `optional` / `variant` and arbitrary nesting.

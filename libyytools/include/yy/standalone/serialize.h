@@ -300,7 +300,7 @@ public:
      * 初始数据指针为空，大小和容量均为 0
      ************************************************************************/
     buffer()
-        : data_( nullptr )
+        : data_( 0 )
         , size_( 0 )
         , capacity_( 0 )
     {
@@ -320,7 +320,7 @@ public:
      * @remarks
      ************************************************************************/
     buffer( const buffer& other )
-        : data_( nullptr )
+        : data_( 0 )
         , size_( 0 )
         , capacity_( 0 )
     {
@@ -354,7 +354,7 @@ public:
      * 仅在 C++03 兼容模式下提供
      ************************************************************************/
     buffer( buffer& other )
-        : data_( nullptr )
+        : data_( 0 )
         , size_( 0 )
         , capacity_( 0 )
     {
@@ -410,7 +410,7 @@ public:
         , size_( other.size_ )
         , capacity_( other.capacity_ )
     {
-        other.data_     = nullptr;
+        other.data_     = 0;
         other.size_     = 0;
         other.capacity_ = 0;
     }
@@ -429,7 +429,7 @@ public:
             data_           = other.data_;
             size_           = other.size_;
             capacity_       = other.capacity_;
-            other.data_     = nullptr;
+            other.data_     = 0;
             other.size_     = 0;
             other.capacity_ = 0;
         }
@@ -447,7 +447,7 @@ public:
         if ( data_ )
         {
             std::free( data_ );
-            data_ = nullptr;
+            data_ = 0;
         }
         size_     = 0;
         capacity_ = 0;
@@ -1271,7 +1271,7 @@ template <typename T>
  ************************************************************************/
 bool deserializeFromBuffer( T& obj, const char* buf, size_t buf_size )
 {
-    if ( buf == nullptr || buf_size == 0 )
+    if ( buf == 0 || buf_size == 0 )
     {
         return false;
     }
@@ -1337,7 +1337,7 @@ bool deserializeBufferToVector( std::vector<T>& vec,
                                 const char* buf,
                                 size_t buf_size )
 {
-    if ( buf == nullptr || buf_size == 0 )
+    if ( buf == 0 || buf_size == 0 )
     {
         return false;
     }

@@ -1,6 +1,6 @@
 # yytools 已实现模块台账
 
-> 维护基线：2026-12-11（最近一次双端全量回归见「五、验证记录」；本轮已按源码复核规模统计）
+> 维护基线：2026-12-18（最近一次全量回归见「五、验证记录」；本轮已按源码复核规模统计）
 > 用途：yytools **已落地能力**的唯一台账 —— 模块 / 头文件 / 核心能力 / demo / 单测 / 平台限制。
 > 成对文档：《yytools待实现模块.md》。
 
@@ -16,10 +16,10 @@
 
 | 项 | 数量 | 说明 |
 |---|---|---|
-| 公开头文件 | 62 | `libyytools/include/yy/*.h` |
+| 公开头文件 | 76 | 顶层 `libyytools/include/yy/*.h` 62 个 + `yypack/` 12 个 + `standalone/` 2 个 |
 | 实现源文件 | 38 | `libyytools/src/*.cpp`（含内部私有头） |
-| demo | 44 | `demo/demo_*.cpp` + `serialize_demo.cpp` |
-| Catch2 单测 | 49 | `catch_test/test_*.cpp`（每个独立可执行） |
+| demo | 47 | `demo/demo_*.cpp` |
+| Catch2 单测 | 52 | `catch_test/test_*.cpp`（每个独立可执行） |
 | 第三方依赖 | 1 | nlohmann/json v3.11.3（MIT，单头文件） |
 
 ---
@@ -68,11 +68,13 @@
 | INI 配置 | `settings.h` | `yy::IniSettings`：section 分组、默认值、int/bool/string 类型读写 | demo_settings | test_settings |
 | JSON | `json.h` | nlohmann 非抛式适配：`jsonParse` / `jsonDump` / `jsonFind`（路径取值）/ `jsonGet` / `jsonValue` | demo_json | test_json |
 | CSV | `csv.h` | `csvRead` / `csvWrite` / `csvParseLine`：引号、双引号转义、字段内换行、CRLF/LF | demo_csv | test_csv |
-| 序列化 | `serialize.h` | 类 xpack 风格，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | serialize_demo | — |
-| 结构体打印 | `struct_out_str.h` | `XPACK_EXT_STR` 一行宏把结构体转可读字符串（**C++20 专属**，C++17 下退化为 no-op） | demo_struct_out_str | — |
-| 成员反射 | `member_reflect.h` | `XPACK_EXT_STR(Type, member...)` 在结构体**外部**声明参与反射的成员（≤30 个），生成 `yy::XPackTraits<T>`（成员名 + 成员指针 tuple，`structName()`）；同一份声明供 `DataStream` 自动序列化与 `STR_STRU` 打印复用；纯头文件、C++17 基线，未声明类型在编译期判定为 false | demo_data_stream | test_data_stream |
+| 独立序列化 | `standalone/serialize.h` | 独立单文件，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | demo_standalone_serialize | — |
+| 独立结构体打印 | `standalone/struct_out_str.h` | 独立单文件，`XPACK_EXT_STR` + `STR_STRU`（C++20 输出，C++17 fallback） | demo_standalone_struct_out_str | — |
+| 成员反射 | `yypack_reflect.h` | `YY_PACK_REFLECT(Type, member...)` 类外声明反射成员（≤30 个），生成 `yy::YYReflectTraits<T>`；同一份声明供 DataStream、结构体打印与 JSON 隐式吸收复用；纯 C++17 | demo_data_stream、demo_struct_str | test_data_stream、test_struct_str |
 | URL | `url.h` | `parseUrl` / `urlToString` / `urlEncode` / `urlDecode` / `buildQuery` / `parseQuery` | demo_url | test_url |
-| 二进制数据流 | `data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖 `vector/list/deque/set/unordered_*/map/array/pair/tuple/optional/variant`、`XPACK_EXT_STR` 声明的自定义结构体及任意嵌套 | demo_data_stream | test_data_stream |
+| 二进制数据流 | `yypack_data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖全套 STL 容器、`YY_PACK_REFLECT` 声明的自定义结构体及任意嵌套 | demo_data_stream | test_data_stream |
+| 结构体打印 | `yypack_struct_str.h` | 纯 C++17：`YY_STRUCT_STR` / `yy::structToStr`，支持嵌套、数组、第三方结构体 | demo_struct_str | test_struct_str |
+| JSON 编解码 | `yypack_json.h`（+ `yypack/`） | 基于 nlohmann/json 的 `YY_PACK_JSON`：O/X/M/A/AF/I/B/C/E 分组，OE/M/EN/SL FLAG，别名/继承/位域/自定义编解码，非抛式 `yypack::json_pack` | demo_yypack_json | test_yypack_json |
 
 ### 5. 文件系统
 
@@ -170,7 +172,7 @@
 9. **Process**：子进程 fork 后 `setpgid(0,0)` 成为进程组组长，超时 `kill(-pid, SIGKILL)` 终止整棵进程树；`start()` 依赖 failPipe 的 `O_CLOEXEC` 语义（exec 成功即 EOF），**不要清除该标志**。
 10. **ShareMemory**：`sendFd()` 的 `msg_controllen` 必须精确等于 `CMSG_SPACE(sizeof(int))`（偏大会 `EINVAL`）；控制数组大小仍固定 64 字节以兼容 QNX。
 11. **IniSettings / SaveFile / LockFile**：写入走"临时文件 + 原子 rename"；`LockFile` 用 PID 存活检测 + mtime 心跳判定陈旧锁，**只在本机有意义**（跨机不适用）。
-12. **struct_out_str**：C++20 专属（concepts + `std::format`），C++17 下 `STR_STRU` / `XPACK_EXT_STR` 退化为 no-op（这是设计行为，不是缺陷）。
+12. **standalone/struct_out_str**：独立单文件打印工具保持原兼容行为（C++20 完整输出，C++17 下 `STR_STRU` / `XPACK_EXT_STR` 退化为 no-op）；主目录新打印头 `yypack_struct_str.h` 为纯 C++17 实现，不再有此退化。
 13. **fifo.h 是单向管道**；双向本机控制流请用兄弟工程 yynet 的 `unix_socket`。
 14. **序列化 / 结构体打印 / 三缓冲 / 树 / datatime** 等模块暂未纳入 Catch2，回归依赖 demo。
 15. **Base64url / Base32**：编码默认分别为"无填充 / 带填充"；解码为严格模式（base32 要求尾部填充位为 0、填充数仅 0/1/3/4/6，字母不区分大小写）。base64url 解码同时接受标准 `+` `/`，便于直接吃标准 base64 输入。解码表改为 **constexpr 编译期生成**（`base64_detail::DecodeTable`），不再使用"函数内静态表 + 运行时懒初始化"，多线程首次解码也安全。
@@ -180,7 +182,7 @@
 19. **进程判活**：POSIX 用 `kill(pid,0)`（EPERM 视为存活），Linux/Android 额外读 `/proc/<pid>/stat` 把僵尸（Z/X）判为已退出；pid 复用无法区分，需结合启动时间等判据。**startDetached 不等待子进程，exec 失败无法回报**，返回 true 只代表派生成功。
 20. **ReadWriteLock / Semaphore**：`yy::ReadWriteLock` 底层复用 `std::shared_timed_mutex`（**不是** `std::shared_mutex`，因为标准库那个没有超时获取），不自研读写锁算法；因此**不保证写者优先**，读持续涌入时写者可能被延迟。**陷阱**：POSIX 规定「已持写锁的线程再取同锁的读锁」是错误用法（EDEADLK），在 Linux(glibc) 上表现为**立即失败且耗时 0ms**，而非等待超时 —— 带超时语义必须用**另一个线程**持锁来验证。`yy::Semaphore` 因 C++17 基线无 `std::counting_semaphore`，用 `mutex + condition_variable` 自研。
 21. **DoubleBuffer vs TripleBuffer**：两者**语义不同，不是替代关系**。`TripleBuffer` 是「取最新」（latest-wins，连写两帧时**中间帧被丢弃**），写者**永不阻塞**；`DoubleBuffer` 是「**不丢帧**」，写者提交新帧前必须等读者用完上一帧（会被反压），但读写可流水线重叠。选型：渲染/预览用前者，逐帧消费/录像用后者。
-22. **DataStream vs serialize**：两者定位不同。`serialize.h` 是**对象级**（一次一个结构体 → JSON/XML/二进制包，xpack 风格，带 C++03/14/17/20 多分支兼容）；`data_stream.h` 是**流级**（往一条字节流连续写多个对象，带字节序与版本，容器覆盖更全）。`serialize.h` 是移植代码、兼容承诺敏感，**未做改动**。`DataStream` 默认**大端**（与 QDataStream 一致）；读取容器长度前缀时有 `maxElementCount` 上限（默认 16M）防御伪造数据撑爆内存。
+22. **DataStream vs standalone/serialize.h**：两者定位不同。`standalone/serialize.h` 是**对象级**独立单文件（一次一个结构体 → JSON/XML/二进制包，C++03/14/17/20 多分支兼容）；`yypack_data_stream.h` 是**流级**（往一条字节流连续写多个对象，带字节序与版本，容器覆盖更全）。`DataStream` 默认**大端**（与 QDataStream 一致）；读取容器长度前缀时有 `maxElementCount` 上限（默认 16M）防御伪造数据撑爆内存。
 23. **File / FileInfo**：`yy::File` / `yy::FileInfo` 是 `yy::fs` 的**增量层**，底层完全复用 `fs::file` 与 `fs::getInfo`，**未重复实现 fopen/stat**。命名派生严格对齐 Qt 语义（`baseName` 去全部后缀、`completeBaseName` 只去最后一个、`suffix` 最后一个、`completeSuffix` 全部）。所有 I/O 均为**二进制**（不做换行符转换），`readLine()` 会去掉行尾 `\r\n`。本批为 `fs::file` 补了 `position()` 与 `flush()` 两个原语。
 24. **StreamBuffer**：固定槽位、**稳态零分配**（对比 `BlockingQueue` 用 `std::deque` 运行期仍分配节点），双水位流控（低水位唤醒生产者、槽位占满则阻塞生产者）。**不丢帧** —— 与 `MessageBus` 的 DropOldest/DropNewest 背压策略相反。`close()` 后已入队元素仍可读完，取空后 `read` 返回 false（与 `BlockingQueue` 关闭语义一致）。支持多生产者 + 多消费者。
 25. **命令行解析 / flag 宏**：`CmdLineParser` 支持 `-k=v`、`-k v`、`--` 与值内 `=`；`-8` 这类负数按位置参数处理；`operator[]` 改为返回 `const std::string&`，查询不存在的 key **不再插入空项**（原实现会让随后的 `has()` 变成 true）。`flag.h` 的 `DEF_xxx` 只能写在 `.cpp`（会定义全局变量 `FLG_xxx`），默认值与说明只写声明处；`flag::parse()` 失败返回 false + `err`、库内不 `exit`；`-` 与 `--` 等价。2026-12-16 新增模板版 `DEF_FIELD`：绑定结构体成员、类型自动推导、支持不限个数别名（`-p` 与 `--port` 等价，主名优先），注册表 `FlagInfo::type` 用 `unsigned char` 承载 `FieldKind`（120~131）——x86-64 上 `char` 默认 signed，128+ 的值会被 GCC 静默丢弃 switch case 标签（仅警告），导致 double/string 类型解析恒失败；配置文件 / 子命令 / 环境变量 / 单位后缀刻意不做。
@@ -222,6 +224,7 @@
 | 2026-12-11 | **Qt 风格能力补齐批次**（`sync.h` 读写锁+信号量、`double_buffer.h` 双缓冲、`data_stream.h` 二进制数据流、`file.h` 文件对象+文件信息、`sys_info.h` 的 `yy::SysInfo`、`stream_buffer.h` 流式生产者/消费者缓冲） | PC（GCC 13.3）：库 **0 error / 0 warning**，**6 个新单测全绿**（38 + 522 + 68 + 93 + 1076 + 15 = 1812 断言）、**6 个新 demo 全部 PASS**；**全量回归：40/40 单测通过、42/42 demo 通过**（含全部既有模块，无回归）。顺带为 `fs::file` 补 `position()` / `flush()`；修正 `FileInfo::completeSuffix` 的多级后缀取点规则（改为第一个点） | 本文件 §五 |
 | 2026-12-11 | **启动参数 flag 批次**（`cmd_line.h` 扩展 + `flag.h` / `src/flag.cpp`） | PC（GCC 13.3）：库 **0 error / 0 warning**，新增 `test_flag`（7 用例 / 50 断言）全绿；**全量 41/41 单测通过**；`demo_flag` / `demo_cmd_line` 手工验证通过（默认值、四种写法、`--`、未知参数、`--help`）。顺带修正 `demo_cmd_line` 的 Test 4/5（原 Test 5 因首 token 被当程序名而输出 age=1）与字符串构造的空格分词缺陷 | 本文件 §五 |
 | 2026-12-11 | **P-01 单测补齐批次 1**（`test_aes` / `test_cache` / `test_csv` / `test_fs_ext` / `test_rate_limit` / `test_tree` / `test_triple_buffer` / `test_datatime`） | PC（GCC 13.3）：库 **0 error / 0 warning**；新增 8 个单测（AES 4 用例、cache 5、csv 3、fs_ext 4、rate_limit 5、tree 3、triple_buffer 3、datatime 3）；**全量 49/49 单测通过**，`test_triple_buffer` 并发用例重复 20 次 0 失败。顺带修正 `TripleBuffer` 的并发实现（共享原子状态 + 新数据标志，重复 `read()` 不再回跳）与 `getMilliSecondsCount` 的错误注释（实为单调时钟） | 本文件 §五 |
+| 2026-12-18 | **yypack 反射/打印/JSON 编解码批次**（`yypack_reflect.h` / `yypack_data_stream.h` / `yypack_struct_str.h` / `yypack_json.h` + `yypack/`；`serialize.h`、`struct_out_str.h` 归档 `standalone/`） | PC（GCC 13.3）：**全量 52/52 单测通过**；新增 `test_yypack_json`（106 断言）、`test_struct_str` 全绿，相关 5 个 demo 全部 PASS；Android（NDK r27d）/ QNX 7.1 / Win32（MinGW i686）新单测与相关 demo 交叉编译通过；`standalone/serialize.h` 修复 C++03 下 `nullptr` 编译问题并在 C++03/11/14/17/20 通过单文件独立编译 |
 | 2026-12-16 | **模板版 flag 批次**（`flag.h` / `src/flag.cpp` 新增 `DEF_FIELD` + `FieldRegistrar`，绑定结构体成员、类型推导、不限个数别名） | PC（GCC 13.3）：`test_flag` 50 断言 + `test_flag_field` 60 断言全绿（help 文本改 coost 风格 `-port,-p [int, default=X]`，`test_flag` 相应断言更新）；**Android 实机**（NDK r27d arm64-v8a，Android 16）：交叉编译 0 error / 0 warning，`test_flag` / `test_flag_field` / `demo_flag_field` 真机执行全绿；**Win10 实机**（mingw i686 交叉静态 PE32 → Win10 Pro 执行）：`test_flag` / `test_flag_field` / `demo_flag_field` 全绿；**QNX 7.1 SDP aarch64 交叉编译**：195/195 目标 0 error / 0 warning（修复 `process.cpp` 的 `pipe2`/`environ` 平台缺口、顶层 CMake `_C2` 前缀头作用域、`iconv`/`socket` 链接库）。期间修复 `FlagInfo::type` 用 signed `char` 承载 `FieldKind`（120~131）导致 GCC 静默丢弃 switch case、double/string 解析恒失败的问题 | 本文件 §五 |
 
 > 注（2026-12-11 复核）：上表「Qt 风格能力补齐批次」那行记的"42/42 demo"与当时仓库实际
@@ -236,9 +239,9 @@
 
 > 这些模块目前只有 demo 级验证，改动时需人工跑 demo。补齐计划见《yytools待实现模块.md》"配套项"。
 
-`fs_watcher.h`、`sys_info.h`（仅 `os::memInfo/diskFree/stdPath` 未覆盖，`SysInfo` 已有 `test_sysinfo`）、`daemon.h`、`mapped_file.h`、`serialize.h`、`struct_out_str.h`、`exception.h`、`fifo.h`、`library_guard.h`。
+`fs_watcher.h`、`sys_info.h`（仅 `os::memInfo/diskFree/stdPath` 未覆盖，`SysInfo` 已有 `test_sysinfo`）、`daemon.h`、`mapped_file.h`、`standalone/serialize.h`、`standalone/struct_out_str.h`、`exception.h`、`fifo.h`、`library_guard.h`。
 
-> 计数：**8 个完整缺口 + 1 个部分缺口**（`sys_info.h`）。`member_reflect.h` 由 `test_data_stream` 覆盖，不在缺口内。
+> 计数：**8 个完整缺口 + 1 个部分缺口**（`sys_info.h`）。`yypack_reflect.h` 由 `test_data_stream` / `test_struct_str` / `test_yypack_json` 覆盖，不在缺口内。
 > 2026-12-11 已补：`test_aes` / `test_cache` / `test_csv` / `test_fs_ext` / `test_rate_limit` / `test_tree` / `test_triple_buffer` / `test_datatime`（8 个模块，从本清单移除）。
 
 > `os.h` 已随 P0 批次补上 `test_os_proc`（进程判活 / 进程列表），从本清单移除。

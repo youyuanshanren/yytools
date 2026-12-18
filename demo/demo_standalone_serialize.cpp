@@ -17,7 +17,7 @@
 #include <vector>
 
 #include "yy/library_guard.h"
-#include "yy/serialize.h"
+#include "yy/standalone/serialize.h"
 
 // 定义一个简单的结构体（使用xpack风格）
 struct Person

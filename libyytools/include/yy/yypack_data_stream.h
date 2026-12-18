@@ -3,18 +3,18 @@
  *            All rights reserved.
  * **********************************************************************
  * @brief   二进制数据流：类 QDataStream 的流式序列化 / 反序列化
- * @file    data_stream.h
+ * @file    yypack_data_stream.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2026-12-11
  * **********************************************************************
  * @remarks
- * 与既有 yy::serialize.h（serialize.h，4333 行，xpack 风格）的分工 ——
+ * 与 standalone/serialize.h（独立单文件实现）的分工 ——
  * 这是选型时最容易混淆的一点，两者定位不同、互不替代：
  *
- *   yy::serialize.h —— **对象级**结构化序列化
+ *   standalone/serialize.h —— **对象级**结构化序列化
  *     * 面向「把一个结构体存成 JSON / XML / 二进制包」；
- *     * 强项是 xpack 风格的成员映射与多格式输出；
+ *     * 强项是成员级映射与多格式输出；
  *     * 接口形态是 write(obj, buffer) / read(obj, buffer)：
  *       **一次一个对象**，buffer 即全部内容。
  *
@@ -24,9 +24,9 @@
  *     * 接口形态是 <<obj >>obj 连续使用，中间不需要重新指定边界。
  *
  * 为什么单开一个头而不扩展 serialize.h：
- *   serialize.h 是 xpack 移植代码，带 C++03/C++14/C++17/C++20 多分支兼容
- *   逻辑（SERIALIZE_CPPXX 宏），改动风险高且会污染其跨版本兼容承诺。
- *   新开 data_stream.h 只吃本库基线 C++17，边界干净。
+ *   standalone/serialize.h 是独立单文件实现，带 C++03/C++14/C++17/C++20
+ *   多分支兼容逻辑（SERIALIZE_CPPXX 宏），改动风险高且会污染其跨版本
+ *   兼容承诺。yypack_data_stream.h 只吃本库基线 C++17，边界干净。
  *
  * 字节序：默认 BigEndian（与 QDataStream 默认一致，便于移植既有协议代码），
  *   可用 setByteOrder() 切到 LittleEndian。定长整数一律按固定宽度存储，
@@ -39,12 +39,12 @@
  *   map、unordered_map、array、pair、tuple、optional、variant，
  *   以及嵌套组合（如 vector<map<string, vector<int>>>）。
  *
- * 自定义结构体支持（与 member_reflect.h 协同）：
- *   用 XPACK_EXT_STR( Type, m1, m2, ... ) 在类外声明成员后，write / read
+ * 自定义结构体支持（与 yypack_reflect.h 协同）：
+ *   用 YY_PACK_REFLECT( Type, m1, m2, ... ) 在类外声明成员后，write / read
  *   自动按成员顺序序列化（成员指针反射，无需手写逐成员读写）。
  *   - 嵌套反射结构体自动递归；C 数组成员按 uint32 长度前缀 + 逐元素处理；
- *   - 与 struct_out_str.h 的 STR_STRU 可读打印共用同一份成员声明；
- *   - 与 serialize.h 的 XSER_OUT 互不相干：serialize.h 完全独立可移植，
+ *   - 与 yypack_struct_str.h 的 YY_STRUCT_STR 可读打印共用同一份成员声明；
+ *   - 与 standalone/serialize.h 的 XSER_OUT 互不相干：其完全独立可移植，
  *     其声明不驱动 DataStream（两套宏请勿混用于同一类型）。
  ************************************************************************/
 #pragma once
@@ -68,7 +68,7 @@
 #include <vector>
 
 #include "yy/global_macro.h"
-#include "yy/member_reflect.h"
+#include "yy/yypack_reflect.h"
 
 namespace yy {
 
@@ -855,7 +855,7 @@ public:
      * @remarks
      * 支持：布尔、定长整数、浮点、string、vector/list/deque/set/
      *   unordered_set/map/unordered_map/array/pair/tuple/optional/variant，
-     *   以及它们的任意嵌套组合；用 XPACK_EXT_STR 声明过成员反射的
+     *   以及它们的任意嵌套组合；用 YY_PACK_REFLECT 声明过成员反射的
      *   自定义结构体也自动支持（按成员顺序，嵌套递归）。
      ************************************************************************/
     template <typename T>
@@ -1043,11 +1043,11 @@ public:
                 value );
             return ok;
         }
-        else if constexpr ( is_xpack_struct<U>::value )
+        else if constexpr ( is_yyreflect_struct<U>::value )
         {
-            // 自定义结构体：按 XPackTraits 成员顺序逐个写入（嵌套反射
+            // 自定义结构体：按 YYReflectTraits 成员顺序逐个写入（嵌套反射
             // 结构体递归走本函数；C 数组成员见 writeFieldValue）
-            const auto fields = XPackTraits<U>::fields();
+            const auto fields = YYReflectTraits<U>::fields();
             bool ok = true;
             std::apply(
                 [ &ok, this, &value ]( const auto&... f ) {
@@ -1073,7 +1073,7 @@ public:
      * @remarks
      * - 读取容器前会先读长度前缀；长度超过 maxElementCount() 判为非法。
      * - vector 的元素类型须可默认构造（resize 的要求）。
-     * - 用 XPACK_EXT_STR 声明过成员反射的自定义结构体按成员顺序读回
+     * - 用 YY_PACK_REFLECT 声明过成员反射的自定义结构体按成员顺序读回
      *   （与 write 的成员顺序一致）。
      ************************************************************************/
     template <typename T>
@@ -1353,11 +1353,11 @@ public:
             }
             return readVariantAt( value, index );
         }
-        else if constexpr ( is_xpack_struct<U>::value )
+        else if constexpr ( is_yyreflect_struct<U>::value )
         {
-            // 自定义结构体：按 XPackTraits 成员顺序逐个读回（与 write
+            // 自定义结构体：按 YYReflectTraits 成员顺序逐个读回（与 write
             // 的成员顺序一致；C 数组成员见 readFieldValue）
-            const auto fields = XPackTraits<U>::fields();
+            const auto fields = YYReflectTraits<U>::fields();
             bool ok = true;
             std::apply(
                 [ &ok, this, &value ]( const auto&... f ) {

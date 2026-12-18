@@ -11,8 +11,8 @@ project(
   LANGUAGES CXX)
 
 # 本工程三端（QNX GCC 8.3 / Android clang 18 / PC GCC 13）统一 C++17。
-# C++20 专属代码（struct_out_str.h 的 concepts/format）用 YY_HAS_CXX20 宏隔离，
-# 需要时可在支持 C++20 的独立构建里打开 -DCMAKE_CXX_STANDARD=20。
+# 主目录新增头全部纯 C++17 实现；standalone/ 下的独立单文件头保留各自
+# 原有的多标准兼容逻辑。
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # set(CMAKE_CXX_EXTENSIONS OFF)

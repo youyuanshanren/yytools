@@ -7,10 +7,8 @@ cmake_minimum_required(VERSION 3.14)
 # Include directories
 set(DEMO_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/../libyytools/include)
 
-# demo 与库保持同一 C++ 标准基线（C++17）。C++20 专属代码
-# （serialize.h 的 concepts dispatch、struct_out_str.h 的 std::format）
-# 均由头文件内的 SERIALIZE_CPP20 / YY_HAS_CXX20 宏隔离，C++17 下走
-# fallback 分支，不影响 demo 编译。
+# demo 与库保持同一 C++ 标准基线（C++17）。主目录新增头全部纯 C++17
+# 实现；standalone/ 下的独立单文件头保留各自原有的多标准兼容逻辑。
 set(COMMON_COMPILE_FEATURES cxx_std_17)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

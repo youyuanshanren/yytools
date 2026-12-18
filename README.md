@@ -13,7 +13,7 @@
 #### 特性
 
 - **跨平台**：同一套 API，Windows 与 Linux/Android 自动切换底层实现（共享内存、FIFO、线程 ID、进程路径、文件监听等）。
-- **C++17 基线**：全工程统一 C++17（QNX 7.1 libc++8 / Android NDK / MSVC 均可编译）；C++20 专属代码（`struct_out_str.h` 的 concepts + `std::format`）用 `YY_HAS_CXX20` 宏隔离，C++17 下自动退化为兼容实现。
+- **C++17 基线**：全工程统一 C++17（QNX 7.1 libc++8 / Android NDK / MSVC 均可编译）；主目录新增的 `yypack_*` 头全部为纯 C++17 实现，`standalone/` 下保存可独立拷贝使用的多标准兼容单文件头。
 - **零第三方依赖**：仅内置 nlohmann/json（MIT，单头文件）一个第三方组件；加密（AES）、哈希、CSV、缓存、限流等全部自研实现。
 - **不依赖 std::filesystem**：文件系统能力基于 POSIX / WinAPI 原生 API 实现，以兼容 QNX libc++8。
 - **Pimpl 风格**：头文件稳定、二进制兼容；对外接口与实现解耦。
@@ -48,8 +48,14 @@ yytools/
 │   │   ├── cmd_line.h          # 命令行参数解析
 │   │   ├── csv.h               # CSV 读写（引号/转义/字段内换行）
 │   │   ├── daemon.h            # 守护进程化（double-fork + pidfile）
-│   │   ├── data_stream.h      # 二进制数据流（类 QDataStream：流式读写 + 字节序 + 版本）
-│   │   ├── member_reflect.h    # 结构体成员反射（XPACK_EXT_STR → 成员指针元数据，data_stream / struct_out_str 共用）
+│   │   ├── yypack_reflect.h    # 结构体成员反射（YY_PACK_REFLECT → YYReflectTraits，C++17）
+│   │   ├── yypack_data_stream.h # 流式二进制序列化（类 QDataStream：读写 + 字节序 + 版本）
+│   │   ├── yypack_struct_str.h # 结构体 → 可读字符串（C++17，YY_STRUCT_STR / yy::structToStr）
+│   │   ├── yypack_json.h       # JSON 编解码入口（YY_PACK_JSON + yypack::json_pack）
+│   │   ├── yypack/             # yypack 内部实现头（非直接引用，统一 yypack_ 前缀）
+│   │   ├── standalone/         # 独立单文件头（可单独拷贝，多 C++ 标准兼容）
+│   │   │   ├── serialize.h     # 独立版通用序列化（原 serialize.h）
+│   │   │   └── struct_out_str.h # 独立版结构体打印（原 struct_out_str.h）
 │   │   ├── datatime.h          # 日期时间 / 时间戳
 │   │   ├── debug_log.h         # 分级日志（控制台 + 文件）
 │   │   ├── double_buffer.h     # 双缓冲（不丢帧的读写交接，与 triple_buffer 语义互补）
@@ -83,14 +89,12 @@ yytools/
 │   │   ├── rate_limit.h        # 令牌桶限流器（纯头模板）
 │   │   ├── save_file.h         # 原子写文件（临时文件 + rename）
 │   │   ├── scope_guard.h       # 作用域守卫 / defer
-│   │   ├── serialize.h         # 序列化（类 xpack 风格，支持 C++03~C++20）
 │   │   ├── settings.h          # INI 配置读写（QSettings 风格）
 │   │   ├── share_memory.h      # 共享内存（POSIX / SysV / 匿名 / DMA / fd 传递）
 │   │   ├── signal_slot.h       # 信号槽（Direct / Queued / BlockingQueued / Auto）
 │   │   ├── stop_watch.h        # 计时器（RAII 作用域计时）
 │   │   ├── stream_buffer.h     # 流式缓冲（固定槽位 + 双水位流控的生产者/消费者）
 │   │   ├── string.h            # 字符串工具（分割、路径、转义等）
-│   │   ├── struct_out_str.h    # 结构体 → 字符串（XPACK_EXT_STR，C++20 专属）
 │   │   ├── sync.h              # 读写锁 ReadWriteLock / 计数信号量 Semaphore
 │   │   ├── sys_info.h          # 内存信息 / 磁盘空间 / 标准路径定位 / 平台标识 SysInfo
 │   │   ├── task_thread_pool.h  # 任务线程池
@@ -343,17 +347,60 @@ int main( int argc, const char** argv )
   `shellEscape(str, ShellFlavor::Windows)`：cmd.exe 双引号包裹，`"` → `\"`、`%` → `%%`
 - 转义只处理注入语义，与 `encoding.h` 的"字符集转码"是两件事，互不替代
 
-### 11. 序列化 `serialize.h`
+### 11. 结构体反射与 JSON 编解码（`yypack_json.h`）
 
-- 类 `xpack` 风格，支持结构体 ↔ 字符串 / JSON / XML 等
-- 自动检测编译器版本，兼容 C++03 / C++14 / C++17 / C++20
+基于 nlohmann/json 的类外声明式 JSON 编解码；反射声明 `YY_PACK_REFLECT` 同时供 DataStream、结构体打印与 JSON 共用。
 
-### 12. 结构体打印 `XPACK_EXT_STR`（`struct_out_str.h`）
+```cpp
+#include "yy/yypack_json.h"
 
-一行宏把任意结构体转成可读字符串，支持嵌套结构、数组、第三方结构体。
-成员声明定义在 `member_reflect.h`（C++17 反射），与 `data_stream.h`
-的 `DataStream::write / read` 共用同一份 `XPACK_EXT_STR` 声明——声明
-一次，即可打印（C++20）也可流式序列化（C++17）。
+struct DeviceConfig
+{
+    int              id;
+    std::string      name;
+    std::string      serial;
+    std::vector<int> channels;
+};
+
+YY_PACK_REFLECT( DeviceConfig, id, name, serial, channels );
+YY_PACK_JSON( DeviceConfig,
+              X(F(OE), name),       // 空字符串省略
+              M(serial),            // 缺失则抛异常
+              X(F(SL), channels) ); // pretty 时数组单行
+
+DeviceConfig cfg { 1, "cam0", "SN-ABC", { 1, 2, 3 } };
+std::string text = yypack::json_pack::encode( cfg, 4, ' ' ); // 4 空格缩进
+
+DeviceConfig out;
+std::string  err;
+bool ok = yypack::json_pack::decode( text, out, &err );      // 非抛式：false + err
+```
+
+- `yypack_reflect.h`：`YY_PACK_REFLECT(Type, m1, ...)` 在结构体外声明最多 30 个成员，生成 `yy::YYReflectTraits<T>`；
+- `yypack_json.h`：`YY_PACK_JSON(Type, ...)` 支持 `O / M / X / A / AF / I / B / C / E` 分组，FLAG 支持 `OE / M / EN / SL`；也支持第三方结构体（如 `timeval`）类外声明；
+- 与 `YY_PACK_REFLECT` 同时声明时，JSON 自动吸收 `YY_PACK_REFLECT` 中未显式列出的成员（按默认 `O(成员)` 处理）；
+- 便捷 API：`yypack::json_pack::encode(val, indentCount = -1, indentChar = ' ')`、`decode(text, val, &err)`、`decode_file(file, val, &err)`；
+- 独立版通用序列化位于 `standalone/serialize.h`（原 `serialize.h`，保持 C++03~C++20 多标准兼容与单文件独立）。
+
+### 12. 结构体打印（`yypack_struct_str.h`）
+
+纯 C++17 实现，依赖 `YY_PACK_REFLECT` 元数据，不再需要 concepts / `std::format`：
+
+```cpp
+#include "yy/yypack_reflect.h"
+#include "yy/yypack_struct_str.h"
+
+struct Person { int id; std::string name; float score; };
+YY_PACK_REFLECT( Person, id, name, score );
+
+Person p { 1, "John Doe", 95.5F };
+std::string txt;
+YY_STRUCT_STR( p, txt );                       // 等价于 yy::structToStr(p, "p")
+std::string txt2 = yy::structToStr( p, "p" );
+```
+
+- 支持嵌套结构体、结构体数组、C 数值数组与第三方结构体；浮点标量固定 4 位小数，char 按整数输出；
+- 独立版打印工具位于 `standalone/struct_out_str.h`（原 `struct_out_str.h`，保持原兼容行为：C++20 完整输出，C++17 no-op）。
 
 ### 13. 多叉树 `TreeNode<Key, Value>`（`tree.h`）
 
@@ -926,7 +973,7 @@ yy::SysInfo::buildAbi();               // "linux-gnu" / "windows-msvc"
 - 补的是库内原本完全空白的「平台身份」信息（原有 `os.h` / `sys_info.h` 给的是资源数值）。
 - Linux 读 `/etc/os-release`；Android 用编译期 API 级别；Windows 读注册表 `MachineGuid`。
 
-### 39. 二进制数据流（`data_stream.h`）
+### 39. 二进制数据流（`yypack_data_stream.h`）
 
 ```cpp
 yy::DataStream ds;
@@ -943,13 +990,13 @@ in.readHeader();
 in >> name >> id >> score >> v >> m; // 按序读回
 ```
 
-- **与 `yy::serialize` 定位不同**：`serialize.h` 是**对象级**（一次一个结构体 → JSON/XML/二进制包）；
-  `data_stream.h` 是**流级**（一条字节流连续写读多个对象，带字节序与版本）。
+- **与 `standalone/serialize.h` 定位不同**：`serialize.h` 是**对象级**（一次一个结构体 → JSON/XML/二进制包）；
+  `yypack_data_stream.h` 是**流级**（一条字节流连续写读多个对象，带字节序与版本）。
 - 覆盖 `vector`（含 `vector<bool>`）/ `list` / `deque` / `set` / `unordered_*` / `map` /
   `array` / `pair` / `tuple` / `optional` / `variant` 及任意嵌套组合。
-- **自定义结构体**：用 `XPACK_EXT_STR( Type, m1, m2, ... )`（`member_reflect.h`）
+- **自定义结构体**：用 `YY_PACK_REFLECT( Type, m1, m2, ... )`（`yypack_reflect.h`）
   在类外声明成员后，`write` / `read` 自动按成员顺序序列化——嵌套反射结构体
-  递归、C 数组成员带长度前缀；与 `struct_out_str.h` 的可读打印共用同一份声明。
+  递归、C 数组成员带长度前缀；与 `yypack_struct_str.h` 的可读打印及 JSON 共用同一份声明。
 - 默认**大端**（与 QDataStream 一致）；读取容器长度前缀有 `maxElementCount` 上限防御伪造数据。
 
 ### 40. 文件对象 / 文件信息（`file.h`）

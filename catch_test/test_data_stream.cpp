@@ -24,7 +24,7 @@
 #include <variant>
 #include <vector>
 
-#include "yy/data_stream.h"
+#include "yy/yypack_data_stream.h"
 
 #include "catch.hpp"
 

@@ -15,7 +15,7 @@
 #include <string>
 
 #include "yy/library_guard.h"
-#include "yy/struct_out_str.h"
+#include "yy/standalone/struct_out_str.h"
 
 struct Person
 {
