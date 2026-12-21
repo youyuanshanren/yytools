@@ -3,17 +3,36 @@
  *            All rights reserved.
  * **********************************************************************
  * @brief   结构体成员反射（C++17）：YY_PACK_REFLECT 类外声明成员列表，
- *          生成 yy::YYReflectTraits 元数据（成员名 + 成员指针 tuple），
- *          同一份声明供多个模块复用：
- *            yypack_data_stream.h —— DataStream::write / read 自动序列化；
- *            yypack_struct_str.h  —— YY_STRUCT_STR 可读打印；
- *            yypack_json.h        —— JSON 自动吸收未显式声明成员。
+ *          生成 yy::YYReflectTraits 元数据（成员名 + 成员指针 tuple）
  * @file    yypack_reflect.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2026-12-11
  * **********************************************************************
  * @remarks
+ * **本头已降级为兼容层，新代码不再推荐使用 YY_PACK_REFLECT。**
+ *
+ * 宏族重构后，各用途有各自的类型级宏，每个宏对结构体定义一次即满足
+ * 对应功能，无需先声明反射：
+ *
+ *   | 用途                     | 宏                | 头文件                |
+ *   |--------------------------|-------------------|-----------------------|
+ *   | JSON 互转（可衍生 XML）  | YY_PACK_JSON      | yy/yypack_json.h      |
+ *   | 结构体 → 字符串          | YY_PACK_TEXT      | yy/yypack_text.h      |
+ *   | 重载 operator<<          | YY_PACK_PRINT     | yy/yypack_print.h     |
+ *   | 指定内存区二进制读写     | YY_PACK_BUFFER    | yy/yypack_buffer.h    |
+ *   | 流式二进制序列化         | YY_PACK_STREAM    | yy/yypack_stream.h    |
+ *
+ * 各族的分组语法互相独立：JSON 族的 FLAG（OE / EN / M / SL）、M / A / I / B
+ * 等修饰**只在 JSON 族内有效**，其它族不识别。各族元数据容器彼此独立，
+ * 修饰语义不会外溢。
+ *
+ * YY_PACK_REFLECT 的保留用途（仍然可用，行为不变）：
+ * - yy::structToStr / YY_STRUCT_STR 的成员来源；
+ * - yy::DataStream 对「未声明 STREAM 族」类型的自动序列化（旧路径）；
+ * - JSON 族对「未显式声明成员」的自动吸收。
+ *
+ * 细节：
  * - YY_PACK_REFLECT( Type, member1, member2, ... )：在结构体**外部**声明
  *   参与反射的成员（最多 30 个），生成 yy::YYReflectTraits<Type> 特化：
  *   fields() 返回 (成员名, 成员指针) 组成的 tuple，structName() 返回
@@ -25,7 +44,14 @@
  * - 注意：与 standalone/serialize.h 的 XSER_OUT 是两套独立机制。
  *   standalone/serialize.h 为独立单文件实现（C++03 兼容），其成员声明
  *   不能驱动 DataStream/JSON；需要让 DataStream 支持自定义结构体时，
- *   用本头的 YY_PACK_REFLECT 声明。
+ *   用本头的 YY_PACK_REFLECT 声明，或改用 YY_PACK_STREAM。
+ *
+ * 迁移示例：
+ *   // 旧：JSON 需要两行，且第二行只能写「差异」
+ *   YY_PACK_REFLECT( DeviceConfig, id, name, channels );
+ *   YY_PACK_JSON( DeviceConfig, X(F(OE), name), X(F(SL), channels) );
+ *   // 新：一行，列全字段
+ *   YY_PACK_JSON( DeviceConfig, O(id), X(F(OE), name), X(F(SL), channels) );
  *
  * 使用示例：
  *   #include "yy/yypack_data_stream.h"

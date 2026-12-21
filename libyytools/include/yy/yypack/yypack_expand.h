@@ -1,27 +1,42 @@
-/*
-* Copyright (C) 2021 Duowan Inc. All rights reserved.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*    http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing,
-* software distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-// 基于 xpack（Apache-2.0, Copyright 2021 Duowan Inc.）适配为 yypack：
-// 宏前缀统一为 YY_PACK_，仅保留 99 参数 L1/L2 展开基础设施。
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   yypack 宏参数展开基础设施：L1 / L2 两级展开，支持最多 99 个参数
+ * @file    yypack_expand.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-18
+ * **********************************************************************
+ * @remarks
+ * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
+ * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ *
+ *   Copyright (C) 2021 Duowan Inc. All rights reserved.
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *       http://www.apache.org/licenses/LICENSE-2.0
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ * 移植改动：
+ * - 宏前缀由 XPACK_ 统一改为 YY_PACK_；
+ * - 仅保留 99 参数的 L1 / L2 展开基础设施，删除 XML / BSON 专用分支；
+ * - MSVC 预处理器不展开 __VA_ARGS__ 的兼容处理沿用原实现
+ *   （先消费再展开，详见本文件 YY_PACK_N / YY_PACK_N2 上方注释）；
+ * - 命名空间与宏命名同步改为 yypack / YY_PACK_。
+ ************************************************************************/
 
 
 #ifndef YY_YYPACK_EXPAND_H
 #define YY_YYPACK_EXPAND_H
 
 
-// expand macro depend on parameters number
+// 依据实参个数选择对应的展开层级
 #define YY_PACK_COUNT(LEVEL, ACTION,  _99,_98,_97,_96,_95,_94,_93,_92,_91,_90,_89,_88,_87,_86,_85,_84,_83,_82,_81,_80,_79,_78,_77,_76,_75,_74,_73,_72,_71,_70,_69,_68,_67,_66,_65,_64,_63,_62,_61,_60,_59,_58,_57,_56,_55,_54,_53,_52,_51,_50,_49,_48,_47,_46,_45,_44,_43,_42,_41,_40,_39,_38,_37,_36,_35,_34,_33,_32,_31,_30,_29,_28,_27,_26,_25,_24,_23,_22,_21,_20,_19,_18,_17,_16,_15,_14,_13,_12,_11,_10,_9,_8,_7,_6,_5,_4,_3,_2,_1,N,...) LEVEL##N
 #define YY_PACK_EXPAND(...) __VA_ARGS__
 
@@ -235,7 +250,7 @@
 #define YY_PACK_L2_99(ACT, ARG, M,...)  YY_PACK_L2_DEF(ACT, ARG, M)     YY_PACK_L2_98(ACT, ARG, __VA_ARGS__)
 
 
-// two para every time. for alias
+// 每两个参数一组，用于别名（成员名 + 别名）场景
 #define YY_PACK_L2_2_DEF(ACT, ARG, M, NAME)     ACT(ARG, M, NAME)
 #define YY_PACK_L2_2_2(ACT, ARG, M, NAME)      YY_PACK_L2_2_DEF(ACT, ARG, M, NAME)
 #define YY_PACK_L2_2_4(ACT, ARG, M, NAME,...)  YY_PACK_L2_2_DEF(ACT, ARG, M, NAME)     YY_PACK_L2_2_2(ACT,ARG, __VA_ARGS__)
@@ -264,8 +279,9 @@
 #define YY_PACK_L2_2_50(ACT, ARG,M, NAME,...)  YY_PACK_L2_2_DEF(ACT, ARG, M, NAME)     YY_PACK_L2_2_48(ACT, ARG,__VA_ARGS__)
 
 #else // msvc
-// thx https://stackoverflow.com/questions/5134523/msvc-doesnt-expand-va-args-correctly
-// in MSVC's preprocessor, __VA_ARGS__ is treat as a normal parameter, so it will expand at last, and in gcc, it's expand at first. so we need expand it first
+// 参见 https://stackoverflow.com/questions/5134523/msvc-doesnt-expand-va-args-correctly
+// MSVC 预处理器把 __VA_ARGS__ 当作普通参数、最后才展开，gcc 则先展开，
+// 故此处需先消费再展开
 #define YY_PACK_N(LEVEL, ACTION, ...)  YY_PACK_EXPAND(YY_PACK_COUNT(LEVEL, ACTION, __VA_ARGS__,_99,_98,_97,_96,_95,_94,_93,_92,_91,_90,_89,_88,_87,_86,_85,_84,_83,_82,_81,_80,_79,_78,_77,_76,_75,_74,_73,_72,_71,_70,_69,_68,_67,_66,_65,_64,_63,_62,_61,_60,_59,_58,_57,_56,_55,_54,_53,_52,_51,_50,_49,_48,_47,_46,_45,_44,_43,_42,_41,_40,_39,_38,_37,_36,_35,_34,_33,_32,_31,_30,_29,_28,_27,_26,_25,_24,_23,_22,_21,_20,_19,_18,_17,_16,_15,_14,_13,_12,_11,_10,_9,_8,_7,_6,_5,_4,_3,_2,_1)) YY_PACK_EXPAND((ACTION, __VA_ARGS__))
 
 #define YY_PACK_N2(LEVEL, ACTION, ARG, ...) YY_PACK_EXPAND(YY_PACK_COUNT(LEVEL, ACTION, __VA_ARGS__,_99,_98,_97,_96,_95,_94,_93,_92,_91,_90,_89,_88,_87,_86,_85,_84,_83,_82,_81,_80,_79,_78,_77,_76,_75,_74,_73,_72,_71,_70,_69,_68,_67,_66,_65,_64,_63,_62,_61,_60,_59,_58,_57,_56,_55,_54,_53,_52,_51,_50,_49,_48,_47,_46,_45,_44,_43,_42,_41,_40,_39,_38,_37,_36,_35,_34,_33,_32,_31,_30,_29,_28,_27,_26,_25,_24,_23,_22,_21,_20,_19,_18,_17,_16,_15,_14,_13,_12,_11,_10,_9,_8,_7,_6,_5,_4,_3,_2,_1)) YY_PACK_EXPAND((ACTION, ARG, __VA_ARGS__))
@@ -472,7 +488,7 @@
 #define YY_PACK_L2_98(ACT, ARG, M,...)  YY_PACK_L2_DEF(ACT, ARG, M)     YY_PACK_L2_97 YY_PACK_EXPAND((ACT, ARG, __VA_ARGS__))
 #define YY_PACK_L2_99(ACT, ARG, M,...)  YY_PACK_L2_DEF(ACT, ARG, M)     YY_PACK_L2_98 YY_PACK_EXPAND((ACT, ARG, __VA_ARGS__))
 
-// two para every time. for alias
+// 每两个参数一组，用于别名（成员名 + 别名）场景
 #define YY_PACK_L2_2_DEF(ACT, ARG, M, NAME)     ACT(ARG, M, NAME)
 #define YY_PACK_L2_2_2(ACT, ARG, M, NAME)       YY_PACK_L2_2_DEF(ACT, ARG, M, NAME)
 #define YY_PACK_L2_2_4(ACT, ARG, M, NAME,...)   YY_PACK_L2_2_DEF(ACT, ARG, M, NAME)     YY_PACK_L2_2_2 YY_PACK_EXPAND((ACT, ARG, __VA_ARGS__))

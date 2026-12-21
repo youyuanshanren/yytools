@@ -227,6 +227,10 @@ install(DIRECTORY include/yy DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 # json.h 为纯头文件适配层，安装时需连带第三方单头文件，消费端才能 include
 install(DIRECTORY ../third_party/nlohmann/nlohmann
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+# 第三方许可文本随包分发：MIT（nlohmann/json）与 Apache-2.0（yypack/ 移植自 xpack）
+install(FILES ../third_party/nlohmann/LICENSE.MIT
+        ../third_party/xpack/LICENSE
+        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/licenses/yytools)
 install(FILES src/crash_exit.h src/debug_log_save.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/yy)
 

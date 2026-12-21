@@ -14,7 +14,7 @@
 
 - **跨平台**：同一套 API，Windows 与 Linux/Android 自动切换底层实现（共享内存、FIFO、线程 ID、进程路径、文件监听等）。
 - **C++17 基线**：全工程统一 C++17（QNX 7.1 libc++8 / Android NDK / MSVC 均可编译）；主目录新增的 `yypack_*` 头全部为纯 C++17 实现，`standalone/` 下保存可独立拷贝使用的多标准兼容单文件头。
-- **零第三方依赖**：仅内置 nlohmann/json（MIT，单头文件）一个第三方组件；加密（AES）、哈希、CSV、缓存、限流等全部自研实现。
+- **第三方依赖仅 2 个**：nlohmann/json（MIT，单头文件，内置）+ xpack（Apache-2.0，单头文件，移植改名为 `yypack/`）；加密（AES）、哈希、CSV、缓存、限流等全部自研实现。
 - **不依赖 std::filesystem**：文件系统能力基于 POSIX / WinAPI 原生 API 实现，以兼容 QNX libc++8。
 - **Pimpl 风格**：头文件稳定、二进制兼容；对外接口与实现解耦。
 - **异步日志 + 文件轮转**：独立的日志线程，支持按大小/日期/序号轮转，支持控制台彩色输出。
@@ -48,11 +48,16 @@ yytools/
 │   │   ├── cmd_line.h          # 命令行参数解析
 │   │   ├── csv.h               # CSV 读写（引号/转义/字段内换行）
 │   │   ├── daemon.h            # 守护进程化（double-fork + pidfile）
-│   │   ├── yypack_reflect.h    # 结构体成员反射（YY_PACK_REFLECT → YYReflectTraits，C++17）
+│   │   ├── yypack_fields.h     # 序列化宏族共享底层（字段描述符 / 遍历 / 宏展开基础设施）
+│   │   ├── yypack_reflect.h    # 结构体成员反射（YY_PACK_REFLECT → YYReflectTraits，兼容层）
 │   │   ├── yypack_data_stream.h # 流式二进制序列化（类 QDataStream：读写 + 字节序 + 版本）
 │   │   ├── yypack_struct_str.h # 结构体 → 可读字符串（C++17，YY_STRUCT_STR / yy::structToStr）
+│   │   ├── yypack_text.h       # TEXT 族：结构体 → 字符串（YY_PACK_TEXT / yy::text::toString）
+│   │   ├── yypack_print.h      # PRINT 族：重载 operator<<（YY_PACK_PRINT）
+│   │   ├── yypack_buffer.h     # BUFFER 族：指定内存区二进制读写（YY_PACK_BUFFER / yy::buffer::*）
+│   │   ├── yypack_stream.h     # STREAM 族：流式二进制序列化（YY_PACK_STREAM）
 │   │   ├── yypack_json.h       # JSON 编解码入口（YY_PACK_JSON + yypack::json_pack）
-│   │   ├── yypack/             # yypack 内部实现头（非直接引用，统一 yypack_ 前缀）
+│   │   ├── yypack/             # yypack 内部实现头（非直接引用，统一 yypack_ 前缀；移植自 xpack，Apache-2.0）
 │   │   ├── standalone/         # 独立单文件头（可单独拷贝，多 C++ 标准兼容）
 │   │   │   ├── debug_simple.h  # 独立版轻量级调试打印（线程 ID 已内联）
 │   │   │   ├── serialize.h     # 独立版通用序列化（原 serialize.h）
@@ -146,10 +151,12 @@ yytools/
 │   │   └── version.cpp
 │   └── platform/qnx/qnx_gpp_fix.h     # QNX <yvals.h> _C2 宏冲突修复
 │
-├── third_party/                # 第三方源码（仅 nlohmann/json，MIT）
-│   └── nlohmann/
-│       ├── LICENSE.MIT
-│       └── nlohmann/json.hpp
+├── third_party/                # 第三方源码与许可声明
+│   ├── nlohmann/               # nlohmann/json（MIT）
+│   │   ├── LICENSE.MIT
+│   │   └── nlohmann/json.hpp
+│   └── xpack/                  # xpack（Apache-2.0）：仅许可文本，源码已移植入 include/yy/yypack/
+│       └── LICENSE
 │
 ├── catch_test/                 # 单元测试（Catch2，单头文件，编译较慢）
 │   ├── catch/catch.hpp         # Catch2 单头文件
@@ -349,9 +356,29 @@ int main( int argc, const char** argv )
   `shellEscape(str, ShellFlavor::Windows)`：cmd.exe 双引号包裹，`"` → `\"`、`%` → `%%`
 - 转义只处理注入语义，与 `encoding.h` 的"字符集转码"是两件事，互不替代
 
-### 11. 结构体反射与 JSON 编解码（`yypack_json.h`）
+### 11. 结构体序列化宏族（按用途分族，每个宏定义一次）
 
-基于 nlohmann/json 的类外声明式 JSON 编解码；反射声明 `YY_PACK_REFLECT` 同时供 DataStream、结构体打印与 JSON 共用。
+结构体序列化能力按**用途**划分成若干族，**每族一个宏，每个宏对结构体定义一次**即满足该用途；各族元数据彼此独立，修饰语义互不外溢。
+
+| 族 | 基础宏 | MEMBER 宏 | 用途 | 头文件 |
+|---|---|---|---|---|
+| JSON | `YY_PACK_JSON` | — | JSON 互转（可衍生 XML / YAML） | `yy/yypack_json.h` |
+| TEXT | `YY_PACK_TEXT` | `YY_PACK_TEXT_MEMBER` | 结构体 → 字符串（供代码生成器） | `yy/yypack_text.h` |
+| PRINT | `YY_PACK_PRINT` | `YY_PACK_PRINT_MEMBER` | 重载 `operator<<`，`std::cout << obj` | `yy/yypack_print.h` |
+| BUFFER | `YY_PACK_BUFFER` | `YY_PACK_BUFFER_MEMBER` | 指定内存区二进制写入 / 读取解析 | `yy/yypack_buffer.h` |
+| STREAM | `YY_PACK_STREAM` | `YY_PACK_STREAM_MEMBER` | 流式二进制序列化（可落文件） | `yy/yypack_stream.h` |
+
+非 JSON 族每族提供**两个二选一**的宏，生成完全相同的 traits（同一类型只能用其中一个）：
+
+```cpp
+// 基础宏：全部成员常规，裸写成员名
+YY_PACK_PRINT( DeviceConfig, id, name, channels );
+
+// MEMBER 宏：需要成员级自定义，必须列全全部成员
+YY_PACK_PRINT_MEMBER( DeviceConfig,
+                      C( fmtPrice, price ),   // 定制的写 C 组
+                      O( id, name, channels ) );  // 其余写 O 组
+```
 
 ```cpp
 #include "yy/yypack_json.h"
@@ -364,8 +391,9 @@ struct DeviceConfig
     std::vector<int> channels;
 };
 
-YY_PACK_REFLECT( DeviceConfig, id, name, serial, channels );
+// 一次声明：JSON 编解码（不依赖 YY_PACK_REFLECT）
 YY_PACK_JSON( DeviceConfig,
+              O(id),
               X(F(OE), name),       // 空字符串省略
               M(serial),            // 缺失则抛异常
               X(F(SL), channels) ); // pretty 时数组单行
@@ -378,10 +406,15 @@ std::string  err;
 bool ok = yypack::json_pack::decode( text, out, &err );      // 非抛式：false + err
 ```
 
-- `yypack_reflect.h`：`YY_PACK_REFLECT(Type, m1, ...)` 在结构体外声明最多 30 个成员，生成 `yy::YYReflectTraits<T>`；
-- `yypack_json.h`：`YY_PACK_JSON(Type, ...)` 支持 `O / M / X / A / AF / I / B / C / E` 分组，FLAG 支持 `OE / M / EN / SL`；也支持第三方结构体（如 `timeval`）类外声明；
-- 与 `YY_PACK_REFLECT` 同时声明时，JSON 自动吸收 `YY_PACK_REFLECT` 中未显式列出的成员（按默认 `O(成员)` 处理）；
+- **各族分组语法互相独立**：JSON 族的 `O / M / X / A / AF / I / B / C / E` 与 FLAG（`OE / EN / M / SL`）**只在 JSON 族内有效**；TEXT / PRINT / BUFFER / STREAM 族的 MEMBER 宏只认自己的 `O(...)` 与 `C(...)`；
+- **第三方容器扩展**：`yy/yypack_fields.h` 提供 `YY_PACK_AS_SEQUENCE` / `YY_PACK_AS_ASSOC` / `YY_PACK_AS_TEXT` / `YY_PACK_AS_BYTES` 四个宏，把 Qt 的 `QList` / `QMap` / `QString` / `QByteArray` 等类容器接入序列化（yytools 本身不依赖 Qt，宏只生成 trait 特化）；
+- **各族的成员自定义处理**：TEXT / PRINT 族用 `C( func, member )`（`std::string func(const MemberType&, const char*)`）；BUFFER / STREAM 族用 `C( encFunc, decFunc, member )`（`bool func(yy::DataStream&, ...)`）；
+- JSON 族支持 `O / M / X / A / AF / I / B / C / E` 分组，FLAG 支持 `OE / M / EN / SL`；也支持第三方结构体（如 `timeval`）类外声明；
+- 若同时存在 `YY_PACK_REFLECT` 元数据，JSON 自动吸收其中未显式列出的成员（按默认 `O(成员)` 处理）；
 - 便捷 API：`yypack::json_pack::encode(val, indentCount = -1, indentChar = ' ')`、`decode(text, val, &err)`、`decode_file(file, val, &err)`；
+- 宏须在**全局命名空间**调用；嵌套结构体需各自声明对应族的宏；每族最多 30 个成员；
+- `YY_PACK_REFLECT` 已降级为兼容层（供 `yy::structToStr` / `DataStream` 旧路径使用），新代码不再推荐；
+- **完整用法见 [`docs/yypack宏使用指南.md`](docs/yypack宏使用指南.md)**；
 - 独立版通用序列化位于 `standalone/serialize.h`（原 `serialize.h`，保持 C++03~C++20 多标准兼容与单文件独立）。
 
 ### 12. 结构体打印（`yypack_struct_str.h`）
@@ -1190,6 +1223,7 @@ Copyright (c) 2023, Wang Yongliang (youyuanshanren@163.com)
 | 组件          | 版本    | 许可证 | 位置                                                                                            | 用途                                                   |
 | ------------- | ------- | ------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | nlohmann/json | v3.11.3 | MIT    | `third_party/nlohmann/nlohmann/json.hpp`（许可证全文见 `third_party/nlohmann/LICENSE.MIT`） | JSON 解析/生成，`include/yy/json.h` 为其非抛式适配层 |
+| xpack         | v1.0.6  | Apache-2.0 | `include/yy/yypack/`（许可证全文见 `third_party/xpack/LICENSE`） | JSON 编解码内核移植改名为 `yypack/`：宏展开、FLAG/别名、编解码器模板 |
 
 nlohmann/json 版权声明：
 
@@ -1207,6 +1241,24 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+```
+
+xpack 版权声明：
+
+```
+Copyright (C) 2021 Duowan Inc. All rights reserved.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
 ```
 
 ---

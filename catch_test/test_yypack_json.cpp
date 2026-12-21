@@ -519,3 +519,56 @@ TEST_CASE( "yypack json error paths" )
     CHECK_THROWS_AS( de.decode( std::string( "{bad" ), v ), std::runtime_error );
     CHECK_THROWS_AS( de.decode( std::string( "{\"id\":\"abc\"}" ), v ), std::runtime_error );
 }
+
+//=============================================================================
+// JSON 族独立性：YY_PACK_JSON 可独立使用（无需先声明反射）
+//=============================================================================
+
+struct TestJsonStandalone
+{
+    int         id;
+    std::string name;
+};
+// 只声明 JSON 族，不声明 YY_PACK_REFLECT
+YY_PACK_JSON( TestJsonStandalone, O(id), O(name) );
+
+struct TestJsonAbsorbBase
+{
+    int         id;
+    std::string serial;
+};
+// 声明了反射：JSON 里未显式写到的成员会被自动吸收
+YY_PACK_REFLECT( TestJsonAbsorbBase, id, serial );
+YY_PACK_JSON( TestJsonAbsorbBase, X(F(OE), serial) );
+
+TEST_CASE( "yypack json standalone without reflect" )
+{
+    // JSON 族宏独立可用：不需要 YY_PACK_REFLECT
+    TestJsonStandalone v { 5, "abc" };
+
+    const std::string text = yypack::json_pack::encode( v );
+    CHECK( text.find( "\"id\":5" ) != std::string::npos );
+    CHECK( text.find( "\"name\":\"abc\"" ) != std::string::npos );
+
+    TestJsonStandalone back {};
+    std::string err;
+    REQUIRE( yypack::json_pack::decode( text, back, &err ) );
+    CHECK( back.id == 5 );
+    CHECK( back.name == "abc" );
+}
+
+TEST_CASE( "yypack json absorb reflect members" )
+{
+    // 有反射元数据时，JSON 里未显式声明的成员会被自动吸收
+    TestJsonAbsorbBase v { 7, "sn-001" };
+
+    const std::string text = yypack::json_pack::encode( v );
+    CHECK( text.find( "\"id\":7" ) != std::string::npos );
+    CHECK( text.find( "sn-001" ) != std::string::npos );
+
+    TestJsonAbsorbBase back {};
+    std::string err;
+    REQUIRE( yypack::json_pack::decode( text, back, &err ) );
+    CHECK( back.id == 7 );
+    CHECK( back.serial == "sn-001" );
+}

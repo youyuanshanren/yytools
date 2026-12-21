@@ -1,19 +1,37 @@
-/*
-* Copyright (C) 2021 Duowan Inc. All rights reserved.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*    http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing,
-* software distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-// 基于 xpack 框架，适配为 yypack：traits 与 SFINAE 基础设施，移除类内 XPACK 标记路径。
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   yypack 类型特征与 SFINAE 基础设施
+ * @file    yypack_traits.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-18
+ * **********************************************************************
+ * @remarks
+ * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
+ * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ *
+ *   Copyright (C) 2021 Duowan Inc. All rights reserved.
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *       http://www.apache.org/licenses/LICENSE-2.0
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ * 移植改动：
+ * - 移除 xpack 的类内 XPACK 标记路径，只保留类外声明路径：
+ *   is_yypack_out<T> 由 YY_PACK_JSON 主宏全特化；
+ * - 保留类型级自定义标记 is_yypack_xtype 与节点类型标记
+ *   is_yypack_type_spec（后者预留给未来整棵树节点类型）；
+ * - yy_enable_if 改用不带 std::enable_if typedef 写法的简版，
+ *   位域成员取原始类型由 yy_bitfield_type 辅助分派；
+ * - 命名空间由 xpack 改为 yypack，宏前缀同步改为 YY_PACK_ / YYPACK_。
+ ************************************************************************/
 
 #ifndef YY_YYPACK_TRAITS_H
 #define YY_YYPACK_TRAITS_H

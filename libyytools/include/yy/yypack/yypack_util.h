@@ -1,19 +1,34 @@
-/*
-* Copyright (C) 2021 Duowan Inc. All rights reserved.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*    http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing,
-* software distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-// 基于 xpack 框架，适配为 yypack：工具函数（文件读取 / 分割 / 整数与字符串互转）。
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   yypack 通用工具：文件读取 / 字符串分割 / 数值与字符串互转
+ * @file    yypack_util.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-18
+ * **********************************************************************
+ * @remarks
+ * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
+ * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ *
+ *   Copyright (C) 2021 Duowan Inc. All rights reserved.
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *       http://www.apache.org/licenses/LICENSE-2.0
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ * 移植改动：
+ * - Util 提供文件读取（失败抛 std::runtime_error）、按单字符 / 按子串分割
+ *   （均支持最大分割次数 n）、整数与字符串互转等底层工具；
+ * - cmp_str 为 std::map<const char*, ...> 提供按内容比较的排序器；
+ * - 命名空间由 xpack 改为 yypack，宏前缀同步改为 YY_PACK_ / YYPACK_。
+ ************************************************************************/
 
 #ifndef YY_YYPACK_UTIL_H
 #define YY_YYPACK_UTIL_H

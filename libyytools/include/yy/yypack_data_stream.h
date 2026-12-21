@@ -53,6 +53,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fstream>
 #include <deque>
 #include <list>
 #include <map>
@@ -68,6 +69,7 @@
 #include <vector>
 
 #include "yy/global_macro.h"
+#include "yy/yypack_fields.h"
 #include "yy/yypack_reflect.h"
 
 namespace yy {
@@ -275,6 +277,61 @@ namespace data_stream_detail {
     struct IsStdVariant<std::variant<Args...>> : std::true_type
     {
     };
+
+    /************************************************************************
+     * @brief   容器是否提供 push_back（std 风格）
+     * @tparam  C 容器类型
+     ************************************************************************/
+    template <typename C, typename = void>
+    struct HasPushBack : std::false_type
+    {
+    };
+
+    template <typename C>
+    struct HasPushBack<
+        C,
+        std::void_t<decltype( std::declval<C&>().push_back(
+            std::declval<typename C::value_type>() ) )>> : std::true_type
+    {
+    };
+
+    /************************************************************************
+     * @brief   容器是否提供 append（Qt 风格）
+     * @tparam  C 容器类型
+     ************************************************************************/
+    template <typename C, typename = void>
+    struct HasAppend : std::false_type
+    {
+    };
+
+    template <typename C>
+    struct HasAppend<
+        C,
+        std::void_t<decltype( std::declval<C&>().append(
+            std::declval<typename C::value_type>() ) )>> : std::true_type
+    {
+    };
+
+    /************************************************************************
+     * @brief   向序列容器追加一个元素（兼容 push_back / append 两种风格）
+     * @param   c 容器引用
+     * @param   v 元素值
+     ************************************************************************
+     * @remarks
+     * std 系容器用 push_back，Qt 系容器用 append，两者通过 traits 探测。
+     ************************************************************************/
+    template <typename C, typename V>
+    inline void packSequenceAppend( C& c, V&& v )
+    {
+        if constexpr ( HasPushBack<C>::value )
+        {
+            c.push_back( std::forward<V>( v ) );
+        }
+        else
+        {
+            c.append( std::forward<V>( v ) );
+        }
+    }
 }  // namespace data_stream_detail
 
 /************************************************************************
@@ -301,13 +358,50 @@ public:
         WriteFailed,     ///< 写入失败
         InvalidData,     ///< 数据格式非法（如容器长度超限、variant 下标越界）
         NotReadable,     ///< 当前是写模式，不可读
-        NotWritable      ///< 当前是读模式，不可写
+        NotWritable,     ///< 当前是读模式，不可写
+        OpenFailed       ///< 文件打开 / 读取失败
     };
 
     /************************************************************************
      * @brief   构造写模式数据流
      * @date    2026-12-11
      **********************************************************************/
+    /************************************************************************
+     * @brief   二进制族上下文：决定嵌套成员按哪一族的元数据编解码
+     * @date    2026-12-21
+     **********************************************************************
+     * @remarks
+     * 同一个类型可以同时声明 BUFFER 族与 STREAM 族，两族元数据彼此独立，
+     * 成员顺序可以不同。本枚举用于把「当前正在按哪一族编解码」传递给
+     * 嵌套成员，保证嵌套结构体也用同一族的字段顺序。
+     ************************************************************************/
+    enum class BinaryFamily
+    {
+        None = 0,  ///< 未指定（顶层默认按 STREAM 族处理）
+        Buffer,    ///< BUFFER 族
+        Stream     ///< STREAM 族
+    };
+
+    /************************************************************************
+     * @brief   设置二进制族上下文
+     * @param   family 族
+     * @date    2026-12-21
+     ************************************************************************/
+    void setBinaryFamily( BinaryFamily family )
+    {
+        _family = family;
+    }
+
+    /************************************************************************
+     * @brief   获取当前二进制族上下文
+     * @return  BinaryFamily 族
+     * @date    2026-12-21
+     ************************************************************************/
+    BinaryFamily binaryFamily() const
+    {
+        return _family;
+    }
+
     DataStream() = default;
 
     /************************************************************************
@@ -319,6 +413,47 @@ public:
         : _buffer( std::move( data ) ), _readMode( true ) {}
 
     /************************************************************************
+     * @brief   构造写模式数据流，写入调用方提供的内存区域
+     * @param   mem      目标内存区
+     * @param   capacity 内存区字节数
+     * @date    2026-12-21
+     * **********************************************************************
+     * @remarks
+     * 与默认构造（内部自增长缓冲）的区别：数据**直接**写入调用方的内存区，
+     * 越界即失败（Status::WriteFailed），不做任何拷贝，也不会写坏内存区。
+     * 适合协议包 / 环形缓冲等「写进指定区域」的场景。
+     ************************************************************************/
+    static DataStream writeTo( void* mem, size_t capacity )
+    {
+        DataStream ds;
+        ds._external    = static_cast<uint8_t*>( mem );
+        ds._externalRO  = nullptr;
+        ds._capacity    = capacity;
+        return ds;
+    }
+
+    /************************************************************************
+     * @brief   构造读模式数据流，从外部只读内存区读取（不拷贝）
+     * @param   data  数据首地址
+     * @param   size  字节数
+     * @date    2026-12-21
+     * **********************************************************************
+     * @remarks
+     * 与 DataStream(const uint8_t*, size_t) 的区别：后者会拷贝一份数据，
+     * 本工厂函数直接引用调用方的内存区（零拷贝），读越界按剩余长度判定。
+     ************************************************************************/
+    static DataStream readFrom( const void* data, size_t size )
+    {
+        DataStream ds;
+        ds._buffer.clear();
+        ds._external   = nullptr;
+        ds._externalRO = static_cast<const uint8_t*>( data );
+        ds._capacity   = size;
+        ds._readMode   = true;
+        return ds;
+    }
+
+    /************************************************************************
      * @brief   构造读模式数据流（从字节数组）
      * @param   data 待读取的字节数据
      * @param   size 字节数
@@ -327,6 +462,18 @@ public:
         : _buffer( data, data + size ), _readMode( true ) {}
 
     DELETE_COPY( DataStream )
+
+    /************************************************************************
+     * @brief   移动构造（DataStream 含游标，移动后原对象不可用）
+     * @date    2026-12-21
+     ************************************************************************/
+    DataStream( DataStream&& ) = default;
+
+    /************************************************************************
+     * @brief   移动赋值
+     * @date    2026-12-21
+     ************************************************************************/
+    DataStream& operator=( DataStream&& ) = default;
 
     /************************************************************************
      * @brief   获取字节序
@@ -628,6 +775,18 @@ public:
         {
             return true;
         }
+        if ( _external != nullptr )
+        {
+            if ( _pos + size > _capacity )
+            {
+                setError( Status::WriteFailed,
+                          "data stream: external buffer overflow" );
+                return false;
+            }
+            std::memcpy( _external + _pos, data, size );
+            _pos += size;
+            return true;
+        }
         const uint8_t* p = static_cast<const uint8_t*>( data );
         _buffer.insert( _buffer.end(), p, p + size );
         _pos = _buffer.size();
@@ -836,7 +995,10 @@ public:
         }
         if ( size > 0 )
         {
-            std::memcpy( data, _buffer.data() + _pos, size );
+            const uint8_t* src = ( _externalRO != nullptr )
+                                     ? ( _externalRO + _pos )
+                                     : ( _buffer.data() + _pos );
+            std::memcpy( data, src, size );
             _pos += size;
         }
         return true;
@@ -845,6 +1007,50 @@ public:
     // -----------------------------------------------------------------
     // 通用模板接口
     // -----------------------------------------------------------------
+
+    /************************************************************************
+     * @brief   按字段元数据写入结构体（BUFFER / STREAM 两族共用底层）
+     * @param   obj    待写入结构体
+     * @param   fields 字段元数据 tuple
+     * @return  bool 写入成功返回 true
+     * @date    2026-12-21
+     * **********************************************************************
+     * @remarks
+     * 字段带自定义编码（PackBinaryField::enc）时优先用自定义编码，
+     * 否则走默认的类型分派（算术 / 字符串 / 数组 / 容器 / 嵌套结构体）。
+     ************************************************************************/
+    template <typename T, typename Fields>
+    bool writeFields( const T& obj, const Fields& fields )
+    {
+        bool ok = true;
+        std::apply(
+            [ & ]( const auto&... f )
+            {
+                ( ( ok = ok && writeOneField( obj, f ) ), ... );
+            },
+            fields );
+        return ok;
+    }
+
+    /************************************************************************
+     * @brief   按字段元数据读取结构体（BUFFER / STREAM 两族共用底层）
+     * @param   obj    待读取结构体
+     * @param   fields 字段元数据 tuple
+     * @return  bool 读取成功返回 true
+     * @date    2026-12-21
+     ************************************************************************/
+    template <typename T, typename Fields>
+    bool readFields( T& obj, const Fields& fields )
+    {
+        bool ok = true;
+        std::apply(
+            [ & ]( const auto&... f )
+            {
+                ( ( ok = ok && readOneField( obj, f ) ), ... );
+            },
+            fields );
+        return ok;
+    }
 
     /************************************************************************
      * @brief   写入任意受支持类型的对象
@@ -994,6 +1200,51 @@ public:
             }
             return true;
         }
+        else if constexpr ( detail::IsPackSequence<U>::value )
+        {
+            // 扩展序列容器（如 Qt 的 QList）：uint32 元素数 + 逐元素，
+            // 格式与 std::vector 一致。
+            if ( !writeUInt32( static_cast<uint32_t>( value.size() ) ) )
+            {
+                return false;
+            }
+            for ( const auto& item : value )
+            {
+                if ( !write( item ) )
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        else if constexpr ( detail::IsPackAssoc<U>::value )
+        {
+            // 扩展关联容器（如 Qt 的 QMap / QHash）：uint32 元素数 + 逐对
+            // （先键后值），格式与 std::map 一致。
+            if ( !writeUInt32( static_cast<uint32_t>( value.size() ) ) )
+            {
+                return false;
+            }
+            for ( const auto& kv : value )
+            {
+                if ( !write( kv.first ) || !write( kv.second ) )
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        else if constexpr ( detail::IsPackText<U>::value )
+        {
+            // 扩展文本容器（如 Qt 的 QString）：uint32 字节长度 + 字节内容，
+            // 格式与 std::string 一致。
+            return writeString( detail::PackTextCodec<U>::toBytes( value ) );
+        }
+        else if constexpr ( detail::IsPackBytes<U>::value )
+        {
+            // 扩展字节容器（如 Qt 的 QByteArray）：uint32 字节长度 + 原始字节。
+            return writeString( detail::PackBytesCodec<U>::toBytes( value ) );
+        }
         else if constexpr ( data_stream_detail::IsStdArray<U>::value )
         {
             for ( const auto& item : value )
@@ -1041,6 +1292,45 @@ public:
             std::visit(
                 [ &ok, this ]( const auto& v ) { ok = ok && write( v ); },
                 value );
+            return ok;
+        }
+        else if constexpr ( detail::is_yypack_stream<U>::value
+                            || detail::is_yypack_buffer<U>::value )
+        {
+            // 二进制族结构体：按当前族上下文的成员顺序逐个写入。
+            // 同一类型可同时声明 BUFFER 与 STREAM 两族，两族元数据独立、
+            // 成员顺序可以不同，故必须按 _family 选对应元数据；
+            // 嵌套成员递归时沿用当前族上下文（_family 非 None 时不覆盖）。
+            const BinaryFamily saved = _family;
+            if ( _family == BinaryFamily::None )
+            {
+                _family = BinaryFamily::Stream;
+            }
+            bool ok = true;
+            if ( _family == BinaryFamily::Buffer )
+            {
+                if constexpr ( detail::is_yypack_buffer<U>::value )
+                {
+                    ok = writeFields( value, detail::BufferFields<U>::fields() );
+                }
+                else if constexpr ( detail::is_yypack_stream<U>::value )
+                {
+                    ok = writeFields( value, detail::StreamFields<U>::fields() );
+                }
+            }
+            else
+            {
+                if constexpr ( detail::is_yypack_stream<U>::value )
+                {
+                    ok = writeFields( value, detail::StreamFields<U>::fields() );
+                }
+                else if constexpr ( detail::is_yypack_buffer<U>::value )
+                {
+                    // 该类型只声明了 BUFFER 族：在 STREAM 上下文下回退到本族
+                    ok = writeFields( value, detail::BufferFields<U>::fields() );
+                }
+            }
+            _family = saved;
             return ok;
         }
         else if constexpr ( is_yyreflect_struct<U>::value )
@@ -1299,6 +1589,69 @@ public:
             }
             return true;
         }
+        else if constexpr ( detail::IsPackSequence<U>::value )
+        {
+            // 扩展序列容器：读回时按「清空 + 逐个追加」处理，
+            // 追加动作兼容 push_back（std 风格）与 append（Qt 风格）。
+            uint32_t count = 0;
+            if ( !readCount( count ) )
+            {
+                return false;
+            }
+            value.clear();
+            for ( uint32_t i = 0; i < count; ++i )
+            {
+                typename U::value_type item;
+                if ( !read( item ) )
+                {
+                    return false;
+                }
+                data_stream_detail::packSequenceAppend( value, std::move( item ) );
+            }
+            return true;
+        }
+        else if constexpr ( detail::IsPackAssoc<U>::value )
+        {
+            // 扩展关联容器：逐对读回，键值分别构造后插入。
+            uint32_t count = 0;
+            if ( !readCount( count ) )
+            {
+                return false;
+            }
+            value.clear();
+            for ( uint32_t i = 0; i < count; ++i )
+            {
+                typename U::key_type key;
+                typename U::mapped_type mapped;
+                if ( !read( key ) || !read( mapped ) )
+                {
+                    return false;
+                }
+                value.insert( std::move( key ), std::move( mapped ) );
+            }
+            return true;
+        }
+        else if constexpr ( detail::IsPackText<U>::value )
+        {
+            // 扩展文本容器：读长度 + 字节，再由转换器还原为具体类型。
+            std::string bytes;
+            if ( !readString( bytes ) )
+            {
+                return false;
+            }
+            detail::PackTextCodec<U>::fromBytes( bytes, value );
+            return true;
+        }
+        else if constexpr ( detail::IsPackBytes<U>::value )
+        {
+            std::string bytes;
+            if ( !readString( bytes ) )
+            {
+                return false;
+            }
+            detail::PackBytesCodec<U>::fromBytes( bytes, value );
+            return true;
+        }
         else if constexpr ( data_stream_detail::IsStdArray<U>::value )
         {
             for ( auto& item : value )
@@ -1352,6 +1705,42 @@ public:
                 return false;
             }
             return readVariantAt( value, index );
+        }
+        else if constexpr ( detail::is_yypack_stream<U>::value
+                            || detail::is_yypack_buffer<U>::value )
+        {
+            // 二进制族结构体：按当前族上下文的成员顺序逐个读回（与 write 对称）
+            const BinaryFamily saved = _family;
+            if ( _family == BinaryFamily::None )
+            {
+                _family = BinaryFamily::Stream;
+            }
+            bool ok = true;
+            if ( _family == BinaryFamily::Buffer )
+            {
+                if constexpr ( detail::is_yypack_buffer<U>::value )
+                {
+                    ok = readFields( value, detail::BufferFields<U>::fields() );
+                }
+                else if constexpr ( detail::is_yypack_stream<U>::value )
+                {
+                    ok = readFields( value, detail::StreamFields<U>::fields() );
+                }
+            }
+            else
+            {
+                if constexpr ( detail::is_yypack_stream<U>::value )
+                {
+                    ok = readFields( value, detail::StreamFields<U>::fields() );
+                }
+                else if constexpr ( detail::is_yypack_buffer<U>::value )
+                {
+                    // 该类型只声明了 BUFFER 族：在 STREAM 上下文下回退到本族
+                    ok = readFields( value, detail::BufferFields<U>::fields() );
+                }
+            }
+            _family = saved;
+            return ok;
         }
         else if constexpr ( is_yyreflect_struct<U>::value )
         {
@@ -1413,6 +1802,100 @@ public:
     }
 
     /************************************************************************
+     * @brief   获取字节数据首地址（兼容内部缓冲与外部内存区）
+     * @return  const uint8_t* 数据首地址；内部缓冲为空时返回 nullptr
+     * @date    2026-12-21
+     * **********************************************************************
+     * @remarks
+     * 外部内存区模式下返回调用方提供的地址；内部缓冲模式下返回内部
+     * vector 的地址（用 size() 配合取得有效长度）。
+     ************************************************************************/
+    const uint8_t* dataPtr() const
+    {
+        if ( _external != nullptr )
+        {
+            return _external;
+        }
+        if ( _externalRO != nullptr )
+        {
+            return _externalRO;
+        }
+        return _buffer.empty() ? nullptr : _buffer.data();
+    }
+
+    /************************************************************************
+     * @brief   把已写入的数据保存到文件
+     * @param   path 文件路径
+     * @return  bool 保存成功返回 true
+     * @date    2026-12-21
+     * **********************************************************************
+     * @remarks
+     * 以二进制方式写出当前缓冲区内容；外部内存区模式下写出外部区中
+     * 已写入的部分（size() 字节）。写入失败时返回 false 并置错误状态。
+     ************************************************************************/
+    bool saveToFile( const std::string& path ) const
+    {
+        std::ofstream ofs( path, std::ios::binary | std::ios::trunc );
+        if ( !ofs )
+        {
+            return false;
+        }
+        const uint8_t* p = dataPtr();
+        const size_t    n = size();
+        if ( p != nullptr && n > 0 )
+        {
+            ofs.write( reinterpret_cast<const char*>( p ),
+                       static_cast<std::streamsize>( n ) );
+        }
+        return ofs.good();
+    }
+
+    /************************************************************************
+     * @brief   从文件载入数据并切换到读模式
+     * @param   path 文件路径
+     * @return  bool 载入成功返回 true
+     * @date    2026-12-21
+     * **********************************************************************
+     * @remarks
+     * 文件不存在或读取失败时返回 false 并置错误状态；载入成功后可直接
+     * 使用 >> 读取对象。
+     ************************************************************************/
+    bool loadFromFile( const std::string& path )
+    {
+        std::ifstream ifs( path, std::ios::binary );
+        if ( !ifs )
+        {
+            setError( Status::OpenFailed, "data stream: cannot open file" );
+            return false;
+        }
+        ifs.seekg( 0, std::ios::end );
+        const std::streamoff len = ifs.tellg();
+        if ( len < 0 )
+        {
+            setError( Status::OpenFailed, "data stream: cannot read file size" );
+            return false;
+        }
+        ifs.seekg( 0, std::ios::beg );
+        _buffer.resize( static_cast<size_t>( len ) );
+        if ( len > 0 )
+        {
+            ifs.read( reinterpret_cast<char*>( _buffer.data() ),
+                       static_cast<std::streamsize>( len ) );
+            if ( !ifs )
+            {
+                setError( Status::OpenFailed, "data stream: file read failed" );
+                return false;
+            }
+        }
+        _external   = nullptr;
+        _externalRO = nullptr;
+        _capacity   = _buffer.size();
+        _pos        = 0;
+        _readMode   = true;
+        return true;
+    }
+
+    /************************************************************************
      * @brief   取走已写入的数据（清空内部缓冲）
      * @return  std::vector<uint8_t> 字节数据
      **********************************************************************/
@@ -1428,6 +1911,14 @@ public:
      **********************************************************************/
     size_t size() const
     {
+        if ( _external != nullptr )
+        {
+            return _pos;
+        }
+        if ( _externalRO != nullptr )
+        {
+            return _capacity;
+        }
         return _buffer.size();
     }
 
@@ -1437,7 +1928,8 @@ public:
      **********************************************************************/
     size_t remaining() const
     {
-        return _pos >= _buffer.size() ? 0 : _buffer.size() - _pos;
+        const size_t total = ( _externalRO != nullptr ) ? _capacity : _buffer.size();
+        return _pos >= total ? 0 : total - _pos;
     }
 
     /************************************************************************
@@ -1456,7 +1948,8 @@ public:
      **********************************************************************/
     bool seek( size_t offset )
     {
-        if ( offset > _buffer.size() )
+        const size_t total = ( _externalRO != nullptr ) ? _capacity : _buffer.size();
+        if ( offset > total )
         {
             setError( Status::ReadPastEnd, "data stream: seek out of range" );
             return false;
@@ -1566,7 +2059,51 @@ public:
         }
     }
 
+        /************************************************************************
+     * @brief   写入单个字段（BUFFER / STREAM 两族共用底层）
+     * @param   obj   宿主对象
+     * @param   field 字段描述符
+     * @return  bool 写入成功返回 true
+     * @date    2026-12-21
+     * **********************************************************************
+     * @remarks
+     * 字段带自定义编码（PackBinaryField::enc）时优先用自定义编码，
+     * 否则按默认类型分派写入。
+     ************************************************************************/
+    template <typename T, typename Field>
+    bool writeOneField( const T& obj, const Field& field )
+    {
+        using Ref = typename std::decay_t<Field>::ref_type;
+        if ( field.enc )
+        {
+            return field.enc( static_cast<void*>( this ),
+                              static_cast<const void*>( &obj ),
+                              field.name );
+        }
+        return writeFieldValue( obj.*( Ref::ptr ) );
+    }
+
     /************************************************************************
+     * @brief   读取单个字段（BUFFER / STREAM 两族共用底层）
+     * @param   obj   宿主对象
+     * @param   field 字段描述符
+     * @return  bool 读取成功返回 true
+     * @date    2026-12-21
+     ************************************************************************/
+    template <typename T, typename Field>
+    bool readOneField( T& obj, const Field& field )
+    {
+        using Ref = typename std::decay_t<Field>::ref_type;
+        if ( field.dec )
+        {
+            return field.dec( static_cast<void*>( this ),
+                              static_cast<void*>( &obj ),
+                              field.name );
+        }
+        return readFieldValue( obj.*( Ref::ptr ) );
+    }
+
+/************************************************************************
      * @brief   写入单个结构体成员（反射路径）
      * @param   m 成员值引用
      * **********************************************************************
@@ -1646,6 +2183,10 @@ public:
     }
 
     std::vector<uint8_t> _buffer;
+    uint8_t*             _external { nullptr };    ///< 外部写入内存区
+    const uint8_t*       _externalRO { nullptr };  ///< 外部只读内存区
+    size_t               _capacity { 0 };         ///< 外部内存区字节数
+    BinaryFamily         _family { BinaryFamily::None }; ///< 二进制族上下文
     size_t               _pos { 0 };
     bool                 _readMode { false };
     ByteOrder            _byteOrder { ByteOrder::BigEndian };

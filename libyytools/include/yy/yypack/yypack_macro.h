@@ -1,22 +1,50 @@
-/*
-* Copyright (C) 2021 Duowan Inc. All rights reserved.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*    http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing,
-* software distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-// 基于 xpack 框架，适配为 yypack：YY_PACK_JSON 类外声明宏（只保留类外路径）。
-// 生成的 __yy_pack_encode_out / __yy_pack_decode_out 与具体后端解耦，
-// 可被 YYEncoder<Writer> / YYDecoder<Node> 驱动；同时支持自动吸收
-// yy::YYReflectTraits<T> 中未显式声明的成员。
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   yypack 主宏：YY_PACK_JSON 类外声明结构体的编解码入口
+ * @file    yypack_macro.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-18
+ * **********************************************************************
+ * @remarks
+ * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
+ * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ *
+ *   Copyright (C) 2021 Duowan Inc. All rights reserved.
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *       http://www.apache.org/licenses/LICENSE-2.0
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ * 用法：
+ *   struct Point { int x; int y; };
+ *   YY_PACK_JSON( Point, O(x, y) );   // 须在全局命名空间调用
+ *
+ * 独立性：
+ * - 本宏**可独立使用**，不强制要求先声明 YY_PACK_REFLECT；未显式声明的
+ *   成员只有在存在反射元数据（YY_PACK_REFLECT）时才会被自动吸收；
+ * - 本族的 FLAG（F(OE) / F(EN) / F(SL) / M / A / I / B / C）**只在本族内
+ *   有效**：TEXT / PRINT / BUFFER / STREAM 族各自使用自己的分组语法，
+ *   不识别、也不解析 JSON 的这些修饰（各族元数据容器彼此独立）。
+ *
+ * 移植改动：
+ * - 只保留类外声明路径（xpack 的类内 XPACK 宏路径已移除），
+ *   主宏名由 XPACK_OUT 改为 YY_PACK_JSON；
+ * - 生成的 __yy_pack_encode_out / __yy_pack_decode_out 与具体后端解耦，
+ *   可被 YYEncoder<Writer> / YYDecoder<Node> 驱动；
+ * - 支持自动吸收 yy::YYReflectTraits<T> 中未显式声明的成员
+ *   （见 detail::yy_pack_encode_absorb_reflect / decode_absorb_reflect）；
+ * - 成员分组沿用 xpack 语义：X / O 普通、F 带 FLAG、M 必填、A 带别名、
+ *   B 位域、I 继承基类、C 自定义编解码、E 枚举；
+ * - 命名空间由 xpack 改为 yypack，宏前缀同步改为 YY_PACK_ / YYPACK_。
+ ************************************************************************/
 
 #ifndef YY_YYPACK_MACRO_H
 #define YY_YYPACK_MACRO_H
@@ -222,7 +250,7 @@ inline void yy_pack_decode_absorb_reflect(
 /************************************************************************
  * @brief   L1/L2 分组展开
  ************************************************************************/
-//=======DECODE
+// ======== DECODE ========
 #define YY_PACK_L1_DECODE( x ) { YY_PACK_L1_DECODE_##x }
 
 #define YY_PACK_L1_DECODE_X( FLAG, ... )                                   \
@@ -256,7 +284,7 @@ inline void yy_pack_decode_absorb_reflect(
 #define YY_PACK_L1_DECODE_I( ... )                                         \
     YY_PACK_N2( YY_PACK_L2, YYPACK_DECODE_ACT_I, 0, __VA_ARGS__ )
 
-//=======ENCODE
+// ======== ENCODE ========
 #define YY_PACK_L1_ENCODE( x ) { YY_PACK_L1_ENCODE_##x }
 
 #define YY_PACK_L1_ENCODE_X( FLAG, ... )                                   \

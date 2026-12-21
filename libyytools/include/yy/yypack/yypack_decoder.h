@@ -1,19 +1,37 @@
-/*
-* Copyright (C) 2021 Duowan Inc. All rights reserved.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*    http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing,
-* software distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-// 基于 xpack 框架，适配为 yypack：YYDecoder<Node> 通用解码模板。
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   yypack 通用解码器模板：YYDecoder<Node>
+ * @file    yypack_decoder.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-18
+ * **********************************************************************
+ * @remarks
+ * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
+ * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ *
+ *   Copyright (C) 2021 Duowan Inc. All rights reserved.
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *       http://www.apache.org/licenses/LICENSE-2.0
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ * 移植改动：
+ * - 模板参数由 xpack 的 XDecoder 改为 YYDecoder<Node>，Node 需提供
+ *   Name / operator bool / IsNull / Find / At / Size / Next / Get 接口；
+ * - 支持类型：算术类型、枚举、bool、字符串、C 数组、vector / list / deque /
+ *   set / unordered_set / map / unordered_map、pair、tuple、
+ *   optional、variant，以及嵌套的 YY_PACK_JSON 声明结构体；
+ * - 必填字段（M FLAG）缺失时抛异常；optional 字段缺失返回无效节点；
+ * - 命名空间由 xpack 改为 yypack，宏前缀同步改为 YY_PACK_ / YYPACK_。
+ ************************************************************************/
 
 #ifndef YY_YYPACK_DECODER_H
 #define YY_YYPACK_DECODER_H
@@ -153,7 +171,7 @@ public:
     }
 
 private:
-    // numeric
+    // 数值类型
     template <class T>
     inline typename yy_enable_if<numeric<T>::value, bool>::type decode_type(
         T&            val,
@@ -179,49 +197,49 @@ private:
         return this->decode_array( val, N, ext );
     }
 
-    // vector
+    // vector 序列
     template <class T>
     inline bool decode_type( std::vector<T>& val, const Extend* ext )
     {
         return this->decode_vector( val, ext );
     }
 
-    // list
+    // list 序列
     template <class T>
     inline bool decode_type( std::list<T>& val, const Extend* ext )
     {
         return this->decode_list<std::list<T>, T>( val, ext );
     }
 
-    // deque
+    // deque 序列
     template <class T>
     inline bool decode_type( std::deque<T>& val, const Extend* ext )
     {
         return this->decode_list<std::deque<T>, T>( val, ext );
     }
 
-    // set
+    // set 集合
     template <class T>
     inline bool decode_type( std::set<T>& val, const Extend* ext )
     {
         return this->decode_list<std::set<T>, T>( val, ext );
     }
 
-    // unordered_set
+    // unordered_set 集合
     template <class T>
     inline bool decode_type( std::unordered_set<T>& val, const Extend* ext )
     {
         return this->decode_list<std::unordered_set<T>, T>( val, ext );
     }
 
-    // map
+    // map 映射
     template <class K, class V>
     inline bool decode_type( std::map<K, V>& val, const Extend* ext )
     {
         return decode_map<std::map<K, V>, K, V>( val, ext );
     }
 
-    // unordered_map
+    // unordered_map 映射
     template <class K, class V>
     inline bool decode_type( std::unordered_map<K, V>& val,
                              const Extend*                ext )
@@ -243,7 +261,7 @@ private:
         return yypack_xtype_decode( *this, val, ext );
     }
 
-    // shared_ptr
+    // shared_ptr 智能指针
     template <class T>
     bool decode_type( std::shared_ptr<T>& val, const Extend* ext )
     {
@@ -260,7 +278,7 @@ private:
         return ret;
     }
 
-    // enum
+    // enum 枚举
     template <class T>
     inline typename yy_enable_if<std::is_enum<T>::value
                                      && !is_yypack_xtype<T>::value,

@@ -1,19 +1,38 @@
-/*
-* Copyright (C) 2021 Duowan Inc. All rights reserved.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*    http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing,
-* software distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-// 基于 xpack 框架，适配为 yypack：YYEncoder<Writer> 通用编码模板。
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   yypack 通用编码器模板：YYEncoder<Writer>
+ * @file    yypack_encoder.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-18
+ * **********************************************************************
+ * @remarks
+ * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
+ * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ *
+ *   Copyright (C) 2021 Duowan Inc. All rights reserved.
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *       http://www.apache.org/licenses/LICENSE-2.0
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ * 移植改动：
+ * - 模板参数由 xpack 的 XEncoder 改为 YYEncoder<Writer>，Writer 需提供
+ *   Name / support_null / encode_xxx / ArrayBegin / ArrayEnd /
+ *   ObjectBegin / ObjectEnd / WriteNull / IndexKey / String 接口；
+ * - 支持类型与 YYDecoder 对称：算术类型、枚举、bool、字符串、C 数组、
+ *   vector / list / deque / set / unordered_set / map / unordered_map、
+ *   pair、tuple、optional、variant，以及嵌套的 YY_PACK_JSON 声明结构体；
+ * - 编码结果由 Writer 落地（JSON 后端见 yypack_json_encoder.h）；
+ * - 命名空间由 xpack 改为 yypack，宏前缀同步改为 YY_PACK_ / YYPACK_。
+ ************************************************************************/
 
 #ifndef YY_YYPACK_ENCODER_H
 #define YY_YYPACK_ENCODER_H
@@ -138,7 +157,7 @@ public:
         return this->encode( key, str, ext );
     }
 
-    // vector / list / deque / set / unordered_set
+    // vector / list / deque / set / unordered_set 序列与集合
     template <class T>
     inline bool encode( const char*            key,
                         const std::vector<T>&  val,
@@ -179,7 +198,7 @@ public:
         return encode_list<std::unordered_set<T>>( key, val, ext );
     }
 
-    // map / unordered_map
+    // map / unordered_map 映射
     template <class K, class V>
     inline bool encode( const char*              key,
                         const std::map<K, V>&    val,
@@ -214,7 +233,7 @@ public:
         return encode_xtype( key, val, ext );
     }
 
-    // shared_ptr
+    // shared_ptr 智能指针
     template <class T>
     bool encode( const char*              key,
                  const std::shared_ptr<T>& val,

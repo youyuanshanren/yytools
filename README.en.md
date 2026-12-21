@@ -14,7 +14,7 @@ This repository takes its interface style from `QtCore` and `coost`, and combine
 
 - **Cross-platform**: same API, Windows and Linux/Android automatically switch underlying implementations (shared memory, FIFO, thread ID, process path, file watching, etc.).
 - **C++17 baseline**: whole project unified on C++17 (QNX 7.1 libc++8 / Android NDK / MSVC all compilable); new main-directory `yypack_*` headers are pure C++17, while multi-standard standalone single-file headers are collected under `standalone/`.
-- **Zero third-party dependencies**: only nlohmann/json (MIT, single header) bundled; encryption (AES), hashing, CSV, cache, rate limiting all self-developed.
+- **Only 2 third-party components**: nlohmann/json (MIT, single header, bundled) + xpack (Apache-2.0, single header, ported and renamed to `yypack/`); encryption (AES), hashing, CSV, cache, rate limiting all self-developed.
 - **No std::filesystem dependency**: filesystem capabilities based on POSIX / WinAPI native APIs, for QNX libc++8 compatibility.
 - **Pimpl style**: stable headers, binary compatible; public interface decoupled from implementation.
 - **Async logging + file rotation**: independent log thread, supports rotation by size/date/sequence, console colored output.
@@ -48,11 +48,16 @@ yytools/
 │   │   ├── cmd_line.h          # Command-line argument parsing
 │   │   ├── csv.h               # CSV read/write (quoting/escaping/newlines in fields)
 │   │   ├── daemon.h            # Daemonization (double-fork + pidfile)
-│   │   ├── yypack_reflect.h   # Struct member reflection (YY_PACK_REFLECT -> YYReflectTraits, C++17)
+│   │   ├── yypack_fields.h    # Shared backend for the serialization macro families
+│   │   ├── yypack_reflect.h   # Struct member reflection (YY_PACK_REFLECT -> YYReflectTraits, compat layer)
 │   │   ├── yypack_data_stream.h # Binary data stream (QDataStream style: streaming + byte order + version)
 │   │   ├── yypack_struct_str.h # Struct -> readable string (C++17, YY_STRUCT_STR / yy::structToStr)
+│   │   ├── yypack_text.h      # TEXT family: struct -> string (YY_PACK_TEXT / yy::text::toString)
+│   │   ├── yypack_print.h     # PRINT family: operator<< overload (YY_PACK_PRINT)
+│   │   ├── yypack_buffer.h    # BUFFER family: binary rw in a caller-provided buffer
+│   │   ├── yypack_stream.h    # STREAM family: streaming binary serialization (YY_PACK_STREAM)
 │   │   ├── yypack_json.h      # JSON codec entry (YY_PACK_JSON + yypack::json_pack)
-│   │   ├── yypack/            # Internal yypack implementation headers (not directly included)
+│   │   ├── yypack/            # Internal yypack implementation headers (not directly included; ported from xpack, Apache-2.0)
 │   │   ├── standalone/        # Standalone single-file headers (multi-C++ standard compatible)
 │   │   │   ├── debug_simple.h
 │   │   │   ├── serialize.h
@@ -146,10 +151,12 @@ yytools/
 │   │   └── version.cpp
 │   └── platform/qnx/qnx_gpp_fix.h     # QNX <yvals.h> _C2 macro conflict fix
 │
-├── third_party/                # Third-party source (only nlohmann/json, MIT)
-│   └── nlohmann/
-│       ├── LICENSE.MIT
-│       └── nlohmann/json.hpp
+├── third_party/                # Third-party sources and license notices
+│   ├── nlohmann/               # nlohmann/json (MIT)
+│   │   ├── LICENSE.MIT
+│   │   └── nlohmann/json.hpp
+│   └── xpack/                  # xpack (Apache-2.0): license text only, source ported into include/yy/yypack/
+│       └── LICENSE
 │
 ├── catch_test/                 # Unit tests (Catch2, single header, slow compile)
 │   ├── catch/catch.hpp         # Catch2 single header
@@ -323,9 +330,29 @@ No file write, console only, suitable for temporary debugging.
 - `shellQuote`: POSIX single-quote wrapping (internal `'` written as `'\''`, empty string outputs `''`); `shellEscape(str, ShellFlavor::Windows)`: cmd.exe double-quote wrapping, `"` → `\"`, `%` → `%%`
 - Escaping only handles injection semantics, distinct from `encoding.h`'s "charset transcoding", not interchangeable
 
-### 11. Struct Reflection & JSON Codec (`yypack_json.h`)
+### 11. Struct Serialization Macro Families (one macro per purpose)
 
-Class-external JSON codec backed by nlohmann/json; `YY_PACK_REFLECT` metadata is shared by DataStream, struct printing and JSON.
+Struct serialization capabilities are split **by purpose** into families. Each family has its own macro, and a single macro call per struct is enough for that purpose. Family metadata is independent, so modifiers never leak across families.
+
+| Family | Base macro | MEMBER macro | Purpose | Header |
+|---|---|---|---|---|
+| JSON | `YY_PACK_JSON` | — | JSON codec (XML / YAML to follow) | `yy/yypack_json.h` |
+| TEXT | `YY_PACK_TEXT` | `YY_PACK_TEXT_MEMBER` | struct -> string (for code generators) | `yy/yypack_text.h` |
+| PRINT | `YY_PACK_PRINT` | `YY_PACK_PRINT_MEMBER` | `operator<<` overload, `std::cout << obj` | `yy/yypack_print.h` |
+| BUFFER | `YY_PACK_BUFFER` | `YY_PACK_BUFFER_MEMBER` | binary write / parse in a caller-provided buffer | `yy/yypack_buffer.h` |
+| STREAM | `YY_PACK_STREAM` | `YY_PACK_STREAM_MEMBER` | streaming binary serialization (file-friendly) | `yy/yypack_stream.h` |
+
+Every non-JSON family offers **two mutually exclusive** macros that generate exactly the same traits (a type may use only one of them):
+
+```cpp
+// Base macro: plain members, written bare
+YY_PACK_PRINT( DeviceConfig, id, name, channels );
+
+// MEMBER macro: needed for per-member customization, must list every member
+YY_PACK_PRINT_MEMBER( DeviceConfig,
+                      C( fmtPrice, price ),      // customized members go to C
+                      O( id, name, channels ) ); // the rest go to O
+```
 
 ```cpp
 #include "yy/yypack_json.h"
@@ -338,8 +365,9 @@ struct DeviceConfig
     std::vector<int> channels;
 };
 
-YY_PACK_REFLECT( DeviceConfig, id, name, serial, channels );
+// One declaration: JSON codec (no YY_PACK_REFLECT needed)
 YY_PACK_JSON( DeviceConfig,
+              O(id),
               X(F(OE), name),       // omit empty string
               M(serial),            // throw if missing on decode
               X(F(SL), channels) ); // single-line array in pretty output
@@ -352,10 +380,15 @@ std::string  err;
 bool ok = yypack::json_pack::decode( text, out, &err );      // non-throwing: false + err
 ```
 
-- `yypack_reflect.h`: `YY_PACK_REFLECT(Type, m1, ...)` declares up to 30 members outside the struct, generating `yy::YYReflectTraits<T>`;
-- `yypack_json.h`: `YY_PACK_JSON(Type, ...)` supports `O / M / X / A / AF / I / B / C / E` groups and `OE / M / EN / SL` flags; third-party structs (e.g. `timeval`) work the same way;
-- when declared together with `YY_PACK_REFLECT`, members not explicitly listed in `YY_PACK_JSON` are absorbed automatically with default `O` behavior;
+- **Group syntax is family-specific**: JSON's `O / M / X / A / AF / I / B / C / E` groups and `OE / EN / M / SL` flags apply **only to the JSON family**; the MEMBER macros of TEXT / PRINT / BUFFER / STREAM only accept `O(...)` and `C(...)`;
+- **Third-party container extension**: `yy/yypack_fields.h` provides `YY_PACK_AS_SEQUENCE` / `YY_PACK_AS_ASSOC` / `YY_PACK_AS_TEXT` / `YY_PACK_AS_BYTES`, which plug Qt's `QList` / `QMap` / `QString` / `QByteArray` and similar class-like containers into serialization (yytools itself does not depend on Qt; the macros only generate trait specializations);
+- **per-member customization in every family**: TEXT / PRINT use `C( func, member )` (`std::string func(const MemberType&, const char*)`); BUFFER / STREAM use `C( encFunc, decFunc, member )` (`bool func(yy::DataStream&, ...)`);
+- JSON supports `O / M / X / A / AF / I / B / C / E` groups and `OE / M / EN / SL` flags; third-party structs (e.g. `timeval`) work the same way;
+- when `YY_PACK_REFLECT` metadata also exists, JSON absorbs members not explicitly listed in `YY_PACK_JSON` with default `O` behavior;
 - convenience API: `yypack::json_pack::encode(val, indentCount = -1, indentChar = ' ')`, `decode(text, val, &err)`, `decode_file(file, val, &err)`;
+- macros must be invoked in the **global namespace**; nested structs need their own macro declaration; up to 30 members per family;
+- `YY_PACK_REFLECT` is now a compatibility layer (still used by `yy::structToStr` / legacy `DataStream` paths) and is no longer recommended for new code;
+- **full usage guide: [`docs/yypack宏使用指南.md`](docs/yypack宏使用指南.md)**;
 - standalone object serialization remains in `standalone/serialize.h` (original `serialize.h`, C++03~C++20 single-file).
 
 ### 12. Struct Printing (`yypack_struct_str.h`)
@@ -1141,6 +1174,7 @@ This library bundles the following third-party code; license statements:
 | Component | Version | License | Location | Purpose |
 |---|---|---|---|---|
 | nlohmann/json | v3.11.3 | MIT | `third_party/nlohmann/nlohmann/json.hpp` (full license text in `third_party/nlohmann/LICENSE.MIT`) | JSON parsing/generation; `include/yy/json.h` is its non-throwing adapter layer |
+| xpack | v1.0.6 | Apache-2.0 | `include/yy/yypack/` (full license text in `third_party/xpack/LICENSE`) | JSON codec core ported and renamed to `yypack/`: macro expansion, FLAG/alias, encoder/decoder templates |
 
 nlohmann/json copyright notice:
 
@@ -1158,5 +1192,23 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+```
+
+xpack copyright notice:
+
+```
+Copyright (C) 2021 Duowan Inc. All rights reserved.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
 ```
 

@@ -1,19 +1,39 @@
-/*
-* Copyright (C) 2021 Duowan Inc. All rights reserved.
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*    http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing,
-* software distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-// 基于 xpack 框架，适配为 yypack：FLAG 常量、Alias 与 Extend。
+/************************************************************************
+ * @copyright Copyright (c) 2026
+ *            All rights reserved.
+ * **********************************************************************
+ * @brief   yypack 扩展信息：字段 FLAG 常量、成员别名 Alias 与上下文 Extend
+ * @file    yypack_extend.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.1
+ * @date    2026-12-18
+ * **********************************************************************
+ * @remarks
+ * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
+ * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ *
+ *   Copyright (C) 2021 Duowan Inc. All rights reserved.
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *       http://www.apache.org/licenses/LICENSE-2.0
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ *
+ * 移植改动：
+ * - 字段 FLAG：OE（编码时跳过空值）、M（解码时字段缺失抛异常）、
+ *   EN（编码时空值输出 null）、SL（pretty 输出时数组单行）；
+ *   ATTR / XML_CONTENT 两个 XML 相关位保留但当前 JSON 后端未使用；
+ * - Alias 解析别名描述字符串，格式为 "[def] [type:name[,flag,key@value]] ..."，
+ *   可为不同后端（json / xml / bson）指定不同键名，优先级为
+ *   类型别名 > 全局别名 > 成员原名；
+ * - Extend 携带本次编解码的 FLAG 集合与可选的 Alias，供编码器 / 解码器
+ *   逐成员查询；
+ * - 命名空间由 xpack 改为 yypack，宏前缀同步改为 YY_PACK_ / YYPACK_。
+ ************************************************************************/
 
 #ifndef YY_YYPACK_EXTEND_H
 #define YY_YYPACK_EXTEND_H

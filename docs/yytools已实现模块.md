@@ -16,11 +16,11 @@
 
 | 项 | 数量 | 说明 |
 |---|---|---|
-| 公开头文件 | 76 | 顶层 `libyytools/include/yy/*.h` 61 个 + `yypack/` 12 个 + `standalone/` 3 个 |
+| 公开头文件 | 81 | 顶层 `libyytools/include/yy/*.h` 66 个 + `yypack/` 12 个 + `standalone/` 3 个 |
 | 实现源文件 | 38 | `libyytools/src/*.cpp`（含内部私有头） |
-| demo | 47 | `demo/demo_*.cpp` |
-| Catch2 单测 | 52 | `catch_test/test_*.cpp`（每个独立可执行） |
-| 第三方依赖 | 1 | nlohmann/json v3.11.3（MIT，单头文件） |
+| demo | 49 | `demo/demo_*.cpp` |
+| Catch2 单测 | 55 | `catch_test/test_*.cpp`（每个独立可执行） |
+| 第三方依赖 | 2 | nlohmann/json v3.11.3（MIT，单头文件）；xpack（Apache-2.0，单头文件，已移植改名为 `yypack/`） |
 
 ---
 
@@ -75,6 +75,11 @@
 | 二进制数据流 | `yypack_data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖全套 STL 容器、`YY_PACK_REFLECT` 声明的自定义结构体及任意嵌套 | demo_data_stream | test_data_stream |
 | 结构体打印 | `yypack_struct_str.h` | 纯 C++17：`YY_STRUCT_STR` / `yy::structToStr`，支持嵌套、数组、第三方结构体 | demo_struct_str | test_struct_str |
 | JSON 编解码 | `yypack_json.h`（+ `yypack/`） | 基于 nlohmann/json 的 `YY_PACK_JSON`：O/X/M/A/AF/I/B/C/E 分组，OE/M/EN/SL FLAG，别名/继承/位域/自定义编解码，非抛式 `yypack::json_pack` | demo_yypack_json | test_yypack_json |
+| TEXT 族 | `yypack_text.h` | `YY_PACK_TEXT`（裸成员）/ `YY_PACK_TEXT_MEMBER`（O+C 分组）；`yy::text::toString` 可读值、`yy::text::toDeclaration` 代码声明；成员级自定义格式化 `C(func, member)` | demo_yypack_text | test_yypack_text |
+| PRINT 族 | `yypack_print.h` | `YY_PACK_PRINT`（裸成员）/ `YY_PACK_PRINT_MEMBER`（O+C 分组）；生成 `operator<<` 单行紧凑打印 | demo_yypack_text | test_yypack_text |
+| BUFFER 族 | `yypack_buffer.h` | `YY_PACK_BUFFER` / `YY_PACK_BUFFER_MEMBER`；指定内存区二进制读写 `yy::buffer::write/read`、`yy::BufferWriter/BufferReader` | demo_yypack_binary | test_yypack_binary |
+| STREAM 族 | `yypack_stream.h` | `YY_PACK_STREAM` / `YY_PACK_STREAM_MEMBER`；`yy::DataStream` 流式序列化、落盘与文件 API | demo_yypack_binary | test_yypack_binary |
+| 容器扩展 | `yypack_fields.h` | `YY_PACK_AS_SEQUENCE` / `YY_PACK_AS_ASSOC` / `YY_PACK_AS_TEXT` / `YY_PACK_AS_BYTES`：把 Qt `QList`/`QMap`/`QString`/`QByteArray` 等类容器接入序列化，**不依赖 Qt**（仅生成 trait 特化） | — | test_yypack_container_ext |
 
 ### 5. 文件系统
 
@@ -209,6 +214,7 @@
 | QtCore | LGPL-3.0 / Commercial | **只参考接口设计，不复制实现，不引入 Qt 依赖** |
 | coost | MIT | 思路/接口可借鉴，抽源码时保留版权声明 |
 | nlohmann/json v3.11.3 | MIT | 已引入 `third_party/nlohmann/`，声明见 README 与 `LICENSE.MIT` |
+| xpack（xyz347/xpack） | Apache-2.0 | `yypack/` 9 个头文件移植自 xpack，已引入 `third_party/xpack/`，完整许可文本见 `third_party/xpack/LICENSE`，各文件头保留原始版权与许可声明 |
 | 自研（AES / 哈希 / 编解码 / 缓存 / 限流 / CSV 等） | 随本库 | 无第三方依赖 |
 
 ---
