@@ -22,7 +22,8 @@
  *  2. **双水位流控**：
  *       - 低水位 lowWatermark：空闲槽数达到该值时，生产者被唤醒；
  *       - 高水位由「槽位总数」隐含：槽位占满时生产者阻塞等待（背压）。
- *     用法上，生产者典型循环是「先 waitWritable 等水位，再 tryWrite 尽量填满」。
+ *     用法上，生产者典型循环是「先 waitWritable 等水位，再 tryWrite
+ * 尽量填满」。
  *  3. **生产者 / 消费者语义分离**：写侧接口（write/tryWrite/waitWritable）与
  *     读侧接口（read/tryRead/waitReadable）职责清晰，不会误用。
  *
@@ -88,8 +89,10 @@ public:
         : _buf( capacity == 0 ? 1 : capacity )
         , _capacity( capacity == 0 ? 1 : capacity )
     {
-        _lowWatermark = lowWatermark < 1 ? 1
-                                         : ( lowWatermark > _capacity ? _capacity : lowWatermark );
+        _lowWatermark =
+            lowWatermark < 1
+                ? 1
+                : ( lowWatermark > _capacity ? _capacity : lowWatermark );
     }
 
     /************************************************************************
@@ -117,16 +120,14 @@ public:
     bool waitWritable( int64_t timeoutMs )
     {
         std::unique_lock<std::mutex> lock( _mutex );
-        auto ready = [ this ] {
-            return _closed || freeSlotsLocked() >= _lowWatermark;
-        };
+        auto ready = [ this ]
+        { return _closed || freeSlotsLocked() >= _lowWatermark; };
         if ( timeoutMs < 0 )
         {
             _cvNotFull.wait( lock, ready );
         }
-        else if ( !_cvNotFull.wait_for( lock,
-                                       std::chrono::milliseconds( timeoutMs ),
-                                       ready ) )
+        else if ( !_cvNotFull.wait_for(
+                      lock, std::chrono::milliseconds( timeoutMs ), ready ) )
         {
             return false;
         }
@@ -150,9 +151,8 @@ public:
         {
             _cvNotFull.wait( lock, ready );
         }
-        else if ( !_cvNotFull.wait_for( lock,
-                                       std::chrono::milliseconds( timeoutMs ),
-                                       ready ) )
+        else if ( !_cvNotFull.wait_for(
+                      lock, std::chrono::milliseconds( timeoutMs ), ready ) )
         {
             return false;
         }
@@ -212,9 +212,8 @@ public:
         {
             _cvNotEmpty.wait( lock, ready );
         }
-        else if ( !_cvNotEmpty.wait_for( lock,
-                                        std::chrono::milliseconds( timeoutMs ),
-                                        ready ) )
+        else if ( !_cvNotEmpty.wait_for(
+                      lock, std::chrono::milliseconds( timeoutMs ), ready ) )
         {
             return false;
         }
@@ -238,9 +237,8 @@ public:
         {
             _cvNotEmpty.wait( lock, ready );
         }
-        else if ( !_cvNotEmpty.wait_for( lock,
-                                        std::chrono::milliseconds( timeoutMs ),
-                                        ready ) )
+        else if ( !_cvNotEmpty.wait_for(
+                      lock, std::chrono::milliseconds( timeoutMs ), ready ) )
         {
             return false;
         }
@@ -261,10 +259,7 @@ public:
      * @param   item 待写入元素
      * @return  bool 写入成功；false 缓冲区已满或已关闭
      ************************************************************************/
-    bool tryWrite( const T& item )
-    {
-        return tryWrite( T( item ) );
-    }
+    bool tryWrite( const T& item ) { return tryWrite( T( item ) ); }
 
     /************************************************************************
      * @brief   尝试读取一个元素，不阻塞
@@ -331,10 +326,7 @@ public:
      * @brief   槽位总数
      * @return  size_t 容量
      ************************************************************************/
-    size_t capacity() const
-    {
-        return _capacity;
-    }
+    size_t capacity() const { return _capacity; }
 
     /************************************************************************
      * @brief   当前空闲槽位数
@@ -363,7 +355,8 @@ public:
     void setLowWatermark( size_t value )
     {
         std::unique_lock<std::mutex> lock( _mutex );
-        _lowWatermark = value < 1 ? 1 : ( value > _capacity ? _capacity : value );
+        _lowWatermark = value < 1 ? 1
+                                  : ( value > _capacity ? _capacity : value );
         lock.unlock();
         _cvNotFull.notify_all();
     }
@@ -392,10 +385,7 @@ private:
     /************************************************************************
      * @brief   空闲槽数（调用方需已持锁）
      ************************************************************************/
-    size_t freeSlotsLocked() const
-    {
-        return _capacity - _count;
-    }
+    size_t freeSlotsLocked() const { return _capacity - _count; }
 
     /************************************************************************
      * @brief   压入元素（调用方需已持锁）
@@ -403,7 +393,7 @@ private:
     void pushLocked( T&& item )
     {
         _buf[ _tail ] = std::move( item );
-        _tail          = ( _tail + 1 ) % _capacity;
+        _tail         = ( _tail + 1 ) % _capacity;
         ++_count;
         ++_produced;
     }
@@ -420,18 +410,18 @@ private:
         ++_consumed;
     }
 
-    mutable std::mutex      _mutex;
+    mutable std::mutex _mutex;
     std::condition_variable _cvNotEmpty;
     std::condition_variable _cvNotFull;
     std::vector<std::optional<T>> _buf;
-    size_t                  _capacity { 1 };
-    size_t                  _head { 0 };
-    size_t                  _tail { 0 };
-    size_t                  _count { 0 };
-    size_t                  _lowWatermark { 1 };
-    uint64_t                _produced { 0 };
-    uint64_t                _consumed { 0 };
-    bool                    _closed { false };
+    size_t _capacity { 1 };
+    size_t _head { 0 };
+    size_t _tail { 0 };
+    size_t _count { 0 };
+    size_t _lowWatermark { 1 };
+    uint64_t _produced { 0 };
+    uint64_t _consumed { 0 };
+    bool _closed { false };
 };
 
 /************************************************************************
@@ -459,9 +449,9 @@ private:
  ************************************************************************/
 template <typename T>
 bool produceFileChunks( StreamBuffer<T>& buf,
-                         const std::string& path,
-                         size_t chunkSize,
-                         int64_t timeoutMs )
+                        const std::string& path,
+                        size_t chunkSize,
+                        int64_t timeoutMs )
 {
     if ( chunkSize == 0 )
     {

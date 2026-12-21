@@ -10,7 +10,8 @@
  * **********************************************************************
  * @remarks
  * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
- * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ * 使用，原始版权与许可声明保留如下（完整许可文本见
+ * third_party/xpack/LICENSE）：
  *
  *   Copyright (C) 2021 Duowan Inc. All rights reserved.
  *   Licensed under the Apache License, Version 2.0 (the "License");
@@ -93,15 +94,15 @@ struct yy_size
     char value[ N ];
 };
 
-yy_size<1>  yy_decltype_encode( char );
-yy_size<2>  yy_decltype_encode( signed char );
-yy_size<3>  yy_decltype_encode( unsigned char );
-yy_size<4>  yy_decltype_encode( short );
-yy_size<5>  yy_decltype_encode( unsigned short );
-yy_size<6>  yy_decltype_encode( int );
-yy_size<7>  yy_decltype_encode( unsigned int );
-yy_size<8>  yy_decltype_encode( long );
-yy_size<9>  yy_decltype_encode( unsigned long );
+yy_size<1> yy_decltype_encode( char );
+yy_size<2> yy_decltype_encode( signed char );
+yy_size<3> yy_decltype_encode( unsigned char );
+yy_size<4> yy_decltype_encode( short );
+yy_size<5> yy_decltype_encode( unsigned short );
+yy_size<6> yy_decltype_encode( int );
+yy_size<7> yy_decltype_encode( unsigned int );
+yy_size<8> yy_decltype_encode( long );
+yy_size<9> yy_decltype_encode( unsigned long );
 yy_size<10> yy_decltype_encode( long long );
 yy_size<11> yy_decltype_encode( unsigned long long );
 
@@ -115,51 +116,61 @@ struct yy_decltype_decode<1>
 {
     typedef char type;
 };
+
 template <>
 struct yy_decltype_decode<2>
 {
     typedef signed char type;
 };
+
 template <>
 struct yy_decltype_decode<3>
 {
     typedef unsigned char type;
 };
+
 template <>
 struct yy_decltype_decode<4>
 {
     typedef short type;
 };
+
 template <>
 struct yy_decltype_decode<5>
 {
     typedef unsigned short type;
 };
+
 template <>
 struct yy_decltype_decode<6>
 {
     typedef int type;
 };
+
 template <>
 struct yy_decltype_decode<7>
 {
     typedef unsigned int type;
 };
+
 template <>
 struct yy_decltype_decode<8>
 {
     typedef long type;
 };
+
 template <>
 struct yy_decltype_decode<9>
 {
     typedef unsigned long type;
 };
+
 template <>
 struct yy_decltype_decode<10>
 {
     typedef long long type;
 };
+
 template <>
 struct yy_decltype_decode<11>
 {
@@ -173,6 +184,7 @@ class yy_noncopyable
 {
 public:
     yy_noncopyable() {}
+
     ~yy_noncopyable() {}
 
 private:
@@ -182,27 +194,26 @@ private:
 
 }  // namespace yypack
 
-#define yy_pack_decltype( T )                                              \
-    typename yypack::yy_decltype_decode<                                   \
-        sizeof( yypack::yy_decltype_encode( T ) )>::type
+#define yy_pack_decltype( T )                   \
+    typename yypack::yy_decltype_decode<sizeof( \
+        yypack::yy_decltype_encode( T ) )>::type
 
 /************************************************************************
  * @brief   类型级自定义编解码的 SFINAE 约束
  ************************************************************************/
-#define YYPACK_IS_XTYPE( Coder, T )                                        \
-    typename yypack::yy_enable_if<                                         \
-        yypack::is_yypack_xtype<T>::value                                  \
-        && !yypack::is_yypack_type_spec<Coder, T>::value,                  \
+#define YYPACK_IS_XTYPE( Coder, T )                           \
+    typename yypack::yy_enable_if<                            \
+        yypack::is_yypack_xtype<T>::value                     \
+            && !yypack::is_yypack_type_spec<Coder, T>::value, \
         bool>::type
 
 /************************************************************************
  * @brief   YY_PACK_JSON 声明的结构体的 SFINAE 约束
  *          显式排除 xtype，保证 xtype 优先级更高
  ************************************************************************/
-#define YYPACK_IS_XOUT( T )                                                \
-    typename yypack::yy_enable_if<                                         \
-        yypack::is_yypack_out<T>::value                                    \
-        && !yypack::is_yypack_xtype<T>::value,                             \
-        bool>::type
+#define YYPACK_IS_XOUT( T )                                                  \
+    typename yypack::yy_enable_if<yypack::is_yypack_out<T>::value            \
+                                      && !yypack::is_yypack_xtype<T>::value, \
+                                  bool>::type
 
 #endif  // YY_YYPACK_TRAITS_H

@@ -25,8 +25,8 @@
  *     C( encFunc, decFunc, m )  成员自定义编解码
  *
  * 自定义编解码函数签名（底层流 + 成员值 + 字段名）：
- *   bool enc( yy::DataStream& s, const MemberType& value, const char* fieldName );
- *   bool dec( yy::DataStream& s, MemberType& value, const char* fieldName );
+ *   bool enc( yy::DataStream& s, const MemberType& value, const char* fieldName
+ * ); bool dec( yy::DataStream& s, MemberType& value, const char* fieldName );
  *
  * 两个宏生成同一份 traits，**同一个类型只能用其中一个**（重复声明会编译报错）。
  *
@@ -79,39 +79,43 @@ namespace detail {
  * @param   DEC 解码函数
  * @param   M   成员名
  ************************************************************************/
-#define YY_PACK_STREAM_ITEM_C( ENC, DEC, M )                                  \
-    yy::detail::PackBinaryField< yy::detail::MemberRef<T, &T::M> >{            \
-        #M,                                                                    \
-        {},                                                                   \
-        yy::detail::PackEncodeFn(                                             \
-            []( void* stream, const void* owner, const char* name ) -> bool    \
-            {                                                                  \
-                return ENC( *static_cast<yy::DataStream*>( stream ),          \
-                            ( *static_cast<const T*>( owner ) ).M,             \
-                            name );                                            \
-            } ),                                                              \
-        yy::detail::PackDecodeFn(                                             \
-            []( void* stream, void* owner, const char* name ) -> bool          \
-            {                                                                  \
-                return DEC( *static_cast<yy::DataStream*>( stream ),          \
-                            ( *static_cast<T*>( owner ) ).M,                   \
-                            name );                                            \
-            } ) }
+#define YY_PACK_STREAM_ITEM_C( ENC, DEC, M )                              \
+    yy::detail::PackBinaryField<yy::detail::MemberRef<T, &T::M>>          \
+    {                                                                     \
+        #M, {},                                                           \
+            yy::detail::PackEncodeFn(                                     \
+                []( void* stream,                                         \
+                    const void* owner,                                    \
+                    const char* name ) -> bool                            \
+                {                                                         \
+                    return ENC( *static_cast<yy::DataStream*>( stream ),  \
+                                ( *static_cast<const T*>( owner ) ).M,    \
+                                name );                                   \
+                } ),                                                      \
+            yy::detail::PackDecodeFn(                                     \
+                []( void* stream, void* owner, const char* name ) -> bool \
+                {                                                         \
+                    return DEC( *static_cast<yy::DataStream*>( stream ),  \
+                                ( *static_cast<T*>( owner ) ).M,          \
+                                name );                                   \
+                } )                                                       \
+    }
 
 /************************************************************************
  * @brief   STREAM 族普通成员项
  * @param   M 成员名
  ************************************************************************/
-#define YY_PACK_STREAM_ITEM_O( M )                                            \
-    yy::detail::PackBinaryField< yy::detail::MemberRef<T, &T::M> >{            \
-        #M, {}, nullptr, nullptr }
+#define YY_PACK_STREAM_ITEM_O( M )                               \
+    yy::detail::PackBinaryField<yy::detail::MemberRef<T, &T::M>> \
+    {                                                            \
+        #M, {}, nullptr, nullptr                                 \
+    }
 
-#define YY_PACK_STREAM_GRP_O( ... )                                           \
+#define YY_PACK_STREAM_GRP_O( ... ) \
     YY_PACK_FOREACH_ITEM( YY_PACK_STREAM_ITEM_O, __VA_ARGS__ )
-#define YY_PACK_STREAM_GRP_C( ENC, DEC, M )                                   \
-    YY_PACK_STREAM_ITEM_C( ENC, DEC, M )
+#define YY_PACK_STREAM_GRP_C( ENC, DEC, M ) YY_PACK_STREAM_ITEM_C( ENC, DEC, M )
 
-#define YY_PACK_STREAM_DISPATCH( M ) YY_PACK_STREAM_GRP_##M
+#define YY_PACK_STREAM_DISPATCH( M )        YY_PACK_STREAM_GRP_##M
 
 }  // namespace detail
 }  // namespace yy
@@ -124,19 +128,19 @@ namespace detail {
  * @remarks
  * 仅供 YY_PACK_STREAM / YY_PACK_STREAM_MEMBER 内部使用，不对外承诺语义。
  ************************************************************************/
-#define YY_PACK_STREAM_DECLARE( TYPE, FIELDS )                                \
-    template <>                                                               \
-    struct yy::detail::StreamFields<TYPE>                                      \
-    {                                                                         \
-        static inline auto fields()                                           \
-        {                                                                     \
-            using T = TYPE;                                                   \
-            return std::make_tuple( FIELDS );                                 \
-        }                                                                     \
-    };                                                                        \
-    template <>                                                               \
-    struct yy::detail::is_yypack_stream<TYPE> : std::true_type                \
-    {                                                                         \
+#define YY_PACK_STREAM_DECLARE( TYPE, FIELDS )                 \
+    template <>                                                \
+    struct yy::detail::StreamFields<TYPE>                      \
+    {                                                          \
+        static inline auto fields()                            \
+        {                                                      \
+            using T = TYPE;                                    \
+            return std::make_tuple( FIELDS );                  \
+        }                                                      \
+    };                                                         \
+    template <>                                                \
+    struct yy::detail::is_yypack_stream<TYPE> : std::true_type \
+    {                                                          \
     };
 
 /************************************************************************
@@ -161,10 +165,9 @@ namespace detail {
  *   };
  *   YY_PACK_STREAM( DeviceConfig, id, name, channels );
  ************************************************************************/
-#define YY_PACK_STREAM( TYPE, ... )                                           \
-    YY_PACK_STREAM_DECLARE(                                                   \
-        TYPE,                                                                 \
-        YY_PACK_FOREACH_ITEM( YY_PACK_STREAM_ITEM_O, __VA_ARGS__ ) )
+#define YY_PACK_STREAM( TYPE, ... ) \
+    YY_PACK_STREAM_DECLARE(         \
+        TYPE, YY_PACK_FOREACH_ITEM( YY_PACK_STREAM_ITEM_O, __VA_ARGS__ ) )
 
 /************************************************************************
  * @brief   声明结构体的 STREAM 族能力（成员级自定义形态）
@@ -183,7 +186,6 @@ namespace detail {
  *                          C( encPrice, decPrice, price ),
  *                          O( id, name, channels ) );
  ************************************************************************/
-#define YY_PACK_STREAM_MEMBER( TYPE, ... )                                    \
-    YY_PACK_STREAM_DECLARE(                                                   \
-        TYPE,                                                                 \
-        YY_PACK_FOREACH_GROUP( YY_PACK_STREAM_DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_STREAM_MEMBER( TYPE, ... ) \
+    YY_PACK_STREAM_DECLARE(                \
+        TYPE, YY_PACK_FOREACH_GROUP( YY_PACK_STREAM_DISPATCH, __VA_ARGS__ ) )

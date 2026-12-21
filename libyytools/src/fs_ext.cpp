@@ -80,7 +80,7 @@ struct CharClass
 size_t parseCharClass( const std::string& pat, size_t pos, CharClass& out )
 {
     const size_t n = pat.size();
-    size_t       i = pos + 1;
+    size_t i       = pos + 1;
     if ( i >= n )
     {
         return 0;
@@ -93,7 +93,7 @@ size_t parseCharClass( const std::string& pat, size_t pos, CharClass& out )
     bool first = true;
     while ( i < n && ( pat[ i ] != ']' || first ) )
     {
-        first = false;
+        first   = false;
         char lo = pat[ i ];
         if ( lo == '\\' && i + 1 < n )
         {
@@ -108,7 +108,8 @@ size_t parseCharClass( const std::string& pat, size_t pos, CharClass& out )
         {
             char hi = pat[ i + 1 ];
             i += 2;
-            if ( static_cast<unsigned char>( hi ) >= static_cast<unsigned char>( lo ) )
+            if ( static_cast<unsigned char>( hi )
+                 >= static_cast<unsigned char>( lo ) )
             {
                 for ( int c = static_cast<unsigned char>( lo );
                       c <= static_cast<unsigned char>( hi );
@@ -199,7 +200,7 @@ bool matchSegment( const std::string& s,
                     return false;
                 }
                 const unsigned char ch = static_cast<unsigned char>( s[ si ] );
-                const bool in = cc.set[ ch ] != 0;
+                const bool in          = cc.set[ ch ] != 0;
                 if ( in == cc.negate )
                 {
                     return false;
@@ -289,7 +290,8 @@ bool matchPathSegments( const std::vector<std::string>& ps,
     const std::string& name = ns[ ni ];
     const std::string& pat  = ps[ pi ];
     // shell 语义：隐藏文件必须由显式以 '.' 开头的模式匹配
-    if ( !name.empty() && name[ 0 ] == '.' && ( pat.empty() || pat[ 0 ] != '.' ) )
+    if ( !name.empty() && name[ 0 ] == '.'
+         && ( pat.empty() || pat[ 0 ] != '.' ) )
     {
         return false;
     }
@@ -391,11 +393,10 @@ std::string realPathOf( const std::string& path )
     {
         return std::string();
     }
-    char        buf[ 4096 ] = { 0 };
+    char buf[ 4096 ] = { 0 };
     // flags=0：仅取句柄的最终路径（已解析符号链接），
     // 不用 FILE_NAME_NORMALIZED 以免要求 _WIN32_WINNT >= 0x0600
-    const DWORD len =
-        ::GetFinalPathNameByHandleA( h, buf, sizeof( buf ), 0 );
+    const DWORD len = ::GetFinalPathNameByHandleA( h, buf, sizeof( buf ), 0 );
     ::CloseHandle( h );
     if ( len == 0 || len >= sizeof( buf ) )
     {
@@ -429,8 +430,8 @@ std::string realPathOf( const std::string& path )
  ************************************************************************/
 std::string realPathOf( const std::string& path )
 {
-    char        buf[ 4096 ] = { 0 };
-    const char* p = ::realpath( path.c_str(), buf );
+    char buf[ 4096 ] = { 0 };
+    const char* p    = ::realpath( path.c_str(), buf );
     if ( p == nullptr )
     {
         return std::string();
@@ -529,7 +530,7 @@ static void walkDirImpl( const std::string& dirPath,
             continue;
         }
         const std::string full = pathJoin( dirPath, e.name );
-        bool              isDirEntry = e.isDir;
+        bool isDirEntry        = e.isDir;
         if ( !isDirEntry && opts.followSymlinks && isSymlink( full ) )
         {
             // 跟随符号链接：按链接目标判断是否为目录
@@ -570,7 +571,7 @@ int walkDir( const std::string& root,
         yyError( "walkDir: root is not a directory: %s", root.c_str() );
         return 0;
     }
-    int                 count   = 0;
+    int count = 0;
     std::set<std::string> visited;
     walkDirImpl( root, 0, fn, opts, count, visited );
     return count;
@@ -628,8 +629,8 @@ std::vector<std::string> glob( const std::string& pattern )
     }
     else
     {
-        root   = pat.substr( 0, slash );
-        tail   = pat.substr( slash + 1 );
+        root = pat.substr( 0, slash );
+        tail = pat.substr( slash + 1 );
         if ( root.empty() )
         {
             root = "/";
@@ -681,8 +682,8 @@ std::vector<std::string> glob( const std::string& pattern )
  * @remarks
  ************************************************************************/
 static bool copyTreeImpl( const std::string& src,
-                    const std::string& dst,
-                    bool overwrite )
+                          const std::string& dst,
+                          bool overwrite )
 {
     if ( !makeDirs( dst ) )
     {
@@ -726,9 +727,8 @@ static bool copyTreeImpl( const std::string& src,
         }
         if ( !copyFile( s, t ) )
         {
-            yyError( "copyTree: copy file failed: %s -> %s",
-                     s.c_str(),
-                     t.c_str() );
+            yyError(
+                "copyTree: copy file failed: %s -> %s", s.c_str(), t.c_str() );
             return false;
         }
     }

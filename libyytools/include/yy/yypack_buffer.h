@@ -25,8 +25,8 @@
  *     C( encFunc, decFunc, m )  成员自定义编解码
  *
  * 自定义编解码函数签名（底层流 + 成员值 + 字段名）：
- *   bool enc( yy::DataStream& s, const MemberType& value, const char* fieldName );
- *   bool dec( yy::DataStream& s, MemberType& value, const char* fieldName );
+ *   bool enc( yy::DataStream& s, const MemberType& value, const char* fieldName
+ * ); bool dec( yy::DataStream& s, MemberType& value, const char* fieldName );
  *
  * 两个宏生成同一份 traits，**同一个类型只能用其中一个**（重复声明会编译报错）。
  *
@@ -117,37 +117,25 @@ public:
      * @brief   状态是否正常
      * @return  bool 正常返回 true
      ************************************************************************/
-    bool ok() const
-    {
-        return _ds.ok();
-    }
+    bool ok() const { return _ds.ok(); }
 
     /************************************************************************
      * @brief   已写入字节数
      * @return  size_t 字节数
      ************************************************************************/
-    size_t written() const
-    {
-        return _ds.size();
-    }
+    size_t written() const { return _ds.size(); }
 
     /************************************************************************
      * @brief   错误描述
      * @return  const std::string& 错误描述
      ************************************************************************/
-    const std::string& errorString() const
-    {
-        return _ds.errorString();
-    }
+    const std::string& errorString() const { return _ds.errorString(); }
 
     /************************************************************************
      * @brief   底层数据流（供需要精细控制的场景）
      * @return  DataStream& 底层数据流
      ************************************************************************/
-    DataStream& stream()
-    {
-        return _ds;
-    }
+    DataStream& stream() { return _ds; }
 
 private:
     DataStream _ds;
@@ -188,37 +176,25 @@ public:
      * @brief   状态是否正常
      * @return  bool 正常返回 true
      ************************************************************************/
-    bool ok() const
-    {
-        return _ds.ok();
-    }
+    bool ok() const { return _ds.ok(); }
 
     /************************************************************************
      * @brief   已消费字节数
      * @return  size_t 字节数
      ************************************************************************/
-    size_t consumed() const
-    {
-        return _ds.pos();
-    }
+    size_t consumed() const { return _ds.pos(); }
 
     /************************************************************************
      * @brief   错误描述
      * @return  const std::string& 错误描述
      ************************************************************************/
-    const std::string& errorString() const
-    {
-        return _ds.errorString();
-    }
+    const std::string& errorString() const { return _ds.errorString(); }
 
     /************************************************************************
      * @brief   底层数据流（供需要精细控制的场景）
      * @return  DataStream& 底层数据流
      ************************************************************************/
-    DataStream& stream()
-    {
-        return _ds;
-    }
+    DataStream& stream() { return _ds; }
 
 private:
     DataStream _ds;
@@ -236,7 +212,10 @@ namespace buffer {
  * @date    2026-12-21
  ************************************************************************/
 template <typename T>
-inline bool write( const T& obj, void* mem, size_t capacity, size_t* used = nullptr )
+inline bool write( const T& obj,
+                   void* mem,
+                   size_t capacity,
+                   size_t* used = nullptr )
 {
     BufferWriter writer( mem, capacity );
     writer << obj;
@@ -261,7 +240,10 @@ inline bool write( const T& obj, void* mem, size_t capacity, size_t* used = null
  * @date    2026-12-21
  ************************************************************************/
 template <typename T>
-inline bool read( T& obj, const void* mem, size_t length, size_t* consumed = nullptr )
+inline bool read( T& obj,
+                  const void* mem,
+                  size_t length,
+                  size_t* consumed = nullptr )
 {
     BufferReader reader( mem, length );
     reader >> obj;
@@ -286,39 +268,43 @@ namespace detail {
  * @param   DEC 解码函数
  * @param   M   成员名
  ************************************************************************/
-#define YY_PACK_BUFFER_ITEM_C( ENC, DEC, M )                                  \
-    yy::detail::PackBinaryField< yy::detail::MemberRef<T, &T::M> >{            \
-        #M,                                                                    \
-        {},                                                                   \
-        yy::detail::PackEncodeFn(                                             \
-            []( void* stream, const void* owner, const char* name ) -> bool    \
-            {                                                                  \
-                return ENC( *static_cast<yy::DataStream*>( stream ),          \
-                            ( *static_cast<const T*>( owner ) ).M,             \
-                            name );                                            \
-            } ),                                                              \
-        yy::detail::PackDecodeFn(                                             \
-            []( void* stream, void* owner, const char* name ) -> bool          \
-            {                                                                  \
-                return DEC( *static_cast<yy::DataStream*>( stream ),          \
-                            ( *static_cast<T*>( owner ) ).M,                   \
-                            name );                                            \
-            } ) }
+#define YY_PACK_BUFFER_ITEM_C( ENC, DEC, M )                              \
+    yy::detail::PackBinaryField<yy::detail::MemberRef<T, &T::M>>          \
+    {                                                                     \
+        #M, {},                                                           \
+            yy::detail::PackEncodeFn(                                     \
+                []( void* stream,                                         \
+                    const void* owner,                                    \
+                    const char* name ) -> bool                            \
+                {                                                         \
+                    return ENC( *static_cast<yy::DataStream*>( stream ),  \
+                                ( *static_cast<const T*>( owner ) ).M,    \
+                                name );                                   \
+                } ),                                                      \
+            yy::detail::PackDecodeFn(                                     \
+                []( void* stream, void* owner, const char* name ) -> bool \
+                {                                                         \
+                    return DEC( *static_cast<yy::DataStream*>( stream ),  \
+                                ( *static_cast<T*>( owner ) ).M,          \
+                                name );                                   \
+                } )                                                       \
+    }
 
 /************************************************************************
  * @brief   BUFFER 族普通成员项
  * @param   M 成员名
  ************************************************************************/
-#define YY_PACK_BUFFER_ITEM_O( M )                                            \
-    yy::detail::PackBinaryField< yy::detail::MemberRef<T, &T::M> >{            \
-        #M, {}, nullptr, nullptr }
+#define YY_PACK_BUFFER_ITEM_O( M )                               \
+    yy::detail::PackBinaryField<yy::detail::MemberRef<T, &T::M>> \
+    {                                                            \
+        #M, {}, nullptr, nullptr                                 \
+    }
 
-#define YY_PACK_BUFFER_GRP_O( ... )                                           \
+#define YY_PACK_BUFFER_GRP_O( ... ) \
     YY_PACK_FOREACH_ITEM( YY_PACK_BUFFER_ITEM_O, __VA_ARGS__ )
-#define YY_PACK_BUFFER_GRP_C( ENC, DEC, M )                                   \
-    YY_PACK_BUFFER_ITEM_C( ENC, DEC, M )
+#define YY_PACK_BUFFER_GRP_C( ENC, DEC, M ) YY_PACK_BUFFER_ITEM_C( ENC, DEC, M )
 
-#define YY_PACK_BUFFER_DISPATCH( M ) YY_PACK_BUFFER_GRP_##M
+#define YY_PACK_BUFFER_DISPATCH( M )        YY_PACK_BUFFER_GRP_##M
 
 }  // namespace detail
 }  // namespace yy
@@ -331,19 +317,19 @@ namespace detail {
  * @remarks
  * 仅供 YY_PACK_BUFFER / YY_PACK_BUFFER_MEMBER 内部使用，不对外承诺语义。
  ************************************************************************/
-#define YY_PACK_BUFFER_DECLARE( TYPE, FIELDS )                                \
-    template <>                                                               \
-    struct yy::detail::BufferFields<TYPE>                                     \
-    {                                                                         \
-        static inline auto fields()                                           \
-        {                                                                     \
-            using T = TYPE;                                                   \
-            return std::make_tuple( FIELDS );                                 \
-        }                                                                     \
-    };                                                                        \
-    template <>                                                               \
-    struct yy::detail::is_yypack_buffer<TYPE> : std::true_type                \
-    {                                                                         \
+#define YY_PACK_BUFFER_DECLARE( TYPE, FIELDS )                 \
+    template <>                                                \
+    struct yy::detail::BufferFields<TYPE>                      \
+    {                                                          \
+        static inline auto fields()                            \
+        {                                                      \
+            using T = TYPE;                                    \
+            return std::make_tuple( FIELDS );                  \
+        }                                                      \
+    };                                                         \
+    template <>                                                \
+    struct yy::detail::is_yypack_buffer<TYPE> : std::true_type \
+    {                                                          \
     };
 
 /************************************************************************
@@ -368,10 +354,9 @@ namespace detail {
  *   };
  *   YY_PACK_BUFFER( DeviceConfig, id, name, channels );
  ************************************************************************/
-#define YY_PACK_BUFFER( TYPE, ... )                                           \
-    YY_PACK_BUFFER_DECLARE(                                                   \
-        TYPE,                                                                 \
-        YY_PACK_FOREACH_ITEM( YY_PACK_BUFFER_ITEM_O, __VA_ARGS__ ) )
+#define YY_PACK_BUFFER( TYPE, ... ) \
+    YY_PACK_BUFFER_DECLARE(         \
+        TYPE, YY_PACK_FOREACH_ITEM( YY_PACK_BUFFER_ITEM_O, __VA_ARGS__ ) )
 
 /************************************************************************
  * @brief   声明结构体的 BUFFER 族能力（成员级自定义形态）
@@ -390,7 +375,6 @@ namespace detail {
  *                          C( encPrice, decPrice, price ),
  *                          O( id, name, channels ) );
  ************************************************************************/
-#define YY_PACK_BUFFER_MEMBER( TYPE, ... )                                    \
-    YY_PACK_BUFFER_DECLARE(                                                   \
-        TYPE,                                                                 \
-        YY_PACK_FOREACH_GROUP( YY_PACK_BUFFER_DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_BUFFER_MEMBER( TYPE, ... ) \
+    YY_PACK_BUFFER_DECLARE(                \
+        TYPE, YY_PACK_FOREACH_GROUP( YY_PACK_BUFFER_DISPATCH, __VA_ARGS__ ) )

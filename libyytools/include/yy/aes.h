@@ -54,8 +54,10 @@ enum class AesKeySize
  * ECB 模式会泄漏数据结构，仅用于官方测试向量自测，
  * 实际数据加密请使用 aesCtrCrypt()。
  ************************************************************************/
-YY_API bool aesEncryptBlock( const uint8_t* key, size_t keyLen,
-                             const uint8_t in[16], uint8_t out[16] );
+YY_API bool aesEncryptBlock( const uint8_t* key,
+                             size_t keyLen,
+                             const uint8_t in[ 16 ],
+                             uint8_t out[ 16 ] );
 
 /************************************************************************
  * @brief   单块 AES 解密（等价于 ECB 单块运算）
@@ -69,8 +71,10 @@ YY_API bool aesEncryptBlock( const uint8_t* key, size_t keyLen,
  * @remarks
  * 与 aesEncryptBlock() 互为逆运算。
  ************************************************************************/
-YY_API bool aesDecryptBlock( const uint8_t* key, size_t keyLen,
-                             const uint8_t in[16], uint8_t out[16] );
+YY_API bool aesDecryptBlock( const uint8_t* key,
+                             size_t keyLen,
+                             const uint8_t in[ 16 ],
+                             uint8_t out[ 16 ] );
 
 /************************************************************************
  * @brief   CTR 模式对称加解密（流式，推荐）
@@ -88,9 +92,11 @@ YY_API bool aesDecryptBlock( const uint8_t* key, size_t keyLen,
  * - 密文 = 明文 XOR AES(key, counter)，加解密为同一函数；
  * - 同一 key+iv 必须得到同一密文；同一 key 下 iv 绝不可重复使用。
  ************************************************************************/
-YY_API bool aesCtrCrypt( const uint8_t* key, size_t keyLen,
-                         const uint8_t iv[16],
-                         const uint8_t* in, size_t inLen,
+YY_API bool aesCtrCrypt( const uint8_t* key,
+                         size_t keyLen,
+                         const uint8_t iv[ 16 ],
+                         const uint8_t* in,
+                         size_t inLen,
                          uint8_t* out );
 
 /************************************************************************
@@ -113,9 +119,11 @@ YY_API bool aesCtrCrypt( const uint8_t* key, size_t keyLen,
  *       密文块本身算出的，与 CTR 不同 —— 因此加解密**不是同一个函数**，
  *       必须成对使用 aesCfbEncrypt() / aesCfbDecrypt()。
  ************************************************************************/
-YY_API bool aesCfbEncrypt( const uint8_t* key, size_t keyLen,
-                           const uint8_t iv[16],
-                           const uint8_t* in, size_t inLen,
+YY_API bool aesCfbEncrypt( const uint8_t* key,
+                           size_t keyLen,
+                           const uint8_t iv[ 16 ],
+                           const uint8_t* in,
+                           size_t inLen,
                            uint8_t* out );
 
 /************************************************************************
@@ -132,9 +140,11 @@ YY_API bool aesCfbEncrypt( const uint8_t* key, size_t keyLen,
  * @remarks
  * 与 aesCfbEncrypt() 互为逆运算；iv 必须与加密时一致。
  ************************************************************************/
-YY_API bool aesCfbDecrypt( const uint8_t* key, size_t keyLen,
-                           const uint8_t iv[16],
-                           const uint8_t* in, size_t inLen,
+YY_API bool aesCfbDecrypt( const uint8_t* key,
+                           size_t keyLen,
+                           const uint8_t iv[ 16 ],
+                           const uint8_t* in,
+                           size_t inLen,
                            uint8_t* out );
 
 /************************************************************************
@@ -146,6 +156,6 @@ YY_API bool aesCfbDecrypt( const uint8_t* key, size_t keyLen,
  * 使用 yy::random.h 提供的加密安全随机源（/dev/urandom 或 rand_s）生成，
  * 熵源不可用时退化为 std::random_device。
  ************************************************************************/
-YY_API void aesRandomIv( uint8_t iv[16] );
+YY_API void aesRandomIv( uint8_t iv[ 16 ] );
 
 }  // namespace yy

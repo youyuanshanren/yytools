@@ -41,8 +41,7 @@ struct DynamicThreadPool::Impl
           std::chrono::milliseconds keep_alive,
           uint32_t expand_threshold )
         : core_threads( core_threads > 0 ? core_threads : 1 )
-        , max_threads( max_threads > core_threads ? max_threads
-                                                  : core_threads )
+        , max_threads( max_threads > core_threads ? max_threads : core_threads )
         , queue_capacity( queue_capacity )
         , policy( policy )
         , keep_alive( keep_alive )
@@ -82,13 +81,14 @@ struct DynamicThreadPool::Impl
         struct AliveGuard
         {
             std::atomic<uint32_t>& counter;
+
             ~AliveGuard() { counter.fetch_sub( 1, std::memory_order_relaxed ); }
         } alive_guard { worker_alive };
 
         while ( true )
         {
             TaskWork task;
-            bool     drop_me = false;
+            bool drop_me = false;
             {
                 std::unique_lock<std::mutex> ul( mutex_lock );
 
@@ -102,8 +102,9 @@ struct DynamicThreadPool::Impl
                     // keep_alive > 0 且当前是超线程（total > core）：
                     // 带超时等待，空闲到期后自行缩容退出
                     bool can_shrink =
-                        keep_alive.count() > 0 && worker_alive.load(
-                            std::memory_order_relaxed ) > core_threads;
+                        keep_alive.count() > 0
+                        && worker_alive.load( std::memory_order_relaxed )
+                               > core_threads;
 
                     if ( can_shrink )
                     {
@@ -113,13 +114,11 @@ struct DynamicThreadPool::Impl
                             ul,
                             deadline,
                             [ this ]
-                            {
-                                return !task_queue.empty() || flag_stop;
-                            } );
+                            { return !task_queue.empty() || flag_stop; } );
 
                         if ( !waked && task_queue.empty() && !flag_stop
-                            && worker_alive.load(
-                                std::memory_order_relaxed ) > core_threads )
+                             && worker_alive.load( std::memory_order_relaxed )
+                                    > core_threads )
                         {
                             // 缩容退出：worker_alive 由出口 RAII 守卫递减
                             drop_me = true;
@@ -130,9 +129,7 @@ struct DynamicThreadPool::Impl
                         condition.wait(
                             ul,
                             [ this ]
-                            {
-                                return !task_queue.empty() || flag_stop;
-                            } );
+                            { return !task_queue.empty() || flag_stop; } );
                     }
                 }
 
@@ -163,15 +160,14 @@ struct DynamicThreadPool::Impl
                 try
                 {
                     task();
-                    stat_tasks_completed.fetch_add(
-                        1, std::memory_order_relaxed );
+                    stat_tasks_completed.fetch_add( 1,
+                                                    std::memory_order_relaxed );
                 }
                 catch ( ... )
                 {
                     noteException( "task exception in dyn worker" );
                 }
-                stat_active_workers.fetch_sub(
-                    1, std::memory_order_relaxed );
+                stat_active_workers.fetch_sub( 1, std::memory_order_relaxed );
             }
         }
 
@@ -199,65 +195,64 @@ struct DynamicThreadPool::Impl
                 }
 
                 const bool queue_full =
-                    queue_capacity > 0
-                    && task_queue.size() >= queue_capacity;
+                    queue_capacity > 0 && task_queue.size() >= queue_capacity;
 
                 if ( queue_full )
                 {
                     switch ( policy )
                     {
-                    case SaturationPolicy::kCallerRuns:
-                        stat_tasks_saturated.fetch_add(
-                            1, std::memory_order_relaxed );
-                        // 注意：持锁执行任务，任务体内不得再向本池
-                        // pushBack（同 TaskThreadPool 的取舍）
-                        task();
-                        stat_tasks_completed.fetch_add(
-                            1, std::memory_order_relaxed );
-                        return true;
-                    case SaturationPolicy::kBlock:
-                        stat_tasks_saturated.fetch_add(
-                            1, std::memory_order_relaxed );
-                        condition.wait(
-                            lg,
-                            [ this ]
+                        case SaturationPolicy::kCallerRuns :
+                            stat_tasks_saturated.fetch_add(
+                                1, std::memory_order_relaxed );
+                            // 注意：持锁执行任务，任务体内不得再向本池
+                            // pushBack（同 TaskThreadPool 的取舍）
+                            task();
+                            stat_tasks_completed.fetch_add(
+                                1, std::memory_order_relaxed );
+                            return true;
+                        case SaturationPolicy::kBlock :
+                            stat_tasks_saturated.fetch_add(
+                                1, std::memory_order_relaxed );
+                            condition.wait( lg,
+                                            [ this ]
+                                            {
+                                                return task_queue.size()
+                                                           < queue_capacity
+                                                       || flag_stop;
+                                            } );
+                            if ( flag_stop )
                             {
-                                return task_queue.size() < queue_capacity
-                                    || flag_stop;
-                            } );
-                        if ( flag_stop )
-                        {
+                                return false;
+                            }
+                            continue;  // 有空位，重新走入队路径
+                        case SaturationPolicy::kDiscardOldest :
+                            stat_tasks_saturated.fetch_add(
+                                1, std::memory_order_relaxed );
+                            task_queue.pop_front();
+                            break;
+                        case SaturationPolicy::kDiscardNewest :
+                            stat_tasks_saturated.fetch_add(
+                                1, std::memory_order_relaxed );
                             return false;
-                        }
-                        continue;  // 有空位，重新走入队路径
-                    case SaturationPolicy::kDiscardOldest:
-                        stat_tasks_saturated.fetch_add(
-                            1, std::memory_order_relaxed );
-                        task_queue.pop_front();
-                        break;
-                    case SaturationPolicy::kDiscardNewest:
-                        stat_tasks_saturated.fetch_add(
-                            1, std::memory_order_relaxed );
-                        return false;
-                    case SaturationPolicy::kAbort:
-                    default:
-                        stat_tasks_saturated.fetch_add(
-                            1, std::memory_order_relaxed );
-                        throw std::runtime_error(
-                            "DynamicThreadPool: queue full, pushBack aborted" );
+                        case SaturationPolicy::kAbort :
+                        default :
+                            stat_tasks_saturated.fetch_add(
+                                1, std::memory_order_relaxed );
+                            throw std::runtime_error(
+                                "DynamicThreadPool: queue full, pushBack "
+                                "aborted" );
                     }
                 }
 
                 task_queue.emplace_back( std::move( task ) );
-                stat_tasks_submitted.fetch_add(
-                    1, std::memory_order_relaxed );
+                stat_tasks_submitted.fetch_add( 1, std::memory_order_relaxed );
 
                 // 扩容判定：占用 >= expand_threshold% 且未达 max
                 if ( queue_capacity > 0 && expand_threshold < 100 )
                 {
-                    const uint64_t total = worker_alive.load(
-                        std::memory_order_relaxed );
-                    const uint64_t need  =
+                    const uint64_t total =
+                        worker_alive.load( std::memory_order_relaxed );
+                    const uint64_t need =
                         ( task_queue.size() * 100 + expand_threshold - 1 )
                         / expand_threshold;  // 向上取整：需要的 worker 数
                     if ( total < need && total < max_threads )
@@ -391,8 +386,11 @@ DynamicThreadPool::DynamicThreadPool( uint32_t core_threads,
                                       SaturationPolicy policy,
                                       std::chrono::milliseconds keep_alive,
                                       uint32_t expand_threshold )
-    : _impl( std::make_unique<Impl>( core_threads, max_threads,
-                                     queue_capacity, policy, keep_alive,
+    : _impl( std::make_unique<Impl>( core_threads,
+                                     max_threads,
+                                     queue_capacity,
+                                     policy,
+                                     keep_alive,
                                      expand_threshold ) )
 {
     // 构造即创建 core 个 worker（不持锁：此时尚无并发）
@@ -441,8 +439,7 @@ ThreadPoolStats DynamicThreadPool::getStats() const
     ThreadPoolStats stats;
     {
         std::lock_guard<std::mutex> lg( _impl->mutex_lock );
-        stats.queue_depth =
-            static_cast<uint32_t>( _impl->task_queue.size() );
+        stats.queue_depth = static_cast<uint32_t>( _impl->task_queue.size() );
         stats.total_workers =
             _impl->worker_alive.load( std::memory_order_relaxed );
     }

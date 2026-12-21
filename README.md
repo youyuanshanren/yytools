@@ -2,7 +2,7 @@
 
 [English](README.en.md) | [中文](README.md)
 
-一个跨平台（Windows / Linux / Android / QNX）的 C++17 基础工具库，把常用的小功能（日志、命令行解析、字符串、日期时间、线程池、循环任务队列、定时器、共享内存、FIFO、序列化、树、无锁三缓冲、进程内消息总线、结构化打印、版本比较、异常处理等）封装成可直接复用的模块。
+一个跨平台（Windows / Linux / Android / QNX）的 C++17 基础工具库，把常用的小功能（日志、命令行解析、字符串、日期时间、线程池、循环任务队列、定时器、共享内存、消息队列、FIFO、序列化、树、无锁三缓冲、进程内消息总线、结构化打印、版本比较、异常处理等）封装成可直接复用的模块。
 
 #### 设计初衷
 
@@ -90,6 +90,7 @@ yytools/
 │   │   ├── mapped_file.h       # 内存映射文件 mmap（RAII）
 │   │   ├── memory.h            # 内存分配器 + STL 分配器封装
 │   │   ├── message_bus.h       # 进程内消息总线（topic 路由 + 异步回调）
+│   │   ├── msg_queue.h         # 跨平台消息队列（POSIX mqueue / SysV / stub，自动回退）
 │   │   ├── os.h                # 系统信息 + 进程判活 / 进程列表
 │   │   ├── platform_compat.h   # 平台兼容宏
 │   │   ├── process.h           # 子进程启动 / 输出捕获 / 超时 / 环境变量 / 脱离会话
@@ -143,6 +144,7 @@ yytools/
 │   │   ├── mapped_file.cpp
 │   │   ├── memory.cpp
 │   │   ├── message_bus.cpp
+│   │   ├── msg_queue.cpp
 │   │   ├── os.cpp
 │   │   ├── process.cpp
 │   │   ├── save_file.cpp
@@ -328,7 +330,7 @@ int main( int argc, const char** argv )
 - **运行统计**：`getStats()` 返回队列深度、活跃 worker 数、提交/完成/饱和计数、
   worker 异常重启次数与最近异常描述（任务异常被 worker 捕获，不拖垮线程）
 - 生命周期：默认池对象有意泄漏、不 delete（定时器和 atexit 处理函数可能在静态析构之后仍推送任务）；
-  工作线程由 `yy::LibraryGuard` 析构时统一 join（见 §20）
+  工作线程由 `yy::LibraryGuard` 析构时统一 join（见 §21）
 - 使用注意：`kCallerRuns / kBlock` 饱和路径在持锁状态执行任务，任务体内不得再向同池提交任务（会死锁）；
   `shutdownNow` 丢弃的 `commit` 任务其 future 以 `broken_promise` 异常呈现
 
@@ -374,7 +376,42 @@ int main( int argc, const char** argv )
 - 读端独立线程轮询，写端非阻塞
 - 析构时发送 `@exit` 标记
 
-### 10. 字符串工具 `yy::string`（`string.h`）
+### 10. 消息队列 `yy::MsgQueue`（`msg_queue.h`）
+
+跨平台带边界报文 IPC，补齐 "流式（FIFO）/ 报文（消息队列）/ 零拷贝（共享内存）" 三种本机 IPC 基本形态。
+
+**API**：
+
+```cpp
+MsgQueue q;
+q.init("my_queue", /*maxMsgSize=*/4096, /*create=*/true);
+q.send(data, len);        // 阻塞
+q.trySend(data, len);     // 非阻塞（队列满立即 false）
+q.recv(out, outCap, &got);
+q.tryRecv(out, outCap, &got);
+q.setCapacity(65536);     // 仅 SysV 后端可调
+q.close();                // 析构自动调用
+```
+
+**后端选择（编译时 + 运行时自动回退）**：
+
+| 平台 | 后端 | 说明 |
+|---|---|---|
+| Linux glibc | POSIX mqueue 优先 → SysV 回退 | POSIX `msg_max=10` 太严时自动降级 |
+| Android NDK bionic | 仅 SysV | 无 `mqueue.h`；内核 `CONFIG_SYSVIPC` 禁用时 `init()=false` + 清晰日志 |
+| QNX 7.1 | 仅 POSIX mqueue | SysV msg API 在 `__NYI` 守卫下不可编译 |
+| Windows | stub | `init()` 恒 false，不崩链接 |
+
+**对比选型**：
+
+| 方式 | 边界 | 内核缓冲 | 生命周期 | 跨机 |
+|---|---|---|---|---|
+| FIFO | 无（字节流） | ~64KB | 随最后打开者关闭 | ❌ |
+| MsgQueue | 有（报文） | POSIX 每队列 `maxmsg×msgsize` / SysV 全局 `msgmnb` | 创建方清理 | ❌ |
+| ShareMemory | 无（零拷贝） | 无 | 创建方清理 | ❌ |
+| zenoh/UDS | 有 | 内核流控 | — | ✅（UDS 仅本机）|
+
+### 11. 字符串工具 `yy::string`（`string.h`）
 
 - `stringSplit` / `stringSplitChar`：按分隔符拆分
 - `getFileBaseName`：取路径中的文件名
@@ -385,7 +422,7 @@ int main( int argc, const char** argv )
   `shellEscape(str, ShellFlavor::Windows)`：cmd.exe 双引号包裹，`"` → `\"`、`%` → `%%`
 - 转义只处理注入语义，与 `encoding.h` 的"字符集转码"是两件事，互不替代
 
-### 11. 结构体序列化宏族（按用途分族，每个宏定义一次）
+### 12. 结构体序列化宏族（按用途分族，每个宏定义一次）
 
 结构体序列化能力按**用途**划分成若干族，**每族一个宏，每个宏对结构体定义一次**即满足该用途；各族元数据彼此独立，修饰语义互不外溢。
 
@@ -446,7 +483,7 @@ bool ok = yypack::json_pack::decode( text, out, &err );      // 非抛式：fals
 - **完整用法见 [`docs/yypack宏使用指南.md`](docs/yypack宏使用指南.md)**；
 - 独立版通用序列化位于 `standalone/serialize.h`（原 `serialize.h`，保持 C++03~C++20 多标准兼容与单文件独立）。
 
-### 12. 结构体打印（`yypack_struct_str.h`）
+### 13. 结构体打印（`yypack_struct_str.h`）
 
 纯 C++17 实现，依赖 `YY_PACK_REFLECT` 元数据，不再需要 concepts / `std::format`：
 
@@ -466,29 +503,29 @@ std::string txt2 = yy::structToStr( p, "p" );
 - 支持嵌套结构体、结构体数组、C 数值数组与第三方结构体；浮点标量固定 4 位小数，char 按整数输出；
 - 独立版打印工具位于 `standalone/struct_out_str.h`（原 `struct_out_str.h`，保持原兼容行为：C++20 完整输出，C++17 no-op）。
 
-### 13. 多叉树 `TreeNode<Key, Value>`（`tree.h`）
+### 14. 多叉树 `TreeNode<Key, Value>`（`tree.h`）
 
 - `shared_ptr` 节点管理
 - 提供前序遍历迭代器，可直接 `for (auto node : *root)`
 
-### 14. 无锁三缓冲 `TripleBuffer<T>`（`triple_buffer.h`）
+### 15. 无锁三缓冲 `TripleBuffer<T>`（`triple_buffer.h`）
 
 - 三个预分配缓冲：写缓冲 / 空闲缓冲 / 读缓冲
 - 通过 `atomic` 交换指针完成读写切换，零锁竞争
 - 适合"写线程高频更新、读线程按需取最新"的场景
 
-### 15. 版本比较 `yy::Version`（`version.h`）
+### 16. 版本比较 `yy::Version`（`version.h`）
 
 - 支持 `major.minor.patch.build` 四段版本
 - 重载 `< > ==`，便于比较
 
-### 16. 崩溃清理 `CrashExit`（`crash_exit.h`）
+### 17. 崩溃清理 `CrashExit`（`crash_exit.h`）
 
 - 注册 `atexit` 与 POSIX 信号回调
 - 进程退出（正常或异常）时按注册顺序执行清理任务
 - 用于日志刷盘、共享内存释放等
 
-### 17. 进程内消息总线 `yy::MessageBus`（`message_bus.h`）
+### 18. 进程内消息总线 `yy::MessageBus`（`message_bus.h`）
 
 设计参照 nng / nanomsg / zenoh：调用者只面对一个 `MessageBus` 主对象，订阅写回调即可，句柄析构自动退订。
 
@@ -586,7 +623,7 @@ auto ps = bus.poolStats<ImageFrame>();  // capacity / slots / inUse / recycled /
 - 形态不匹配（池化帧发布给 `subscribe<T>` 的 shared_ptr 订阅者，或反之）复用既有 `type_mismatch` 通道，不触发回调
 - 极限微基准（单线程、空载荷、帧间隔 0）下加锁空闲栈未必比 glibc tcache 更快；池的收益是**每帧分配次数 2 → 1 → 0、内存高水位恒定、内部 buffer 跨帧复用、无分配器抖动与碎片**，见 `demo/demo_message_bus.cpp` Test 6
 
-### 18. 循环任务队列 `yy::LoopTaskQueue`（`loop_task_queue.h`）
+### 19. 循环任务队列 `yy::LoopTaskQueue`（`loop_task_queue.h`）
 
 `TaskThreadPool` 的任务执行一次即移除；`LoopTaskQueue` 的任务注册后**常驻**，由一个专用循环线程按注册顺序反复轮询执行，适合心跳、周期采集、轮询检查等需要一直执行的场景。
 
@@ -623,7 +660,7 @@ queue.stop();                                   // 跑完当前任务后退出�
 - 构造后不自动启动，需 `start()`；`start()` / `stop()` 均幂等，`stop()` 后可再次 `start()`
 - `stop()` / 析构会等待当前任务执行完成后退出；**不可在任务回调内调用**（会 join 自身）
 
-### 19. 信号槽 `yy::Signal` / `yy::Receiver`（`signal_slot.h`）
+### 20. 信号槽 `yy::Signal` / `yy::Receiver`（`signal_slot.h`）
 
 纯头文件的轻量信号槽（C++17 及以上），不依赖 Qt / Boost，线程投递复用 `TaskThreadPool`。
 
@@ -645,7 +682,7 @@ conn.disconnect();
 - 槽函数对象按值复制，内部可变状态不跨 emit 累积（需共享状态请捕获 `shared_ptr`）；`BlockingQueued` 槽异常传播到 emit 调用线程，`Queued` 槽异常由线程池兜底。
 - `BlockingQueued` 在槽所属线程池的工作线程内 emit 会死锁，需使用方规避。
 
-### 20. 库生命周期保护 `yy::LibraryGuard`（`library_guard.h`）
+### 21. 库生命周期保护 `yy::LibraryGuard`（`library_guard.h`）
 
 在 `main` 栈上创建一个实例即可完成库的初始化与释放，调用时机随作用域自动确定：
 
@@ -665,7 +702,7 @@ int main()
   静态析构不受其管辖，由泄漏的默认池兜底（晚到任务只入队、不崩溃）。
 - 不创建 `LibraryGuard` 时行为与旧版一致：资源惰性创建、有意泄漏，无崩溃风险。
 
-### 21. 递归遍历与通配符 `yy::fs::walkDir` / `glob`（`fs_ext.h`）
+### 22. 递归遍历与通配符 `yy::fs::walkDir` / `glob`（`fs_ext.h`）
 
 补齐 `fs.h` 只有单层 `dir` 迭代的短板，提供递归遍历与 fnmatch 风格匹配。
 
@@ -695,7 +732,7 @@ yy::fs::matchPattern( "report_2024.csv", "report_*.csv" );  // true
   退化为对前缀目录做递归遍历再逐个匹配。
 - 遍历不跟随符号链接进入子目录（避免环路），`followSymlinks` 可显式开启。
 
-### 22. 目录递归复制与文件权限（`fs_ext.h`）
+### 23. 目录递归复制与文件权限（`fs_ext.h`）
 
 ```cpp
 #include "yy/fs_ext.h"
@@ -719,7 +756,7 @@ std::printf( "%s\n", yy::fs::modeToString( info.mode ).c_str() );  // rwxr-xr-x
   故 `AccessMode::Execute` 在 Windows 上恒为 false 并记录日志。
 - `StatInfo::mode` 为 POSIX 权限位；Windows 上由只读 / 可写属性映射为 0400 / 0200。
 
-### 23. 内存映射文件 `yy::MappedFile`（`mapped_file.h`）
+### 24. 内存映射文件 `yy::MappedFile`（`mapped_file.h`）
 
 大文件零拷贝读、共享配置映射的 RAII 封装，析构自动 `munmap` / `UnmapViewOfFile`。
 
@@ -741,7 +778,7 @@ if ( mf.open( "config.bin", 4096, /*writable=*/true ) )
   QNX / Android 走 POSIX 分支（bionic 提供 `sys/mman.h`）。
 - `flush()` 走 `msync(MS_SYNC)` / `FlushViewOfFile`，仅写映射有效。
 
-### 24. 内存 / 磁盘 / 标准路径（`sys_info.h`）
+### 25. 内存 / 磁盘 / 标准路径（`sys_info.h`）
 
 ```cpp
 #include "yy/sys_info.h"
@@ -768,7 +805,7 @@ std::string cfg = yy::os::stdPath( yy::os::StdPath::ConfigDir );
 - Android 上建议由宿主注入 `YY_ANDROID_APP_HOME` 环境变量指向应用私有目录；
   未设置时回退到 `/data/local/tmp/yytools_<exeName>` 下的子目录。
 
-### 25. 守护进程化 `yy::daemonize`（`daemon.h`）
+### 26. 守护进程化 `yy::daemonize`（`daemon.h`）
 
 ```cpp
 #include "yy/daemon.h"
@@ -788,7 +825,7 @@ if ( yy::daemonize( opt ) )
 - `workingDir` 与 `pidFile` 会在 `chdir` 之前被绝对化，避免切换目录后写到错误位置。
 - Windows 不支持，返回 false 并提示改用服务控制管理器。
 
-### 26. CSV 读写 `yy::csvRead` / `csvWrite`（`csv.h`）
+### 27. CSV 读写 `yy::csvRead` / `csvWrite`（`csv.h`）
 
 ```cpp
 #include "yy/csv.h"
@@ -803,7 +840,7 @@ yy::csvWrite( "out.csv", rows, { "名称", "描述" } );
 - 写入时按需自动加引号并转义双引号；行尾多余逗号产生的空字段会被保留。
 - `csvParseLine` 单独解析一行文本，便于处理流式数据。
 
-### 27. LRU / TTL 缓存 `yy::LruCache` / `yy::TtlCache`（`cache.h`）
+### 28. LRU / TTL 缓存 `yy::LruCache` / `yy::TtlCache`（`cache.h`）
 
 纯头文件模板，不占用堆外资源，适合设备状态缓存、会话表、限频表。
 
@@ -824,7 +861,7 @@ ttl.purgeExpired();                          // 主动清扫过期项
 - `TtlCache` 采用惰性过期：访问时判定过期并顺手删除，另提供 `purgeExpired()` 主动清扫。
 - **两者均非线程安全**，多线程使用需外部加锁。
 
-### 28. 令牌桶限流器 `yy::TokenBucket`（`rate_limit.h`）
+### 29. 令牌桶限流器 `yy::TokenBucket`（`rate_limit.h`）
 
 ```cpp
 #include "yy/rate_limit.h"
@@ -837,7 +874,7 @@ bucket.acquire();   // 阻塞等待直到取到令牌
 - `rate` 决定令牌补充速度，`capacity` 限制突发量；`rate <= 0` 时一律拒绝。
 - **内部加锁，线程安全**；`available()` 返回当前可用令牌数。
 
-### 29. AES 加密 `yy::aesEncryptBlock` / `aesCtrCrypt`（`aes.h`）
+### 30. AES 加密 `yy::aesEncryptBlock` / `aesCtrCrypt`（`aes.h`）
 
 自研 AES 实现（FIPS-197），**不引入任何第三方密码库**。
 
@@ -859,7 +896,7 @@ yy::aesCtrCrypt( key, sizeof( key ), iv, in, inLen, out );
   正确性由 **FIPS-197 官方测试向量**保证（见 `demo/demo_aes.cpp`）。
 - 提供 CTR 与 CFB 两种流式模式；密钥与 IV 不会写入任何日志。
 
-### 30. 整文件加解密 `yy::FileCipher`（`file_cipher.h`）
+### 31. 整文件加解密 `yy::FileCipher`（`file_cipher.h`）
 
 固定分段（默认 64KB）流式处理，内存占用不随文件大小增长，文件内置 SHA256 完整性校验。
 
@@ -880,7 +917,7 @@ yy::FileCipher::decrypt( "cipher.bin", "out.bin", opt, &err );
 - 旧格式 `YYFC1`（头 50 字节，密钥流 XOR 占位算法）**仍可解密**，便于读取历史文件。
 - 也可通过 `FileCipherOptions::cipher` 注入自定义 `StreamCipher` 实现。
 
-### 31. 文件系统监听 `yy::FileSystemWatcher`（`fs_watcher.h`）
+### 32. 文件系统监听 `yy::FileSystemWatcher`（`fs_watcher.h`）
 
 ```cpp
 #include "yy/fs_watcher.h"
@@ -905,7 +942,7 @@ watcher.poll( 1000 );                  // 非阻塞等一批事件
 - QNX / 其余无 inotify 平台走**轮询实现**（readdir + mtime/size 比对，rename 合并为 delete+create），
   `start()` 返回 true；轮询实现同样服务于 Windows 的降级路径。
 
-### 32. Base64url / Base32（`base64.h`）
+### 33. Base64url / Base32（`base64.h`）
 
 ```cpp
 const std::string u = yy::base64UrlEncode( data, len );  // '-' / '_'，默认无填充
@@ -920,7 +957,7 @@ yy::base32Decode( b, raw );
 - `base64UrlDecode` 同时接受 url 字母表与标准字母表；`base32Decode` 忽略大小写。
 - 扩容自既有 `base64.h`，未新建类，风格与 `base64Encode/base64Decode` 一致。
 
-### 33. 非加密哈希 `hash_fast.h`
+### 34. 非加密哈希 `hash_fast.h`
 
 ```cpp
 uint32_t h32 = yy::xxHash32( data, len );            // 空串 seed=0 -> 0x02CC5D05
@@ -940,7 +977,7 @@ h64 = streaming.digest();
 - 语义为**非加密**哈希（哈希表 / 分片 / 一致性哈希 / 幂等键），完整性校验请用 `hash.h`。
 - PC 单线程 64MB 实测：xxHash32 ≈ 2.5 GB/s、xxHash64 ≈ 6.2 GB/s、MurmurHash3-32 ≈ 1.8 GB/s。
 
-### 34. 枚举 ↔ 字符串 `YY_ENUM_DEFINE`（`enum_str.h`）
+### 35. 枚举 ↔ 字符串 `YY_ENUM_DEFINE`（`enum_str.h`）
 
 ```cpp
 YY_ENUM_DEFINE( Color, (Red, 1), (Green, 2), (Blue, 3) )
@@ -956,7 +993,7 @@ yy::enumCount<Color>();                  // 3
 - 未注册值 `enumToString` 返回 `""`、`stringToEnum` 返回 `nullopt`，全程不抛异常。
 - 条目最多 32 个；名字区分大小写；未用宏注册的枚举直接调用会编译失败（避免静默空串）。
 
-### 35. 进程判活 / 进程列表 / 子进程环境（`os.h` / `process.h`）
+### 36. 进程判活 / 进程列表 / 子进程环境（`os.h` / `process.h`）
 
 ```cpp
 const bool alive = yy::os::isProcessAlive( pid );   // 僵尸进程按"已退出"处理
@@ -979,7 +1016,7 @@ p.startDetached( "sh", { "-c", "sleep 1; do-something" } );  // double-fork + se
 
 ---
 
-### 36. 读写锁 / 计数信号量（`sync.h`）
+### 37. 读写锁 / 计数信号量（`sync.h`）
 
 ```cpp
 yy::ReadWriteLock lock;
@@ -1006,7 +1043,7 @@ sem.release();                        // 归还一个
 - **陷阱**：POSIX 规定「已持写锁的线程再取同锁的读锁」是错误用法（EDEADLK），
   在 Linux 上表现为立即失败且耗时 0ms，而非等待超时。
 
-### 37. 双缓冲（`double_buffer.h`）
+### 38. 双缓冲（`double_buffer.h`）
 
 ```cpp
 yy::DoubleBuffer<Frame> buf;
@@ -1025,7 +1062,7 @@ buf.release();
   `DoubleBuffer` **不丢帧**（写者提交前等读者用完上一帧）、读写可流水线重叠。
 - 适用：渲染/预览用 `TripleBuffer`，逐帧消费/录像用 `DoubleBuffer`。
 
-### 38. 平台标识信息（`sys_info.h` 的 `yy::SysInfo`）
+### 39. 平台标识信息（`sys_info.h` 的 `yy::SysInfo`）
 
 ```cpp
 yy::SysInfo::kernelType();             // "linux" / "windows" / "macos" / "qnx" / "android"
@@ -1042,7 +1079,7 @@ yy::SysInfo::buildAbi();               // "linux-gnu" / "windows-msvc"
 - 补的是库内原本完全空白的「平台身份」信息（原有 `os.h` / `sys_info.h` 给的是资源数值）。
 - Linux 读 `/etc/os-release`；Android 用编译期 API 级别；Windows 读注册表 `MachineGuid`。
 
-### 39. 二进制数据流（`yypack_data_stream.h`）
+### 40. 二进制数据流（`yypack_data_stream.h`）
 
 ```cpp
 yy::DataStream ds;
@@ -1068,7 +1105,7 @@ in >> name >> id >> score >> v >> m; // 按序读回
   递归、C 数组成员带长度前缀；与 `yypack_struct_str.h` 的可读打印及 JSON 共用同一份声明。
 - 默认**大端**（与 QDataStream 一致）；读取容器长度前缀有 `maxElementCount` 上限防御伪造数据。
 
-### 40. 文件对象 / 文件信息（`file.h`）
+### 41. 文件对象 / 文件信息（`file.h`）
 
 ```cpp
 yy::File f( "/data/config.ini", yy::FileMode::ReadOnly );
@@ -1089,7 +1126,7 @@ info.canonicalPath();     // 解析符号链接后的规范路径
   不重复实现 `fopen` / `stat`；命名派生严格对齐 Qt 语义。
 - 所有 I/O 均为**二进制**（不做换行符转换），`readLine()` 会去掉行尾 `\r\n`。
 
-### 41. 流式生产者 / 消费者缓冲（`stream_buffer.h`）
+### 42. 流式生产者 / 消费者缓冲（`stream_buffer.h`）
 
 ```cpp
 yy::StreamBuffer<std::string> buf( 8, 2 );   // 8 个槽位，低水位 2
@@ -1109,7 +1146,7 @@ while ( buf.read( chunk, -1 ) ) { consume( chunk ); }
 - **不丢帧**（与 `MessageBus` 的 DropOldest/DropNewest 背压策略相反）；
   `close()` 后剩余元素仍可读完，取空后 `read` 返回 false。
 
-### 42. SPSC 无锁环形队列（`ring_buffer.h`）
+### 43. SPSC 无锁环形队列（`ring_buffer.h`）
 
 ```cpp
 yy::SpscRingBuffer<int> q( 1024 );   // 容量向上取整到 2 的幂
@@ -1123,7 +1160,7 @@ q.pop( v );                          // 空 → false
 - 定位边界写死在头注释：与 `BlockingQueue`（加锁 MPMC + 阻塞/关闭）、
   `TripleBuffer`（取最新、丢中间帧）互不替代。
 
-### 43. 无锁队列与无锁对象池（`lockfree_queue.h`）
+### 44. 无锁队列与无锁对象池（`lockfree_queue.h`）
 
 ```cpp
 yy::MpscQueue<int> q( 1024 );        // Vyukov 有界 MPMC（MPSC 用法即多生产者单消费）
@@ -1136,7 +1173,7 @@ auto h = pool->acquire();            // RAII 句柄，池满回退堆分配
 - `LockFreePool`：`ObjectPool` 的无锁演进，acquire/release 句柄语义对齐；
   64 位打包头（版本号 + 槽位索引）单字 CAS，任何压栈都推进版本号阻断 ABA。
 
-### 44. 通用对象池（`object_pool.h`）
+### 45. 通用对象池（`object_pool.h`）
 
 ```cpp
 auto pool = std::make_shared<yy::ObjectPool<MyFrame>>( 32 );
@@ -1149,7 +1186,7 @@ pool->acquire( 1, 2 );               // 带参重建
   池满回退堆分配（计 fallback），绝不阻塞。
 - `FramePool<T>`（`frame_pool.h`）即基于它的薄封装，公开 API 与行为不变。
 
-### 45. 微基准设施（`bench/yy_bench.h`）
+### 46. 微基准设施（`bench/yy_bench.h`）
 
 ```cpp
 YY_BENCH( "spsc.push+pop", 2000000, { q.push(1); int v; q.pop(v); } );

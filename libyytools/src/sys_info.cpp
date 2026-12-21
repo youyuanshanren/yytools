@@ -16,15 +16,15 @@
 
 #include "yy/sys_info.h"
 
-#include "yy/debug_log.h"
-#include "yy/os.h"
-
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#include "yy/debug_log.h"
+#include "yy/os.h"
 
 #if defined( _WIN32 )
 #ifndef NOMINMAX
@@ -99,7 +99,7 @@ bool parseMemInfoFile( const std::string& path, MemInfo& info )
     }
 
     uint64_t cached = 0;
-    bool hasTotal = false;
+    bool hasTotal   = false;
     std::string line;
     while ( std::getline( f, line ) )
     {
@@ -116,7 +116,7 @@ bool parseMemInfoFile( const std::string& path, MemInfo& info )
         if ( key == "MemTotal" )
         {
             info.totalBytes = value * 1024ULL;
-            hasTotal       = true;
+            hasTotal        = true;
         }
         else if ( key == "MemFree" )
         {
@@ -175,7 +175,7 @@ bool readProcessRss( MemInfo& info )
         return false;
     }
     uint64_t totalPages = 0;
-    uint64_t rssPages  = 0;
+    uint64_t rssPages   = 0;
     f >> totalPages >> rssPages;
     if ( !f.good() && totalPages == 0 )
     {
@@ -189,7 +189,7 @@ bool readProcessRss( MemInfo& info )
     info.rssBytes = rssPages * static_cast<uint64_t>( ps );
     return true;
 #else
-    (void) info;
+    (void)info;
     return false;
 #endif
 }
@@ -205,20 +205,21 @@ bool readProcessRss( MemInfo& info )
  ************************************************************************/
 struct ProcessMemoryCountersLite
 {
-    DWORD     cb;
-    DWORD     PageFaultCount;
-    SIZE_T    PeakWorkingSetSize;
-    SIZE_T    WorkingSetSize;
-    SIZE_T    QuotaPeakPagedPoolUsage;
-    SIZE_T    QuotaPagedPoolUsage;
-    SIZE_T    QuotaPeakNonPagedPoolUsage;
-    SIZE_T    QuotaNonPagedPoolUsage;
-    SIZE_T    PagefileUsage;
-    SIZE_T    PeakPagefileUsage;
+    DWORD cb;
+    DWORD PageFaultCount;
+    SIZE_T PeakWorkingSetSize;
+    SIZE_T WorkingSetSize;
+    SIZE_T QuotaPeakPagedPoolUsage;
+    SIZE_T QuotaPagedPoolUsage;
+    SIZE_T QuotaPeakNonPagedPoolUsage;
+    SIZE_T QuotaNonPagedPoolUsage;
+    SIZE_T PagefileUsage;
+    SIZE_T PeakPagefileUsage;
 };
 
-using K32GetProcessMemoryInfoFn = BOOL ( WINAPI* )(
-    HANDLE, ProcessMemoryCountersLite*, DWORD );
+using K32GetProcessMemoryInfoFn = BOOL( WINAPI* )( HANDLE,
+                                                   ProcessMemoryCountersLite*,
+                                                   DWORD );
 
 /************************************************************************
  * @brief   获取当前进程工作集（RSS）大小
@@ -230,16 +231,16 @@ using K32GetProcessMemoryInfoFn = BOOL ( WINAPI* )(
 uint64_t windowsWorkingSet()
 {
     static K32GetProcessMemoryInfoFn fn = nullptr;
-    static bool                       tried = false;
+    static bool tried                   = false;
     if ( !tried )
     {
-        tried = true;
+        tried       = true;
         HMODULE mod = ::GetModuleHandleA( "kernel32.dll" );
         if ( mod != nullptr )
         {
             fn = reinterpret_cast<K32GetProcessMemoryInfoFn>(
-                reinterpret_cast<void*>( ::GetProcAddress(
-                    mod, "K32GetProcessMemoryInfo" ) ) );
+                reinterpret_cast<void*>(
+                    ::GetProcAddress( mod, "K32GetProcessMemoryInfo" ) ) );
         }
     }
     if ( fn == nullptr )
@@ -341,13 +342,13 @@ MemInfo memInfo()
     if ( ::sysinfo( &si ) == 0 )
     {
         // bionic 与 glibc 的 mem_unit 均为 1（字节），仍按单位换算保持通用
-        const uint64_t unit = si.mem_unit > 0 ? si.mem_unit : 1;
-        info.totalBytes     = static_cast<uint64_t>( si.totalram ) * unit;
-        info.freeBytes      = static_cast<uint64_t>( si.freeram ) * unit;
+        const uint64_t unit   = si.mem_unit > 0 ? si.mem_unit : 1;
+        info.totalBytes       = static_cast<uint64_t>( si.totalram ) * unit;
+        info.freeBytes        = static_cast<uint64_t>( si.freeram ) * unit;
         const uint64_t buffer = static_cast<uint64_t>( si.bufferram ) * unit;
-        info.availableBytes  = info.freeBytes + buffer;
-        info.swapTotalBytes  = static_cast<uint64_t>( si.totalswap ) * unit;
-        info.swapFreeBytes   = static_cast<uint64_t>( si.freeswap ) * unit;
+        info.availableBytes   = info.freeBytes + buffer;
+        info.swapTotalBytes   = static_cast<uint64_t>( si.totalswap ) * unit;
+        info.swapFreeBytes    = static_cast<uint64_t>( si.freeswap ) * unit;
     }
     else
     {
@@ -423,32 +424,32 @@ std::string stdPath( StdPath type )
     const std::string temp    = envGet( "TEMP" );
     switch ( type )
     {
-    case StdPath::ConfigDir:
-        return appdata;
-    case StdPath::DataDir:
-        return appdata;
-    case StdPath::CacheDir:
-        return local.empty() ? appdata : local;
-    case StdPath::RuntimeDir:
-        return temp.empty() ? local : temp;
-    case StdPath::HomeDir:
-        return homedir();
+        case StdPath::ConfigDir :
+            return appdata;
+        case StdPath::DataDir :
+            return appdata;
+        case StdPath::CacheDir :
+            return local.empty() ? appdata : local;
+        case StdPath::RuntimeDir :
+            return temp.empty() ? local : temp;
+        case StdPath::HomeDir :
+            return homedir();
     }
     return {};
 #elif defined( __ANDROID__ )
     const std::string base = androidAppHome();
     switch ( type )
     {
-    case StdPath::ConfigDir:
-        return joinPath( base, "config" );
-    case StdPath::DataDir:
-        return joinPath( base, "data" );
-    case StdPath::CacheDir:
-        return joinPath( base, "cache" );
-    case StdPath::RuntimeDir:
-        return joinPath( base, "run" );
-    case StdPath::HomeDir:
-        return base;
+        case StdPath::ConfigDir :
+            return joinPath( base, "config" );
+        case StdPath::DataDir :
+            return joinPath( base, "data" );
+        case StdPath::CacheDir :
+            return joinPath( base, "cache" );
+        case StdPath::RuntimeDir :
+            return joinPath( base, "run" );
+        case StdPath::HomeDir :
+            return base;
     }
     return {};
 #else
@@ -456,29 +457,29 @@ std::string stdPath( StdPath type )
     const std::string home = homedir();
     switch ( type )
     {
-    case StdPath::ConfigDir:
-    {
-        const std::string v = envGet( "XDG_CONFIG_HOME" );
-        return v.empty() ? joinPath( home, ".config" ) : v;
-    }
-    case StdPath::DataDir:
-    {
-        const std::string v = envGet( "XDG_DATA_HOME" );
-        return v.empty() ? joinPath( home, ".local/share" ) : v;
-    }
-    case StdPath::CacheDir:
-    {
-        const std::string v = envGet( "XDG_CACHE_HOME" );
-        return v.empty() ? joinPath( home, ".cache" ) : v;
-    }
-    case StdPath::RuntimeDir:
-    {
-        const std::string v = envGet( "XDG_RUNTIME_DIR" );
-        // QNX 无 XDG 运行时目录约定，回退 /tmp
-        return v.empty() ? std::string( "/tmp" ) : v;
-    }
-    case StdPath::HomeDir:
-        return home;
+        case StdPath::ConfigDir :
+        {
+            const std::string v = envGet( "XDG_CONFIG_HOME" );
+            return v.empty() ? joinPath( home, ".config" ) : v;
+        }
+        case StdPath::DataDir :
+        {
+            const std::string v = envGet( "XDG_DATA_HOME" );
+            return v.empty() ? joinPath( home, ".local/share" ) : v;
+        }
+        case StdPath::CacheDir :
+        {
+            const std::string v = envGet( "XDG_CACHE_HOME" );
+            return v.empty() ? joinPath( home, ".cache" ) : v;
+        }
+        case StdPath::RuntimeDir :
+        {
+            const std::string v = envGet( "XDG_RUNTIME_DIR" );
+            // QNX 无 XDG 运行时目录约定，回退 /tmp
+            return v.empty() ? std::string( "/tmp" ) : v;
+        }
+        case StdPath::HomeDir :
+            return home;
     }
     return {};
 #endif
@@ -538,7 +539,7 @@ std::string parseOsRelease( const std::string& content, const std::string& key )
             return {};
         }
         size_t e = value.find_last_not_of( " \t\r\n" );
-        value = value.substr( b, e - b + 1 );
+        value    = value.substr( b, e - b + 1 );
         if ( value.size() >= 2 && value.front() == '"' && value.back() == '"' )
         {
             value = value.substr( 1, value.size() - 2 );
@@ -699,18 +700,20 @@ std::string SysInfo::prettyProductName()
 {
 #if defined( _WIN32 )
     const std::string version = productVersion();
-    return version.empty() ? std::string( "Windows" ) : ( "Windows " + version );
+    return version.empty() ? std::string( "Windows" )
+                           : ( "Windows " + version );
 #elif defined( __ANDROID__ )
     const std::string version = productVersion();
-    return version.empty() ? std::string( "Android" ) : ( "Android API " + version );
+    return version.empty() ? std::string( "Android" )
+                           : ( "Android API " + version );
 #elif defined( __linux__ ) || defined( __QNX__ ) || defined( __QNXNTO__ )
     const std::string content = readWholeFile( "/etc/os-release" );
-    const std::string pretty = parseOsRelease( content, "PRETTY_NAME" );
+    const std::string pretty  = parseOsRelease( content, "PRETTY_NAME" );
     if ( !pretty.empty() )
     {
         return pretty;
     }
-    const std::string name = parseOsRelease( content, "NAME" );
+    const std::string name    = parseOsRelease( content, "NAME" );
     const std::string version = productVersion();
     if ( !name.empty() && !version.empty() )
     {
@@ -730,21 +733,18 @@ std::string SysInfo::machineUniqueId()
 {
 #if defined( _WIN32 )
     // 注册表 MachineGuid：Windows 侧与 Linux machine-id 对应的稳定标识
-    HKEY key       = nullptr;
+    HKEY key        = nullptr;
     DWORD size      = 0;
     DWORD type      = 0;
     const char* sub = "SOFTWARE\\Microsoft\\Cryptography";
-    if ( RegOpenKeyExA( HKEY_LOCAL_MACHINE, sub, 0, KEY_READ, &key ) != ERROR_SUCCESS )
+    if ( RegOpenKeyExA( HKEY_LOCAL_MACHINE, sub, 0, KEY_READ, &key )
+         != ERROR_SUCCESS )
     {
         return {};
     }
     std::string result;
-    if ( RegQueryValueExA( key,
-                           "MachineGuid",
-                           nullptr,
-                           &type,
-                           nullptr,
-                           &size ) == ERROR_SUCCESS
+    if ( RegQueryValueExA( key, "MachineGuid", nullptr, &type, nullptr, &size )
+             == ERROR_SUCCESS
          && size > 0 )
     {
         std::vector<char> buf( size, '\0' );
@@ -753,7 +753,8 @@ std::string SysInfo::machineUniqueId()
                                nullptr,
                                &type,
                                reinterpret_cast<LPBYTE>( buf.data() ),
-                               &size ) == ERROR_SUCCESS )
+                               &size )
+             == ERROR_SUCCESS )
         {
             result = trim( std::string( buf.data() ) );
         }

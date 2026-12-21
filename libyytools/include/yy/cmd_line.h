@@ -30,8 +30,8 @@
  *       }
  *
  *       bool help        = args.getArg( false, "-h", "--help", "-?" );
- *       int version      = args.getArg( 0, "-v", "--version", "--show-version" );
- *       std::string file = args.getArg( "", "-f", "--file" );
+ *       int version      = args.getArg( 0, "-v", "--version", "--show-version"
+ * ); std::string file = args.getArg( "", "-f", "--file" );
  *
  *       int depth = CmdLineParser::getSysDefaultCmdLine().getArg(
  *                        1, "-d", "--depth", "--max-depth" );
@@ -170,7 +170,6 @@ using StringList = std::vector<std::string>;
  ************************************************************************/
 using ArgTypeHint = char ( * )( const std::string& name );
 
-
 /**
  * @brief
  * @author yongliang.wang (youyuanshanren@163.com)
@@ -192,7 +191,9 @@ public:
      * **********************************************************************
      * @remarks argv[0] 视为程序名；支持 -k=v / -k v / -k 三种写法
      ************************************************************************/
-    CmdLineParser( int argc, const char* const* argv, ArgTypeHint hint = nullptr );
+    CmdLineParser( int argc,
+                   const char* const* argv,
+                   ArgTypeHint hint = nullptr );
 
     /************************************************************************
      * @brief   构造新的 CmdLineParser 对象
@@ -391,7 +392,7 @@ protected:
 
 private:
     using CmdGroup = std::map<std::string, std::string>;
-    CmdGroup   _cmdMap;
+    CmdGroup _cmdMap;
     StringList _args;  ///< 位置参数（不含程序名与 flag）
 };
 }  // namespace yy

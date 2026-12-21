@@ -23,7 +23,8 @@
  *
  *   B. yy::Frame<T> 侵入式计数句柄（FramePool::acquireFrame，热点链路可选）
  *      bus.publish_frame("d", bus.acquireFrame<Pipeline>());
- *      bus.subscribeFrame<Pipeline>("d", [](yy::Frame<Pipeline> f) { use(*f); });
+ *      bus.subscribeFrame<Pipeline>("d", [](yy::Frame<Pipeline> f) { use(*f);
+ * });
  *      * 计数内嵌槽位，稳态 0 次 alloc/free；
  *      * 代价：回调签名变为 Frame<T>，只暴露 const 视图（发布前用 writable()
  *        填充）。

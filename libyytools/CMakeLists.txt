@@ -25,6 +25,7 @@ set(YYTOOLS_SOURCES
     src/mapped_file.cpp
     src/memory.cpp
     src/message_bus.cpp
+    src/msg_queue.cpp
     src/os.cpp
     src/process.cpp
     src/save_file.cpp
@@ -88,6 +89,7 @@ set(YYTOOLS_HEADERS
     include/yy/lock_file.h
     include/yy/mapped_file.h
     include/yy/memory.h
+    include/yy/msg_queue.h
     include/yy/os.h
     include/yy/process.h
     include/yy/random.h

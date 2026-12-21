@@ -18,8 +18,8 @@
  * - getMilliSecondsCount 返回的是单调时钟计数，不以 Unix 纪元为起点，
  *   不受系统时间调整（NTP 校时、手动改表）影响，适合计算耗时与超时；
  *   若需要"当前墙钟时间"请用 getCurrentTimestamp()。
- * - setSystemTime 为 Linux 专用实现，需要具备 CAP_SYS_TIME 权限（通常需 root），
- *   失败时返回 false。
+ * - setSystemTime 为 Linux 专用实现，需要具备 CAP_SYS_TIME 权限（通常需
+ * root）， 失败时返回 false。
  ************************************************************************/
 #pragma once
 #include <chrono>

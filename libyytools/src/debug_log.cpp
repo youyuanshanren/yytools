@@ -2,7 +2,8 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   此处有意不包含 "yy/standalone/debug_simple.h"，因为其宏（如 yyFatal）与
+ * @brief   此处有意不包含 "yy/standalone/debug_simple.h"，因为其宏（如
+ * yyFatal）与
  * @file    debug_log.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -183,8 +184,7 @@ std::mutex& patternMutex()
 /// 当前已编译 pattern（空数组 = 默认格式）
 std::vector<PatternFragment>& compiledPattern()
 {
-    static std::vector<PatternFragment>* p =
-        new std::vector<PatternFragment>();
+    static std::vector<PatternFragment>* p = new std::vector<PatternFragment>();
     return *p;
 }
 
@@ -256,10 +256,10 @@ void fillTimeParts( const TimePoint& tp, std::tm& tmv, int& ms )
 #else
     localtime_r( &t, &tmv );
 #endif
-    const long long msSinceEpoch = std::chrono::duration_cast<
-                                       std::chrono::milliseconds>(
-                                       tp.time_since_epoch() )
-                                       .count();
+    const long long msSinceEpoch =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            tp.time_since_epoch() )
+            .count();
     ms = static_cast<int>( msSinceEpoch % 1000 );
     if ( ms < 0 )
     {
@@ -278,7 +278,7 @@ std::vector<PatternFragment> compilePattern( const std::string& pattern )
     {
         if ( !lit.empty() )
         {
-            frags.push_back( PatternFragment{ true, lit, 0 } );
+            frags.push_back( PatternFragment { true, lit, 0 } );
             lit.clear();
         }
     };
@@ -306,7 +306,8 @@ std::vector<PatternFragment> compilePattern( const std::string& pattern )
             case '^' :
             case '$' :
                 flushLit();
-                frags.push_back( PatternFragment{ false, std::string(), code } );
+                frags.push_back(
+                    PatternFragment { false, std::string(), code } );
                 break;
             case 'Y' :
             case 'm' :
@@ -324,14 +325,16 @@ std::vector<PatternFragment> compilePattern( const std::string& pattern )
             case '!' :
             case 'v' :
                 flushLit();
-                frags.push_back( PatternFragment{ false, std::string(), code } );
+                frags.push_back(
+                    PatternFragment { false, std::string(), code } );
                 break;
             default :
                 // 未知占位符：按原样输出（含 '%'），只告警一次
                 if ( !g_unknownPlaceholderWarned )
                 {
-                    yyError( "debug_log: 未知 pattern 占位符 '%%%c'，按原样输出",
-                             code );
+                    yyError(
+                        "debug_log: 未知 pattern 占位符 '%%%c'，按原样输出",
+                        code );
                     g_unknownPlaceholderWarned = true;
                 }
                 lit.push_back( '%' );
@@ -353,8 +356,8 @@ void renderPatternLine( const std::vector<PatternFragment>& frags,
     ranges.clear();
 
     std::tm tmv {};
-    int ms = 0;
-    bool timeReady = false;
+    int ms          = 0;
+    bool timeReady  = false;
     auto ensureTime = [ & ]()
     {
         if ( !timeReady )
@@ -460,7 +463,7 @@ void renderPatternLine( const std::vector<PatternFragment>& frags,
                     openStack.pop_back();
                     if ( out.size() > b )
                     {
-                        ranges.push_back( ColorRange{ b, out.size() } );
+                        ranges.push_back( ColorRange { b, out.size() } );
                     }
                 }
                 break;
@@ -501,10 +504,7 @@ void colorPrintPattern( uint32_t level,
         const bool cur = ( i < line.size() ) ? ( colored[ i ] != 0 ) : false;
         if ( cur != inColor )
         {
-            std::fwrite( line.data() + runStart,
-                         1,
-                         i - runStart,
-                         stdout );
+            std::fwrite( line.data() + runStart, 1, i - runStart, stdout );
             runStart = i;
             if ( cur )
             {
@@ -522,7 +522,8 @@ void colorPrintPattern( uint32_t level,
     // 全程无 color 段或尾巴超过最后一段时由这里补写
     if ( runStart < line.size() && !inColor )
     {
-        std::fwrite( line.data() + runStart, 1, line.size() - runStart, stdout );
+        std::fwrite(
+            line.data() + runStart, 1, line.size() - runStart, stdout );
     }
 }
 
@@ -614,8 +615,7 @@ void MessageLogger::output( const char* format, ... ) const
                 std::vector<ColorRange> ranges;
                 {
                     std::lock_guard<std::mutex> lk( patternMutex() );
-                    renderPatternLine(
-                        compiledPattern(), *data, line, ranges );
+                    renderPatternLine( compiledPattern(), *data, line, ranges );
                 }
 
                 if ( ( g_outtype & Out_Console ) != 0 )
@@ -636,16 +636,17 @@ void MessageLogger::output( const char* format, ... ) const
                 // ---- 默认路径（与历史版本逐字节一致）----
                 const size_t buff_size       = 2048;
                 char buff_local[ buff_size ] = { 0 };
-                auto len = sprintf( buff_local,
-                                    " [%s][%s][%s][%c][%lld][%s:%u][%s]:",
-                                    getTimestamp( data->time_point, E_DayTimeUs ),
-                                    getCategory().c_str(),
-                                    data->context.model,
-                                    levelStr( data->context.level ),
-                                    static_cast<long long>( data->tid ),
-                                    getFileName( data->context.file ).data(),
-                                    data->context.line,
-                                    data->context.function );
+                auto len =
+                    sprintf( buff_local,
+                             " [%s][%s][%s][%c][%lld][%s:%u][%s]:",
+                             getTimestamp( data->time_point, E_DayTimeUs ),
+                             getCategory().c_str(),
+                             data->context.model,
+                             levelStr( data->context.level ),
+                             static_cast<long long>( data->tid ),
+                             getFileName( data->context.file ).data(),
+                             data->context.line,
+                             data->context.function );
 
                 if ( ( g_outtype & Out_Console ) != 0 )
                 {
@@ -660,7 +661,8 @@ void MessageLogger::output( const char* format, ... ) const
                             data->user_str.data(),
                             data->user_str.size() );
 
-                    g_ctrl.saveMessage( buff_local, len + data->user_str.size() );
+                    g_ctrl.saveMessage( buff_local,
+                                        len + data->user_str.size() );
                 }
 #endif
             }
@@ -680,7 +682,7 @@ void MessageLogger::output( const char* format, ... ) const
     }
     else
     {
-        (void) WorkThread::getTaskThread().pushBack( pf );
+        (void)WorkThread::getTaskThread().pushBack( pf );
     }
 }
 

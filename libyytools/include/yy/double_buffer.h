@@ -100,9 +100,11 @@ public:
     {
         std::unique_lock<std::mutex> lock( _mutex );
         _cvWrite.wait( lock,
-                       [ this ] {
-                           return !_writing &&
-                                  _heldReadSlot != static_cast<int>( _writeIdx );
+                       [ this ]
+                       {
+                           return !_writing
+                                  && _heldReadSlot
+                                         != static_cast<int>( _writeIdx );
                        } );
         _writing = true;
         return &_buf[ _writeIdx ];
@@ -145,8 +147,8 @@ public:
         std::unique_lock<std::mutex> lock( _mutex );
         _cvWrite.wait( lock, [ this ] { return _pendingSlot < 0; } );
         _pendingSlot = static_cast<int>( _writeIdx );
-        _writeIdx   ^= 1U;
-        _writing    = false;
+        _writeIdx ^= 1U;
+        _writing = false;
         lock.unlock();
         _cvRead.notify_all();
     }
@@ -254,11 +256,11 @@ private:
     mutable std::mutex _mutex;
     std::condition_variable _cvWrite;
     std::condition_variable _cvRead;
-    T                    _buf[ 2 ] {};
-    size_t               _writeIdx { 0 };
-    int                  _pendingSlot { -1 };
-    int                  _heldReadSlot { -1 };
-    bool                 _writing { false };
+    T _buf[ 2 ] {};
+    size_t _writeIdx { 0 };
+    int _pendingSlot { -1 };
+    int _heldReadSlot { -1 };
+    bool _writing { false };
 };
 
 }  // namespace yy

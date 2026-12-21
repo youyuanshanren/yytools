@@ -95,31 +95,34 @@ inline void printToStream( std::ostream& os, const T& obj )
  * @brief   PRINT 族普通成员项
  * @param   M 成员名
  ************************************************************************/
-#define YY_PACK_PRINT_ITEM_O( M )                                             \
-    yy::detail::PackTextField< yy::detail::MemberRef<T, &T::M> >{              \
-        #M, {}, nullptr }
+#define YY_PACK_PRINT_ITEM_O( M )                              \
+    yy::detail::PackTextField<yy::detail::MemberRef<T, &T::M>> \
+    {                                                          \
+        #M, {}, nullptr                                        \
+    }
 
 /************************************************************************
  * @brief   PRINT 族自定义格式化成员项
  * @param   FUNC 自定义格式化函数
  * @param   M    成员名
  ************************************************************************/
-#define YY_PACK_PRINT_ITEM_C( FUNC, M )                                       \
-    yy::detail::PackTextField< yy::detail::MemberRef<T, &T::M> >{              \
-        #M,                                                                    \
-        {},                                                                   \
-        yy::detail::PackFormatFn(                                             \
-            []( const void* owner, const char* name ) -> std::string          \
-            {                                                                  \
-                return FUNC(                                                   \
-                    ( *static_cast<const T*>( owner ) ).M, name );             \
-            } ) }
+#define YY_PACK_PRINT_ITEM_C( FUNC, M )                                  \
+    yy::detail::PackTextField<yy::detail::MemberRef<T, &T::M>>           \
+    {                                                                    \
+        #M, {},                                                          \
+            yy::detail::PackFormatFn(                                    \
+                []( const void* owner, const char* name ) -> std::string \
+                {                                                        \
+                    return FUNC( ( *static_cast<const T*>( owner ) ).M,  \
+                                 name );                                 \
+                } )                                                      \
+    }
 
-#define YY_PACK_PRINT_GRP_O( ... )                                            \
+#define YY_PACK_PRINT_GRP_O( ... ) \
     YY_PACK_FOREACH_ITEM( YY_PACK_PRINT_ITEM_O, __VA_ARGS__ )
 #define YY_PACK_PRINT_GRP_C( FUNC, M ) YY_PACK_PRINT_ITEM_C( FUNC, M )
 
-#define YY_PACK_PRINT_DISPATCH( M ) YY_PACK_PRINT_GRP_##M
+#define YY_PACK_PRINT_DISPATCH( M )    YY_PACK_PRINT_GRP_##M
 
 /************************************************************************
  * @brief   PRINT 族 traits 声明（基础宏与 MEMBER 宏共用）
@@ -129,20 +132,20 @@ inline void printToStream( std::ostream& os, const T& obj )
  * @remarks
  * 仅供 YY_PACK_PRINT / YY_PACK_PRINT_MEMBER 内部使用，不对外承诺语义。
  ************************************************************************/
-#define YY_PACK_PRINT_DECLARE( TYPE, FIELDS )                                  \
-    template <>                                                               \
-    struct yy::detail::PrintFields<TYPE>                                       \
-    {                                                                         \
-        static constexpr const char* typeName() { return #TYPE; }             \
-        static inline auto fields()                                        \
-        {                                                                     \
-            using T = TYPE;                                                   \
-            return std::make_tuple( FIELDS );                                 \
-        }                                                                     \
-    };                                                                        \
-    template <>                                                               \
-    struct yy::detail::is_yypack_print<TYPE> : std::true_type                 \
-    {                                                                         \
+#define YY_PACK_PRINT_DECLARE( TYPE, FIELDS )                     \
+    template <>                                                   \
+    struct yy::detail::PrintFields<TYPE>                          \
+    {                                                             \
+        static constexpr const char* typeName() { return #TYPE; } \
+        static inline auto fields()                               \
+        {                                                         \
+            using T = TYPE;                                       \
+            return std::make_tuple( FIELDS );                     \
+        }                                                         \
+    };                                                            \
+    template <>                                                   \
+    struct yy::detail::is_yypack_print<TYPE> : std::true_type     \
+    {                                                             \
     };
 
 /************************************************************************
@@ -167,14 +170,13 @@ inline void printToStream( std::ostream& os, const T& obj )
  *   };
  *   YY_PACK_PRINT( DeviceConfig, id, name, channels );
  ************************************************************************/
-#define YY_PACK_PRINT( TYPE, ... )                                            \
-    YY_PACK_PRINT_DECLARE(                                                    \
-        TYPE,                                                                 \
-        YY_PACK_FOREACH_ITEM( YY_PACK_PRINT_ITEM_O, __VA_ARGS__ ) )           \
-    inline std::ostream& operator<<( std::ostream& os, const TYPE& obj )      \
-    {                                                                         \
-        yy::detail::printToStream( os, obj );                                 \
-        return os;                                                            \
+#define YY_PACK_PRINT( TYPE, ... )                                        \
+    YY_PACK_PRINT_DECLARE(                                                \
+        TYPE, YY_PACK_FOREACH_ITEM( YY_PACK_PRINT_ITEM_O, __VA_ARGS__ ) ) \
+    inline std::ostream& operator<<( std::ostream& os, const TYPE& obj )  \
+    {                                                                     \
+        yy::detail::printToStream( os, obj );                             \
+        return os;                                                        \
     }
 
 /************************************************************************
@@ -192,13 +194,11 @@ inline void printToStream( std::ostream& os, const T& obj )
  * 使用示例：
  *   YY_PACK_PRINT_MEMBER( DeviceConfig, C( fmtPrice, price ), O( id, name ) );
  ************************************************************************/
-#define YY_PACK_PRINT_MEMBER( TYPE, ... )                                     \
-    YY_PACK_PRINT_DECLARE(                                                    \
-        TYPE,                                                                 \
-        YY_PACK_FOREACH_GROUP( YY_PACK_PRINT_DISPATCH, __VA_ARGS__ ) )        \
-    inline std::ostream& operator<<( std::ostream& os, const TYPE& obj )      \
-    {                                                                         \
-        yy::detail::printToStream( os, obj );                                 \
-        return os;                                                            \
+#define YY_PACK_PRINT_MEMBER( TYPE, ... )                                    \
+    YY_PACK_PRINT_DECLARE(                                                   \
+        TYPE, YY_PACK_FOREACH_GROUP( YY_PACK_PRINT_DISPATCH, __VA_ARGS__ ) ) \
+    inline std::ostream& operator<<( std::ostream& os, const TYPE& obj )     \
+    {                                                                        \
+        yy::detail::printToStream( os, obj );                                \
+        return os;                                                           \
     }
-

@@ -35,8 +35,8 @@ class json_pack
 public:
     template <class T>
     static std::string encode( const T& val,
-                               int      indentCount = -1,
-                               char     indentChar  = ' ' )
+                               int indentCount = -1,
+                               char indentChar = ' ' )
     {
         try
         {
@@ -51,8 +51,8 @@ public:
 
     template <class T>
     static bool decode( const std::string& text,
-                        T&                 val,
-                        std::string*       err = nullptr )
+                        T& val,
+                        std::string* err = nullptr )
     {
         if ( err != nullptr )
         {
@@ -61,7 +61,7 @@ public:
         try
         {
             JsonDecoder de;
-            bool        ok = de.decode( text, val );
+            bool ok = de.decode( text, val );
             if ( !ok && err != nullptr )
             {
                 *err = "decode json fail";
@@ -88,8 +88,8 @@ public:
 
     template <class T>
     static bool decode_file( const std::string& fname,
-                             T&                 val,
-                             std::string*       err = nullptr )
+                             T& val,
+                             std::string* err = nullptr )
     {
         if ( err != nullptr )
         {
@@ -98,7 +98,7 @@ public:
         try
         {
             JsonDecoder de;
-            bool        ok = de.decode_file( fname, val );
+            bool ok = de.decode_file( fname, val );
             if ( !ok && err != nullptr )
             {
                 *err = "decode json file fail";

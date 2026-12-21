@@ -16,10 +16,10 @@
 
 | 项 | 数量 | 说明 |
 |---|---|---|
-| 公开头文件 | 85 | 顶层 `libyytools/include/yy/*.h` 70 个（+`object_pool.h` / `ring_buffer.h` / `lockfree_queue.h`）+ `yypack/` 12 个 + `standalone/` 3 个 |
-| 实现源文件 | 39 | `libyytools/src/*.cpp`（含内部私有头） |
+| 公开头文件 | 86 | 顶层 `libyytools/include/yy/*.h` 71 个（+`object_pool.h` / `ring_buffer.h` / `lockfree_queue.h` / `msg_queue.h`）+ `yypack/` 12 个 + `standalone/` 3 个 |
+| 实现源文件 | 40 | `libyytools/src/*.cpp`（含内部私有头） |
 | demo | 49 | `demo/demo_*.cpp` |
-| Catch2 单测 | 68 | `catch_test/test_*.cpp`（每个独立可执行） |
+| Catch2 单测 | 69 | `catch_test/test_*.cpp`（每个独立可执行） |
 | 第三方依赖 | 2 | nlohmann/json v3.11.3（MIT，单头文件）；xpack（Apache-2.0，单头文件，已移植改名为 `yypack/`） |
 
 ---
@@ -104,6 +104,7 @@
 | 子进程 | `process.h` | `yy::Process`：start / 管道捕获 stdout+stderr / `waitForFinished(timeout)` / `terminate` / `kill`（**按进程组终止整棵树**）；`setEnvironment` / `clearEnvironment` / `setWorkingDir`（只影响子进程）、`startDetached`（POSIX double-fork / Windows `DETACHED_PROCESS`） | demo_process | test_process |
 | 共享内存 | `share_memory.h` | `PosixShareMemory` / `SysvShareMemory` / `AnonymousShareMemory` / `DmaShareMemory`（dma-heap、QNX typed memory）/ `ShmFdTransfer`（SCM_RIGHTS 传 fd） | demo_share_memory | test_yy_share_memory |
 | 命名管道 | `fifo.h` | `CFifoWrite` / `CFifoRead`：**单向** FIFO / Windows 命名管道，读端独立线程 | — | test_fifo |
+| 消息队列 | `msg_queue.h` | `yy::MsgQueue`：跨平台带边界报文 IPC；Linux 优先 POSIX mqueue（失败自动回退 SysV）、Android 仅 SysV（内核禁用时 init=false 优雅降级）、QNX 仅 POSIX mqueue、Windows stub；`send/trySend/recv/tryRecv` 阻塞/非阻塞双模式 + `setCapacity`（仅 SysV 后端可调） | — | test_msg_queue |
 
 ### 7. 并发与线程
 
@@ -157,6 +158,7 @@
 | 匿名共享内存 | `memfd_create` | `ASharedMemory_create` | 无名文件映射 | `shm_open` + 立即 unlink |
 | DMA 共享内存 | dma-heap（需设备节点） | `/dev/dma_heap/system` | 不支持 | typed memory |
 | System V 共享内存 | 可用 | 不可用（桩：init 返回 nullptr） | 命名文件映射实现 | 不可用（桩） |
+| 消息队列 `yy::MsgQueue` | 可用（POSIX mq 优先 / SysV 回退，已验证 6/6 单测） | 不可用（运行时 ENOSYS：`CONFIG_SYSVIPC` 未启用；init=false 清晰降级日志） | 不可用（init=false stub，不崩链接） | 可用（POSIX mqueue，编译通过） |
 | 编码转 GBK / UTF-16 | iconv | 不可用（bionic 无 iconv，明确返回 false） | WinAPI（UTF-16 自行拼装码元） | iconv |
 | 文件监听 | inotify（已验证） | inotify | ReadDirectoryChangesW + OVERLAPPED（代码就绪，待 MSVC 实机验证；失败自动回落轮询） | 轮询实现（readdir + mtime/size 比对，待实机验证） |
 | 守护进程化 | 支持 | 支持（POSIX） | 不支持（返回 false） | 支持（POSIX） |
@@ -203,6 +205,7 @@
 26. **TripleBuffer 的并发语义**：写 / 读线程各持有私有索引，唯一共享的是原子 `_state`（低 2 位为中间缓冲索引，第 3 位为「有新数据」标志）。写侧先写数据，再用 release CAS 发布；读侧仅在有新数据时用 acquire CAS 换入最新缓冲。因此**没有新写入时重复 `read()` 返回同一帧**（不会在两帧之间来回跳），模型是**单写单读（SPSC）**，多写或多读需调用方串行化。另：`getMilliSecondsCount()` 用 `steady_clock`，是**单调毫秒计数**而非 Unix 纪元毫秒（超时/耗时用它，墙钟时间用 `getCurrentTimestamp()`）。
 27. **TaskThreadPool 有界队列与饱和策略**（2026-12-21 升级）：默认 `queue_capacity=0` 无界，行为与旧版完全一致；配置容量后 `pushBack/commit` 队列满时按 `SaturationPolicy` 处理（kCallerRuns 默认 / kBlock / kDiscardOldest / kDiscardNewest / kAbort）。**语义修正**：旧 worker 循环 `while(!flag_stop)` 在停止后存在"已排队任务不被消费"的竞态，现改为**确定性排空**（tryStop 后 worker 把队列执行完才退出），与 `message_bus.cpp` 注释中"waitStop 不排空剩余任务"的旧描述不一致处以现行为准（message_bus 已在 close 里先行等待 inflight 归零再 waitStop，行为兼容）。**注意**：kCallerRuns / kBlock 的饱和路径在**持锁状态**执行任务（与 Java CallerRunsPolicy 一致的取舍，换取无需第二个任务队列），任务体内不得再向同池提交任务，否则死锁；`shutdownNow` 丢弃的 `commit` 任务其 future 以 `broken_promise` 异常呈现，不会永久阻塞。
 28. **DynamicThreadPool 与 TaskThreadPool 并存而非合并**：固定大小池保持极简（单 mutex + deque + condition_variable），动态池（core/max + keep_alive 空闲回收）单独成类 —— 线程数模型对锁粒度与 worker 生命周期管理的要求差异太大，folly/tbb/Java 标准库均提供多个池实现。扩容在 pushBack 内联完成（队列占用 ≥ expand_threshold% 且未达 max），缩容由 worker 自判（wait_until(keep_alive) 超时且 total > core 时自行退出）；keep_alive 建议 ≥ 1s 防抖动。`pushFront` 插队语义优先、不受容量约束（这是有意设计：插队本身就是打破队列秩序的操作，再受容量限制会让"紧急任务"在最需要插队时反而进不来）。
+29. **MsgQueue 多后端 + 运行时自动回退**（2026-12-21）：编译时按平台选择后端组合，Linux glibc POSIX mqueue + SysV 双编，运行时优先 POSIX（失败自动 SysV）；Android NDK 仅 SysV（无 mqueue.h），内核禁用 CONFIG_SYSVIPC 时 ENOSYS 直接返回 init=false + 清晰日志；QNX 仅 POSIX mqueue（SysV msg API 在 `__NYI` 守卫下不可编译）；Windows 无 SysV/无 POSIX mq → stub（init=false，不崩链接）。POSIX mqueue 内核默认 `msg_max=10` / `msgsize_max=8192`（`/proc/sys/fs/mqueue/`），init 先按请求值提交 `mq_attr`，EINVAL 自动降级到内核默认值再试；POSIX `mq_setattr` 不开放 `maxmsg/msgsize` 修改，`setCapacity()` 仅 SysV 后端有效（调整 `msg_qbytes`，默认 16384）。队列生命周期：POSIX mq 有引用计数（最后一个描述符关闭时内核销毁），SysV 需创建方 IPC_RMID 手动清理——本类统一按"init(create=true) 的进程负责最终清理"语义执行，多进程序列里创建方应最后退出。命名归一：POSIX mqueue 名称强制 `"/"` 开头、中间无 `"/"`；SysV 用 FNV-1a 哈希转 `key_t`（规避 ftok 依赖文件 inode 的缺陷）。
 
 ---
 
@@ -245,6 +248,7 @@
 | 2026-12-16 | **模板版 flag 批次**（`flag.h` / `src/flag.cpp` 新增 `DEF_FIELD` + `FieldRegistrar`，绑定结构体成员、类型推导、不限个数别名） | PC（GCC 13.3）：`test_flag` 50 断言 + `test_flag_field` 60 断言全绿（help 文本改 coost 风格 `-port,-p [int, default=X]`，`test_flag` 相应断言更新）；**Android 实机**（NDK r27d arm64-v8a，Android 16）：交叉编译 0 error / 0 warning，`test_flag` / `test_flag_field` / `demo_flag_field` 真机执行全绿；**Win10 实机**（mingw i686 交叉静态 PE32 → Win10 Pro 执行）：`test_flag` / `test_flag_field` / `demo_flag_field` 全绿；**QNX 7.1 SDP aarch64 交叉编译**：195/195 目标 0 error / 0 warning（修复 `process.cpp` 的 `pipe2`/`environ` 平台缺口、顶层 CMake `_C2` 前缀头作用域、`iconv`/`socket` 链接库）。期间修复 `FlagInfo::type` 用 signed `char` 承载 `FieldKind`（120~131）导致 GCC 静默丢弃 switch case、double/string 解析恒失败的问题 | 本文件 §五 |
 | 2026-12-21 | **线程池升级批次**（`task_thread_pool.h` 有界队列+5 种饱和策略+`getStats()` 统计+两层关闭语义；新增 `dynamic_thread_pool.h` DynamicThreadPool：core/max 扩缩容+keep_alive 空闲回收） | PC（GCC 13.3）：库全量构建 0 error；`test_yy_task_thread_pool` 扩至 11 用例（含 10 万并发 commit 计数断言）全绿，新增 `test_dynamic_thread_pool` 8 用例（5000 并发任务不丢不重、扩容/缩容、shutdownNow future 报错）全绿；**全量回归 56/56 单测通过**（含依赖线程池的 timer / message_bus / signal_slot，无回归）。修正旧 worker 循环停止后不排空队列的竞态语义 | 本文件 §五 |
 | 2026-12-21 | **P0 批次**（T-20 日志 pattern / T-06 SPSC 无锁环形队列 / T-21 无锁队列+无锁池 / T-18 FramePool 去业务化+ObjectPool / T-17 微基准设施 / P-02 文件监听 Windows+QNX 分支 / P-01 单测补齐（daemon / mapped_file / serialize / struct_out_str / exception / fifo / library_guard / sys_info） / P-05 台账同步） | PC（GCC 13.3）：库全量构建 0 error；新增单测 `test_ring_buffer` / `test_object_pool` / `test_lockfree_queue` / `test_yy_log_pattern` / `test_fs_watcher` / `test_daemon` / `test_mapped_file` / `test_serialize_standalone` / `test_struct_out_str` / `test_exception` / `test_fifo` / `test_library_guard` 全绿（`test_sysinfo` 追加 `os::memInfo/diskFree/stdPath` 用例）；**全量回归 68/68 单测通过**，`test_yy_frame_pool` / `test_yy_debug_log` / `test_yy_savelog` **不修改即通过**（重构无回归）；微基准 `yy_bench`（BUILD_BENCH=ON）跑通：SPSC 3.3ns/op vs 加锁队列 26.9ns/op、无锁池 46ns vs 加锁池 65ns、pattern 日志 1964ns vs 默认 3959ns（同机相对比较）；顺带修复 `CFifoWrite::init` 无条件 remove+重建 FIFO 导致读端阻塞旧 inode、写端恒 ENXIO 的功能缺陷（test_fifo 时序用例抓到）。**Android（NDK arm64-v8a / API 28）交叉编译：库 + 全部 68 个测试 0 error / 0 warning**。Windows 分支（ReadDirectoryChangesW）与 QNX 轮询分支为新增代码，PC 上以行为测试覆盖，实机验证待 MSVC / QNX 环境 | 本文件 §五 |
+| 2026-12-21 | **消息队列批次**（新增 `msg_queue.h` / `src/msg_queue.cpp` / `catch_test/test_msg_queue.cpp`） | PC（GCC 13.3）：**全量 ctest 69/69 通过**（新增 test_msg_queue 6 用例 / 444 断言全绿，覆盖：init 失败路径、同进程阻塞回环、trySend/tryRecv 非阻塞语义、多条 FIFO 顺序、fork 跨进程 owner 清理）；Linux 运行时自动走 POSIX mqueue 优先 → SysV 回退（当前 `/proc/sys/fs/mqueue/msg_max=10` 内核上限导致 POSIX 首次 init EINVAL 后自动回退 SysV，**用例逐打印日志验证回退行为**）。Android（NDK r27d arm64-v8a / API 28）：**交叉编译 0 error / 0 warning**；真机运行内核 `CONFIG_SYSVIPC is not set` → `init()` 返回 false + 清晰降级日志，与 SSH 模块缺 libssh2 的降级模式一致。QNX 7.1 aarch64 交叉编译：**构建通过**（POSIX mqueue 后端，SysV 在 `__NYI` 守卫下不可编译；`mq_setflags` / `mq_getflags` 非 POSIX 标准，改用 `mq_timedsend/mq_timedreceive` 零超时实现非阻塞）。Windows stub：编译通过，运行时 init=false | 本文件 §五 |
 
 > 注（2026-12-21 复核）：上表「Qt 风格能力补齐批次」那行记的"42/42 demo"与当时仓库实际
 > 可执行目标数不一致（另有 `serialize_demo.cpp` 等非 `demo_*.cpp` 命名目标）；

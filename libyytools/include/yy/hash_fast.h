@@ -124,10 +124,10 @@ public:
         {
             const size_t fill = 16 - _memsize;
             std::memcpy( _mem + _memsize, p, fill );
-            _v1 = round( _v1, hash_fast_detail::load32le( _mem ) );
-            _v2 = round( _v2, hash_fast_detail::load32le( _mem + 4 ) );
-            _v3 = round( _v3, hash_fast_detail::load32le( _mem + 8 ) );
-            _v4 = round( _v4, hash_fast_detail::load32le( _mem + 12 ) );
+            _v1      = round( _v1, hash_fast_detail::load32le( _mem ) );
+            _v2      = round( _v2, hash_fast_detail::load32le( _mem + 4 ) );
+            _v3      = round( _v3, hash_fast_detail::load32le( _mem + 8 ) );
+            _v4      = round( _v4, hash_fast_detail::load32le( _mem + 12 ) );
             i        = fill;
             _memsize = 0;
         }
@@ -260,10 +260,10 @@ public:
         {
             const size_t fill = 32 - _memsize;
             std::memcpy( _mem + _memsize, p, fill );
-            _v1 = round( _v1, hash_fast_detail::load64le( _mem ) );
-            _v2 = round( _v2, hash_fast_detail::load64le( _mem + 8 ) );
-            _v3 = round( _v3, hash_fast_detail::load64le( _mem + 16 ) );
-            _v4 = round( _v4, hash_fast_detail::load64le( _mem + 24 ) );
+            _v1      = round( _v1, hash_fast_detail::load64le( _mem ) );
+            _v2      = round( _v2, hash_fast_detail::load64le( _mem + 8 ) );
+            _v3      = round( _v3, hash_fast_detail::load64le( _mem + 16 ) );
+            _v4      = round( _v4, hash_fast_detail::load64le( _mem + 24 ) );
             i        = fill;
             _memsize = 0;
         }
@@ -308,19 +308,17 @@ public:
         size_t i = 0;
         while ( i + 8 <= _memsize )
         {
-            const uint64_t k1 = round( 0, hash_fast_detail::load64le( _mem + i ) );
+            const uint64_t k1 =
+                round( 0, hash_fast_detail::load64le( _mem + i ) );
             h ^= k1;
-            h = hash_fast_detail::rotl64( h, 27 ) * kXxPrime64_1
-                + kXxPrime64_4;
+            h = hash_fast_detail::rotl64( h, 27 ) * kXxPrime64_1 + kXxPrime64_4;
             i += 8;
         }
         if ( i + 4 <= _memsize )
         {
-            h ^= static_cast<uint64_t>(
-                     hash_fast_detail::load32le( _mem + i ) )
+            h ^= static_cast<uint64_t>( hash_fast_detail::load32le( _mem + i ) )
                  * kXxPrime64_1;
-            h = hash_fast_detail::rotl64( h, 23 ) * kXxPrime64_2
-                + kXxPrime64_3;
+            h = hash_fast_detail::rotl64( h, 23 ) * kXxPrime64_2 + kXxPrime64_3;
             i += 4;
         }
         while ( i < _memsize )
@@ -414,7 +412,7 @@ inline uint32_t murmurHash3_x86_32( const void* data,
                                     uint32_t seed = 0 ) noexcept
 {
     using namespace hash_fast_detail;
-    const uint8_t* p = static_cast<const uint8_t*>( data );
+    const uint8_t* p  = static_cast<const uint8_t*>( data );
     const uint32_t c1 = 0xcc9e2d51u;
     const uint32_t c2 = 0x1b873593u;
     uint32_t h1       = seed;
@@ -435,20 +433,21 @@ inline uint32_t murmurHash3_x86_32( const void* data,
     uint32_t k1         = 0;
     switch ( len & 3 )
     {
-    case 3:
-        k1 ^= static_cast<uint32_t>( tail[ 2 ] ) << 16;
-        [[fallthrough]];
-    case 2:
-        k1 ^= static_cast<uint32_t>( tail[ 1 ] ) << 8;
-        [[fallthrough]];
-    case 1:
-        k1 ^= static_cast<uint32_t>( tail[ 0 ] );
-        k1 *= c1;
-        k1 = rotl32( k1, 15 );
-        k1 *= c2;
-        h1 ^= k1;
-        break;
-    default: break;
+        case 3 :
+            k1 ^= static_cast<uint32_t>( tail[ 2 ] ) << 16;
+            [[fallthrough]];
+        case 2 :
+            k1 ^= static_cast<uint32_t>( tail[ 1 ] ) << 8;
+            [[fallthrough]];
+        case 1 :
+            k1 ^= static_cast<uint32_t>( tail[ 0 ] );
+            k1 *= c1;
+            k1 = rotl32( k1, 15 );
+            k1 *= c2;
+            h1 ^= k1;
+            break;
+        default :
+            break;
     }
 
     h1 ^= static_cast<uint32_t>( len );
@@ -513,60 +512,61 @@ inline void murmurHash3_x64_128( const void* data,
     uint64_t k2         = 0;
     switch ( len & 15 )
     {
-    case 15:
-        k2 ^= static_cast<uint64_t>( tail[ 14 ] ) << 48;
-        [[fallthrough]];
-    case 14:
-        k2 ^= static_cast<uint64_t>( tail[ 13 ] ) << 40;
-        [[fallthrough]];
-    case 13:
-        k2 ^= static_cast<uint64_t>( tail[ 12 ] ) << 32;
-        [[fallthrough]];
-    case 12:
-        k2 ^= static_cast<uint64_t>( tail[ 11 ] ) << 24;
-        [[fallthrough]];
-    case 11:
-        k2 ^= static_cast<uint64_t>( tail[ 10 ] ) << 16;
-        [[fallthrough]];
-    case 10:
-        k2 ^= static_cast<uint64_t>( tail[ 9 ] ) << 8;
-        [[fallthrough]];
-    case 9:
-        k2 ^= static_cast<uint64_t>( tail[ 8 ] );
-        k2 *= c2;
-        k2 = rotl64( k2, 33 );
-        k2 *= c1;
-        h2 ^= k2;
-        [[fallthrough]];
-    case 8:
-        k1 ^= static_cast<uint64_t>( tail[ 7 ] ) << 56;
-        [[fallthrough]];
-    case 7:
-        k1 ^= static_cast<uint64_t>( tail[ 6 ] ) << 48;
-        [[fallthrough]];
-    case 6:
-        k1 ^= static_cast<uint64_t>( tail[ 5 ] ) << 40;
-        [[fallthrough]];
-    case 5:
-        k1 ^= static_cast<uint64_t>( tail[ 4 ] ) << 32;
-        [[fallthrough]];
-    case 4:
-        k1 ^= static_cast<uint64_t>( tail[ 3 ] ) << 24;
-        [[fallthrough]];
-    case 3:
-        k1 ^= static_cast<uint64_t>( tail[ 2 ] ) << 16;
-        [[fallthrough]];
-    case 2:
-        k1 ^= static_cast<uint64_t>( tail[ 1 ] ) << 8;
-        [[fallthrough]];
-    case 1:
-        k1 ^= static_cast<uint64_t>( tail[ 0 ] );
-        k1 *= c1;
-        k1 = rotl64( k1, 31 );
-        k1 *= c2;
-        h1 ^= k1;
-        break;
-    default: break;
+        case 15 :
+            k2 ^= static_cast<uint64_t>( tail[ 14 ] ) << 48;
+            [[fallthrough]];
+        case 14 :
+            k2 ^= static_cast<uint64_t>( tail[ 13 ] ) << 40;
+            [[fallthrough]];
+        case 13 :
+            k2 ^= static_cast<uint64_t>( tail[ 12 ] ) << 32;
+            [[fallthrough]];
+        case 12 :
+            k2 ^= static_cast<uint64_t>( tail[ 11 ] ) << 24;
+            [[fallthrough]];
+        case 11 :
+            k2 ^= static_cast<uint64_t>( tail[ 10 ] ) << 16;
+            [[fallthrough]];
+        case 10 :
+            k2 ^= static_cast<uint64_t>( tail[ 9 ] ) << 8;
+            [[fallthrough]];
+        case 9 :
+            k2 ^= static_cast<uint64_t>( tail[ 8 ] );
+            k2 *= c2;
+            k2 = rotl64( k2, 33 );
+            k2 *= c1;
+            h2 ^= k2;
+            [[fallthrough]];
+        case 8 :
+            k1 ^= static_cast<uint64_t>( tail[ 7 ] ) << 56;
+            [[fallthrough]];
+        case 7 :
+            k1 ^= static_cast<uint64_t>( tail[ 6 ] ) << 48;
+            [[fallthrough]];
+        case 6 :
+            k1 ^= static_cast<uint64_t>( tail[ 5 ] ) << 40;
+            [[fallthrough]];
+        case 5 :
+            k1 ^= static_cast<uint64_t>( tail[ 4 ] ) << 32;
+            [[fallthrough]];
+        case 4 :
+            k1 ^= static_cast<uint64_t>( tail[ 3 ] ) << 24;
+            [[fallthrough]];
+        case 3 :
+            k1 ^= static_cast<uint64_t>( tail[ 2 ] ) << 16;
+            [[fallthrough]];
+        case 2 :
+            k1 ^= static_cast<uint64_t>( tail[ 1 ] ) << 8;
+            [[fallthrough]];
+        case 1 :
+            k1 ^= static_cast<uint64_t>( tail[ 0 ] );
+            k1 *= c1;
+            k1 = rotl64( k1, 31 );
+            k1 *= c2;
+            h1 ^= k1;
+            break;
+        default :
+            break;
     }
 
     h1 ^= static_cast<uint64_t>( len );

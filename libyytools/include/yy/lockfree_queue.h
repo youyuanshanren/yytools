@@ -62,7 +62,7 @@ class MpscQueue
 {
     static_assert(
         std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>,
-        "MpscQueue: T must be move-constructible or copy-constructible");
+        "MpscQueue: T must be move-constructible or copy-constructible" );
 
 public:
     DELETE_COPY( MpscQueue )
@@ -109,11 +109,10 @@ public:
         size_t pos = _enq.load( std::memory_order_relaxed );
         for ( ;; )
         {
-            Cell& c           = _cells[ pos & _mask ];
-            const size_t seq  = c.seq.load( std::memory_order_acquire );
-            const std::intptr_t dif =
-                static_cast<std::intptr_t>( seq )
-                - static_cast<std::intptr_t>( pos );
+            Cell& c                 = _cells[ pos & _mask ];
+            const size_t seq        = c.seq.load( std::memory_order_acquire );
+            const std::intptr_t dif = static_cast<std::intptr_t>( seq )
+                                      - static_cast<std::intptr_t>( pos );
             if ( dif == 0 )
             {
                 // 该槽位可入队：CAS 抢占 enq 游标的 pos 位置
@@ -151,11 +150,10 @@ public:
         size_t pos = _deq.load( std::memory_order_relaxed );
         for ( ;; )
         {
-            Cell& c          = _cells[ pos & _mask ];
-            const size_t seq = c.seq.load( std::memory_order_acquire );
-            const std::intptr_t dif =
-                static_cast<std::intptr_t>( seq )
-                - static_cast<std::intptr_t>( pos + 1 );
+            Cell& c                 = _cells[ pos & _mask ];
+            const size_t seq        = c.seq.load( std::memory_order_acquire );
+            const std::intptr_t dif = static_cast<std::intptr_t>( seq )
+                                      - static_cast<std::intptr_t>( pos + 1 );
             if ( dif == 0 )
             {
                 if ( _deq.compare_exchange_weak(
@@ -240,7 +238,7 @@ private:
     };
 
     /// 入队游标：竞态由 CAS 保证，元素可见性由 Cell::seq 保证
-    alignas( 64 ) std::atomic<size_t> _enq { 0 };    /// 出队游标
+    alignas( 64 ) std::atomic<size_t> _enq { 0 };  /// 出队游标
     alignas( 64 ) std::atomic<size_t> _deq { 0 };
 
     size_t _mask = 0;  // 容量 - 1（声明在 _cells 之前：构造列表依赖其值）
@@ -265,8 +263,7 @@ private:
  *   其他槽位的并发取用。
  ************************************************************************/
 template <typename T>
-class LockFreePool final
-    : public std::enable_shared_from_this<LockFreePool<T>>
+class LockFreePool final : public std::enable_shared_from_this<LockFreePool<T>>
 {
     static_assert( std::is_default_constructible_v<T>,
                    "LockFreePool: T must be default-constructible" );
@@ -348,6 +345,7 @@ public:
         // 池句柄提供可变访问（填数据）；扇出后请勿改写，
         // 改写请走 writable()（带独占断言）
         T& operator*() const noexcept { return *ptr(); }
+
         T* operator->() const noexcept { return ptr(); }
 
         /************************************************************************
@@ -367,6 +365,7 @@ public:
         {
             return ( _slot != nullptr ) || ( _hb != nullptr );
         }
+
         explicit operator bool() const noexcept { return valid(); }
 
         long useCount() const noexcept
@@ -519,7 +518,7 @@ public:
             else
             {
                 // 复用槽位：先按池策略清空，再析构重建以带上参数
-                //（纯槽位操作，稳态仍零堆分配）
+                // （纯槽位操作，稳态仍零堆分配）
                 Policy::clear( *p );
                 p->~T();
                 ::new ( static_cast<void*>( p ) )
@@ -607,7 +606,7 @@ private:
             }
             else if constexpr ( kAssign )
             {
-                v = T{};
+                v = T {};
             }
         }
     };
@@ -620,11 +619,10 @@ private:
         // 初始化 freelist：0 -> 1 -> ... -> kNil
         for ( std::size_t i = 0; i < _capacity; ++i )
         {
-            _slots[ i ].next.store(
-                ( i + 1 < _capacity )
-                    ? static_cast<std::uint32_t>( i + 1 )
-                    : kNil,
-                std::memory_order_relaxed );
+            _slots[ i ].next.store( ( i + 1 < _capacity )
+                                        ? static_cast<std::uint32_t>( i + 1 )
+                                        : kNil,
+                                    std::memory_order_relaxed );
         }
         _head.store( pack( 0, 0 ), std::memory_order_relaxed );
     }

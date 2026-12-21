@@ -55,15 +55,16 @@ namespace yy {
  * @remarks
  * 与底层 yy::fs::file 的字符模式映射：
  *
- *   | 组合                          | fs::file 模式 | 实际语义                  |
+ *   | 组合                          | fs::file 模式 | 实际语义  |
  *   |-------------------------------|---------------|---------------------------|
- *   | ReadOnly                      | 'r'           | 只读，文件必须已存在       |
- *   | WriteOnly                     | 'm'           | 写（底层为 "rb+"，可读）   |
- *   | WriteOnly | Truncate          | 'w'           | 只写，截断，不存在则创建   |
- *   | WriteOnly | Append             | 'a'           | 追加，不存在则创建         |
- *   | ReadWrite                     | 'm'           | 读写，保留内容，文件须存在 |
- *   | ReadWrite | Truncate          | '+'           | 读写，截断，不存在则创建   |
- *   | ReadWrite | Append             | 'a'           | 追加（底层为 "ab"）        |
+ *   | ReadOnly                      | 'r'           | 只读，文件必须已存在   |
+ *   | WriteOnly                     | 'm'           | 写（底层为 "rb+"，可读）
+ *  | | WriteOnly | Truncate          | 'w'           | 只写，截断，不存在则创建
+ *   | | WriteOnly | Append             | 'a'           | 追加，不存在则创建
+ *     | | ReadWrite                     | 'm'           |
+ * 读写，保留内容，文件须存在 | | ReadWrite | Truncate          | '+'  |
+ * 读写，截断，不存在则创建   | | ReadWrite | Append             | 'a'  |
+ * 追加（底层为 "ab"）        |
  *
  * 注意：底层 fs::file 没有「只写且不截断」「追加且可读」这两种组合，
  * 上表按最接近的语义映射，需要严格区分时请直接用 yy::fs::file。
@@ -82,7 +83,8 @@ enum class FileMode : uint32_t
  ************************************************************************/
 inline FileMode operator|( FileMode a, FileMode b )
 {
-    return static_cast<FileMode>( static_cast<uint32_t>( a ) | static_cast<uint32_t>( b ) );
+    return static_cast<FileMode>( static_cast<uint32_t>( a )
+                                  | static_cast<uint32_t>( b ) );
 }
 
 /************************************************************************
@@ -90,7 +92,8 @@ inline FileMode operator|( FileMode a, FileMode b )
  ************************************************************************/
 inline FileMode operator&( FileMode a, FileMode b )
 {
-    return static_cast<FileMode>( static_cast<uint32_t>( a ) & static_cast<uint32_t>( b ) );
+    return static_cast<FileMode>( static_cast<uint32_t>( a )
+                                  & static_cast<uint32_t>( b ) );
 }
 
 /************************************************************************
@@ -132,7 +135,8 @@ public:
      * @param   mode 打开模式，默认只读
      * @remarks 打开失败时对象仍可用，可用 isOpen() 判断
      ************************************************************************/
-    explicit File( const std::string& path, FileMode mode = FileMode::ReadOnly );
+    explicit File( const std::string& path,
+                   FileMode mode = FileMode::ReadOnly );
 
     /************************************************************************
      * @brief   析构并关闭文件
@@ -290,8 +294,9 @@ private:
     // fs::file 的 size/position/flush 都不是 const 成员，
     // 这里声明为 mutable，使 File 的 const 查询接口可以直接复用底层实现
     mutable fs::file _file;
-    std::string       _path;
-    std::string       _errorString;};
+    std::string _path;
+    std::string _errorString;
+};
 
 /************************************************************************
  * @brief   文件信息类：绑定路径，提供该路径的元信息

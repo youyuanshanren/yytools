@@ -363,10 +363,7 @@ public:
      * @param   key 密钥数据指针
      * @param   klen 密钥字节长度
      **********************************************************************/
-    Hmac( const void* key, size_t klen )
-    {
-        reset( key, klen );
-    }
+    Hmac( const void* key, size_t klen ) { reset( key, klen ); }
 
     /************************************************************************
      * @brief   复位并指定新密钥，可重新开始一轮 HMAC 计算
@@ -459,10 +456,7 @@ public:
      * @brief   结束本轮计算，返回小写十六进制摘要字符串
      * @return  std::string 小写 hex 字符串（长度 = kHexSize）
      **********************************************************************/
-    std::string hex()
-    {
-        return detail::hashToHex( final() );
-    }
+    std::string hex() { return detail::hashToHex( final() ); }
 
     /************************************************************************
      * @brief   一次性计算原始 HMAC 摘要
@@ -511,12 +505,12 @@ public:
     }
 
 private:
-    Hasher _inner;                 ///< 内层哈希器（ipad 打底后灌入消息）
-    uint8_t _ipad[ BlockSize ] {}; ///< 内层填充块（key ⊕ 0x36）
-    uint8_t _opad[ BlockSize ] {}; ///< 外层填充块（key ⊕ 0x5c）
-    std::string _digest;           ///< final() 缓存的摘要结果
-    bool _finalized { false };     ///< 是否已收尾
-    bool _hasKey { false };        ///< 是否已设置密钥
+    Hasher _inner;                  ///< 内层哈希器（ipad 打底后灌入消息）
+    uint8_t _ipad[ BlockSize ] {};  ///< 内层填充块（key ⊕ 0x36）
+    uint8_t _opad[ BlockSize ] {};  ///< 外层填充块（key ⊕ 0x5c）
+    std::string _digest;            ///< final() 缓存的摘要结果
+    bool _finalized { false };      ///< 是否已收尾
+    bool _hasKey { false };         ///< 是否已设置密钥
 };
 
 /// HMAC-MD5（RFC 2104）

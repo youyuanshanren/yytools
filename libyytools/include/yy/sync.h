@@ -83,52 +83,34 @@ public:
      **********************************************************************
      * @remarks 可重入性由底层实现决定，不要在持有读锁时再获取写锁
      ************************************************************************/
-    void lockRead()
-    {
-        _mutex.lock_shared();
-    }
+    void lockRead() { _mutex.lock_shared(); }
 
     /************************************************************************
      * @brief   释放读锁
      **********************************************************************/
-    void unlockRead()
-    {
-        _mutex.unlock_shared();
-    }
+    void unlockRead() { _mutex.unlock_shared(); }
 
     /************************************************************************
      * @brief   获取写锁（阻塞直到可获得）
      **********************************************************************/
-    void lockWrite()
-    {
-        _mutex.lock();
-    }
+    void lockWrite() { _mutex.lock(); }
 
     /************************************************************************
      * @brief   释放写锁
      **********************************************************************/
-    void unlockWrite()
-    {
-        _mutex.unlock();
-    }
+    void unlockWrite() { _mutex.unlock(); }
 
     /************************************************************************
      * @brief   尝试获取读锁，不阻塞
      * @return  true 获取成功；false 失败
      **********************************************************************/
-    bool tryLockRead()
-    {
-        return _mutex.try_lock_shared();
-    }
+    bool tryLockRead() { return _mutex.try_lock_shared(); }
 
     /************************************************************************
      * @brief   尝试获取写锁，不阻塞
      * @return  true 获取成功；false 失败
      **********************************************************************/
-    bool tryLockWrite()
-    {
-        return _mutex.try_lock();
-    }
+    bool tryLockWrite() { return _mutex.try_lock(); }
 
     /************************************************************************
      * @brief   带超时获取读锁
@@ -145,7 +127,8 @@ public:
             _mutex.lock_shared();
             return true;
         }
-        return _mutex.try_lock_shared_for( std::chrono::milliseconds( timeoutMs ) );
+        return _mutex.try_lock_shared_for(
+            std::chrono::milliseconds( timeoutMs ) );
     }
 
     /************************************************************************
@@ -177,7 +160,8 @@ public:
          * @brief   构造并获取读锁
          * @param   lock 目标读写锁
          **********************************************************************/
-        explicit ReadGuard( ReadWriteLock& lock ) : _lock( &lock )
+        explicit ReadGuard( ReadWriteLock& lock )
+            : _lock( &lock )
         {
             _lock->lockRead();
         }
@@ -193,7 +177,8 @@ public:
             }
         }
 
-        ReadGuard( ReadGuard&& other ) noexcept : _lock( other._lock )
+        ReadGuard( ReadGuard&& other ) noexcept
+            : _lock( other._lock )
         {
             other._lock = nullptr;
         }
@@ -217,7 +202,8 @@ public:
          * @brief   构造并获取写锁
          * @param   lock 目标读写锁
          **********************************************************************/
-        explicit WriteGuard( ReadWriteLock& lock ) : _lock( &lock )
+        explicit WriteGuard( ReadWriteLock& lock )
+            : _lock( &lock )
         {
             _lock->lockWrite();
         }
@@ -233,7 +219,8 @@ public:
             }
         }
 
-        WriteGuard( WriteGuard&& other ) noexcept : _lock( other._lock )
+        WriteGuard( WriteGuard&& other ) noexcept
+            : _lock( other._lock )
         {
             other._lock = nullptr;
         }
@@ -250,19 +237,13 @@ public:
      * @brief   获取读锁守卫（阻塞）
      * @return  ReadGuard 读锁守卫，析构时自动解锁
      **********************************************************************/
-    ReadGuard readLock()
-    {
-        return ReadGuard( *this );
-    }
+    ReadGuard readLock() { return ReadGuard( *this ); }
 
     /************************************************************************
      * @brief   获取写锁守卫（阻塞）
      * @return  WriteGuard 写锁守卫，析构时自动解锁
      **********************************************************************/
-    WriteGuard writeLock()
-    {
-        return WriteGuard( *this );
-    }
+    WriteGuard writeLock() { return WriteGuard( *this ); }
 
 private:
     std::shared_timed_mutex _mutex;
@@ -286,7 +267,10 @@ public:
      * @brief   构造信号量
      * @param   initialCount 初始可用计数（不能为负）
      **********************************************************************/
-    explicit Semaphore( int32_t initialCount = 0 ) : _count( initialCount < 0 ? 0 : initialCount ) {}
+    explicit Semaphore( int32_t initialCount = 0 )
+        : _count( initialCount < 0 ? 0 : initialCount )
+    {
+    }
 
     /************************************************************************
      * @brief   析构信号量
@@ -379,9 +363,9 @@ public:
     }
 
 private:
-    mutable std::mutex      _mutex;
+    mutable std::mutex _mutex;
     std::condition_variable _cv;
-    int32_t                 _count;
+    int32_t _count;
 };
 
 }  // namespace yy

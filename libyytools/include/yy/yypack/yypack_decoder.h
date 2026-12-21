@@ -10,7 +10,8 @@
  * **********************************************************************
  * @remarks
  * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
- * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ * 使用，原始版权与许可声明保留如下（完整许可文本见
+ * third_party/xpack/LICENSE）：
  *
  *   Copyright (C) 2021 Duowan Inc. All rights reserved.
  *   Licensed under the Apache License, Version 2.0 (the "License");
@@ -70,24 +71,30 @@ public:
     typedef YYDecoder<Node> decoder;
 
     YYDecoder( const decoder* parent, const char* key, Node node )
-        : _p( parent ), _k( key ), _i( -1 ), _n( node )
+        : _p( parent )
+        , _k( key )
+        , _i( -1 )
+        , _n( node )
     {
     }
 
     YYDecoder( const decoder* parent, int index, Node node )
-        : _p( parent ), _k( nullptr ), _i( index ), _n( node )
+        : _p( parent )
+        , _k( nullptr )
+        , _i( index )
+        , _n( node )
     {
     }
 
     YYDecoder()
-        : _p( nullptr ), _k( nullptr ), _i( -2 ), _n()
+        : _p( nullptr )
+        , _k( nullptr )
+        , _i( -2 )
+        , _n()
     {
     }
 
-    const char* Name() const
-    {
-        return Node::Name();
-    }
+    const char* Name() const { return Node::Name(); }
 
     void decode_exception( const char* what, const char* key ) const
     {
@@ -129,10 +136,7 @@ public:
         return YYDecoder();
     }
 
-    operator bool() const
-    {
-        return _i != -2;
-    }
+    operator bool() const { return _i != -2; }
 
 public:
     template <class T>
@@ -174,7 +178,7 @@ private:
     // 数值类型
     template <class T>
     inline typename yy_enable_if<numeric<T>::value, bool>::type decode_type(
-        T&            val,
+        T& val,
         const Extend* ext )
     {
         return _n.Get( *this, val, ext );
@@ -241,8 +245,7 @@ private:
 
     // unordered_map 映射
     template <class K, class V>
-    inline bool decode_type( std::unordered_map<K, V>& val,
-                             const Extend*                ext )
+    inline bool decode_type( std::unordered_map<K, V>& val, const Extend* ext )
     {
         return decode_map<std::unordered_map<K, V>, K, V>( val, ext );
     }
@@ -297,7 +300,7 @@ private:
     // 裸指针不支持
     template <class T>
     typename yy_enable_if<std::is_pointer<T>::value, bool>::type decode_type(
-        T&            val,
+        T& val,
         const Extend* ext )
     {
         static_assert( !std::is_pointer<T>::value,
@@ -309,9 +312,9 @@ private:
 
     // type_spec 扩展点
     template <typename T>
-    inline typename yy_enable_if<is_yypack_type_spec<Node, T>::value,
-                                 bool>::type
-    decode_type( T& val, const Extend* ext )
+    inline
+        typename yy_enable_if<is_yypack_type_spec<Node, T>::value, bool>::type
+        decode_type( T& val, const Extend* ext )
     {
         return _n.decode_type_spec( val, ext );
     }
@@ -375,7 +378,7 @@ private:
     bool decode_map( Map& val, const Extend* ext )
     {
         typename Node::Iterator iter;
-        std::string            key;
+        std::string key;
         Node tmp = _n.Next( *this, _n, iter, key );
         val.clear();
         while ( tmp )
@@ -398,16 +401,19 @@ private:
     {
         val.push_back( t );
     }
+
     template <class T>
     inline void add_ele( std::deque<T>& val, T& t )
     {
         val.push_back( t );
     }
+
     template <class T>
     inline void add_ele( std::set<T>& val, T& t )
     {
         val.insert( t );
     }
+
     template <class T>
     inline void add_ele( std::unordered_set<T>& val, T& t )
     {
@@ -424,7 +430,7 @@ private:
     template <class T>
     typename yy_enable_if<std::is_enum<T>::value, bool>::type keyConvert(
         std::string& s,
-        T&           key )
+        T& key )
     {
         typename std::underlying_type<T>::type tmp {};
         bool ret = Util::atoi( s, tmp );
@@ -438,7 +444,7 @@ private:
     template <class T>
     inline typename yy_enable_if<numeric<T>::is_integer, bool>::type keyConvert(
         std::string& s,
-        T&           key )
+        T& key )
     {
         return Util::atoi( s, key );
     }
@@ -454,7 +460,7 @@ private:
     std::string path() const
     {
         std::vector<std::string> nodes;
-        const decoder*           tmp = this;
+        const decoder* tmp = this;
         while ( tmp )
         {
             std::string k;
@@ -484,9 +490,9 @@ private:
     }
 
     const decoder* _p;
-    const char*    _k;
-    int            _i;
-    Node           _n;
+    const char* _k;
+    int _i;
+    Node _n;
 };
 
 }  // namespace yypack

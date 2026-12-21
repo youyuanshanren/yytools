@@ -125,14 +125,14 @@ public:
     bool flush();
 
 private:
-    void*   _data { nullptr };  // 映射首地址
-    size_t  _size { 0 };        // 映射长度
-    bool    _writable { false }; // 是否可写映射
+    void* _data { nullptr };   // 映射首地址
+    size_t _size { 0 };        // 映射长度
+    bool _writable { false };  // 是否可写映射
 #if defined( _WIN32 )
-    void* _file { nullptr };    // CreateFileW 句柄
-    void* _mapping { nullptr }; // CreateFileMappingW 句柄
+    void* _file { nullptr };     // CreateFileW 句柄
+    void* _mapping { nullptr };  // CreateFileMappingW 句柄
 #else
-    int _fd { -1 };            // 文件描述符
+    int _fd { -1 };  // 文件描述符
 #endif
 };
 

@@ -55,7 +55,8 @@ enum class FsEvent
  * **********************************************************************
  * @remarks
  ************************************************************************/
-using FsWatcherCallback = std::function<void( FsEvent event, const std::string& path )>;
+using FsWatcherCallback =
+    std::function<void( FsEvent event, const std::string& path )>;
 
 /************************************************************************
  * @brief   文件系统监听器
@@ -84,7 +85,7 @@ public:
     /// 析构：自动停止监听并释放平台资源
     ~FileSystemWatcher();
 
-    FileSystemWatcher( const FileSystemWatcher& ) = delete;
+    FileSystemWatcher( const FileSystemWatcher& )            = delete;
     FileSystemWatcher& operator=( const FileSystemWatcher& ) = delete;
 
     /// 移动构造：接管原对象的监听句柄与回调

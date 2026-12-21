@@ -41,7 +41,7 @@ uint8_t gfMul( uint8_t a, uint8_t b )
             p = static_cast<uint8_t>( p ^ a );
         }
         const uint8_t high = static_cast<uint8_t>( a & 0x80u );
-        a = static_cast<uint8_t>( a << 1 );
+        a                  = static_cast<uint8_t>( a << 1 );
         if ( high != 0 )
         {
             a = static_cast<uint8_t>( a ^ 0x1Bu );
@@ -97,9 +97,9 @@ struct AesTables
         for ( int i = 0; i < 256; ++i )
         {
             const uint8_t b = gfInv( static_cast<uint8_t>( i ) );
-            const uint8_t s = static_cast<uint8_t>(
-                b ^ rotl8( b, 1 ) ^ rotl8( b, 2 ) ^ rotl8( b, 3 )
-                    ^ rotl8( b, 4 ) ^ 0x63u );
+            const uint8_t s =
+                static_cast<uint8_t>( b ^ rotl8( b, 1 ) ^ rotl8( b, 2 )
+                                      ^ rotl8( b, 3 ) ^ rotl8( b, 4 ) ^ 0x63u );
             sbox[ i ] = s;
         }
         // 逆 S 盒：由 S 盒直接反查
@@ -157,7 +157,7 @@ bool keyExpansion( const uint8_t* key, size_t keyLen, AesKey& out )
     }
 
     const int nk    = static_cast<int>( keyLen / 4 );
-    out.nr         = nk + 6;
+    out.nr          = nk + 6;
     const int total = 4 * ( out.nr + 1 );
 
     for ( int i = 0; i < nk; ++i )
@@ -177,7 +177,7 @@ bool keyExpansion( const uint8_t* key, size_t keyLen, AesKey& out )
             // RotWord + SubWord + Rcon
             temp = static_cast<uint32_t>( ( temp << 8 ) | ( temp >> 24 ) );
             temp = subWord( temp ) ^ ( static_cast<uint32_t>( rc ) << 24 );
-            rc = xtime( rc );
+            rc   = xtime( rc );
         }
         else if ( nk > 6 && ( i % nk ) == 4 )
         {
@@ -194,10 +194,10 @@ void addRoundKey( uint8_t s[ 16 ], const uint32_t* w, int offset )
     for ( int c = 0; c < 4; ++c )
     {
         const uint32_t k = w[ offset + c ];
-        s[ 4 * c + 0 ] = static_cast<uint8_t>( s[ 4 * c + 0 ] ^ ( k >> 24 ) );
-        s[ 4 * c + 1 ] = static_cast<uint8_t>( s[ 4 * c + 1 ] ^ ( k >> 16 ) );
-        s[ 4 * c + 2 ] = static_cast<uint8_t>( s[ 4 * c + 2 ] ^ ( k >> 8 ) );
-        s[ 4 * c + 3 ] = static_cast<uint8_t>( s[ 4 * c + 3 ] ^ k );
+        s[ 4 * c + 0 ]   = static_cast<uint8_t>( s[ 4 * c + 0 ] ^ ( k >> 24 ) );
+        s[ 4 * c + 1 ]   = static_cast<uint8_t>( s[ 4 * c + 1 ] ^ ( k >> 16 ) );
+        s[ 4 * c + 2 ]   = static_cast<uint8_t>( s[ 4 * c + 2 ] ^ ( k >> 8 ) );
+        s[ 4 * c + 3 ]   = static_cast<uint8_t>( s[ 4 * c + 3 ] ^ k );
     }
 }
 
@@ -243,19 +243,19 @@ void mixColumns( uint8_t s[ 16 ] )
 {
     for ( int c = 0; c < 4; ++c )
     {
-        uint8_t* p      = s + 4 * c;
+        uint8_t* p       = s + 4 * c;
         const uint8_t a0 = p[ 0 ];
         const uint8_t a1 = p[ 1 ];
         const uint8_t a2 = p[ 2 ];
         const uint8_t a3 = p[ 3 ];
-        p[ 0 ] = static_cast<uint8_t>(
+        p[ 0 ]           = static_cast<uint8_t>(
             xtime( a0 ) ^ static_cast<uint8_t>( xtime( a1 ) ^ a1 ) ^ a2 ^ a3 );
         p[ 1 ] = static_cast<uint8_t>(
             a0 ^ xtime( a1 ) ^ static_cast<uint8_t>( xtime( a2 ) ^ a2 ) ^ a3 );
         p[ 2 ] = static_cast<uint8_t>(
             a0 ^ a1 ^ xtime( a2 ) ^ static_cast<uint8_t>( xtime( a3 ) ^ a3 ) );
-        p[ 3 ] = static_cast<uint8_t>(
-            static_cast<uint8_t>( xtime( a0 ) ^ a0 ) ^ a1 ^ a2 ^ xtime( a3 ) );
+        p[ 3 ] = static_cast<uint8_t>( static_cast<uint8_t>( xtime( a0 ) ^ a0 )
+                                       ^ a1 ^ a2 ^ xtime( a3 ) );
     }
 }
 
@@ -264,7 +264,7 @@ void invMixColumns( uint8_t s[ 16 ] )
 {
     for ( int c = 0; c < 4; ++c )
     {
-        uint8_t* p      = s + 4 * c;
+        uint8_t* p       = s + 4 * c;
         const uint8_t a0 = p[ 0 ];
         const uint8_t a1 = p[ 1 ];
         const uint8_t a2 = p[ 2 ];
@@ -296,7 +296,7 @@ void incrementCounter( uint8_t ctr[ 16 ] )
 void encryptBlock( const AesKey& ks, const uint8_t in[ 16 ], uint8_t out[ 16 ] )
 {
     const AesTables& t = tables();
-    uint8_t           s[ 16 ];
+    uint8_t s[ 16 ];
     memcpy( s, in, 16 );
 
     addRoundKey( s, ks.w, 0 );
@@ -318,7 +318,7 @@ void encryptBlock( const AesKey& ks, const uint8_t in[ 16 ], uint8_t out[ 16 ] )
 void decryptBlock( const AesKey& ks, const uint8_t in[ 16 ], uint8_t out[ 16 ] )
 {
     const AesTables& t = tables();
-    uint8_t           s[ 16 ];
+    uint8_t s[ 16 ];
     memcpy( s, in, 16 );
 
     addRoundKey( s, ks.w, ks.nr * 4 );
@@ -338,8 +338,10 @@ void decryptBlock( const AesKey& ks, const uint8_t in[ 16 ], uint8_t out[ 16 ] )
 
 }  // namespace
 
-bool aesEncryptBlock( const uint8_t* key, size_t keyLen,
-                      const uint8_t in[ 16 ], uint8_t out[ 16 ] )
+bool aesEncryptBlock( const uint8_t* key,
+                      size_t keyLen,
+                      const uint8_t in[ 16 ],
+                      uint8_t out[ 16 ] )
 {
     if ( key == nullptr || in == nullptr || out == nullptr )
     {
@@ -354,8 +356,10 @@ bool aesEncryptBlock( const uint8_t* key, size_t keyLen,
     return true;
 }
 
-bool aesDecryptBlock( const uint8_t* key, size_t keyLen,
-                      const uint8_t in[ 16 ], uint8_t out[ 16 ] )
+bool aesDecryptBlock( const uint8_t* key,
+                      size_t keyLen,
+                      const uint8_t in[ 16 ],
+                      uint8_t out[ 16 ] )
 {
     if ( key == nullptr || in == nullptr || out == nullptr )
     {
@@ -370,8 +374,12 @@ bool aesDecryptBlock( const uint8_t* key, size_t keyLen,
     return true;
 }
 
-bool aesCtrCrypt( const uint8_t* key, size_t keyLen, const uint8_t iv[ 16 ],
-                  const uint8_t* in, size_t inLen, uint8_t* out )
+bool aesCtrCrypt( const uint8_t* key,
+                  size_t keyLen,
+                  const uint8_t iv[ 16 ],
+                  const uint8_t* in,
+                  size_t inLen,
+                  uint8_t* out )
 {
     if ( key == nullptr || iv == nullptr )
     {
@@ -398,7 +406,8 @@ bool aesCtrCrypt( const uint8_t* key, size_t keyLen, const uint8_t iv[ 16 ],
         const size_t n = ( 16 < inLen - off ) ? 16 : ( inLen - off );
         for ( size_t i = 0; i < n; ++i )
         {
-            out[ off + i ] = static_cast<uint8_t>( in[ off + i ] ^ stream[ i ] );
+            out[ off + i ] =
+                static_cast<uint8_t>( in[ off + i ] ^ stream[ i ] );
         }
         off += n;
         incrementCounter( counter );
@@ -406,8 +415,12 @@ bool aesCtrCrypt( const uint8_t* key, size_t keyLen, const uint8_t iv[ 16 ],
     return true;
 }
 
-bool aesCfbEncrypt( const uint8_t* key, size_t keyLen, const uint8_t iv[ 16 ],
-                     const uint8_t* in, size_t inLen, uint8_t* out )
+bool aesCfbEncrypt( const uint8_t* key,
+                    size_t keyLen,
+                    const uint8_t iv[ 16 ],
+                    const uint8_t* in,
+                    size_t inLen,
+                    uint8_t* out )
 {
     if ( key == nullptr || iv == nullptr )
     {
@@ -435,7 +448,8 @@ bool aesCfbEncrypt( const uint8_t* key, size_t keyLen, const uint8_t iv[ 16 ],
         const size_t n = ( 16 < inLen - off ) ? 16 : ( inLen - off );
         for ( size_t i = 0; i < n; ++i )
         {
-            const uint8_t c = static_cast<uint8_t>( in[ off + i ] ^ stream[ i ] );
+            const uint8_t c =
+                static_cast<uint8_t>( in[ off + i ] ^ stream[ i ] );
             out[ off + i ] = c;
             feedback[ i ]  = c;
         }
@@ -444,8 +458,12 @@ bool aesCfbEncrypt( const uint8_t* key, size_t keyLen, const uint8_t iv[ 16 ],
     return true;
 }
 
-bool aesCfbDecrypt( const uint8_t* key, size_t keyLen, const uint8_t iv[ 16 ],
-                     const uint8_t* in, size_t inLen, uint8_t* out )
+bool aesCfbDecrypt( const uint8_t* key,
+                    size_t keyLen,
+                    const uint8_t iv[ 16 ],
+                    const uint8_t* in,
+                    size_t inLen,
+                    uint8_t* out )
 {
     if ( key == nullptr || iv == nullptr )
     {
@@ -473,8 +491,9 @@ bool aesCfbDecrypt( const uint8_t* key, size_t keyLen, const uint8_t iv[ 16 ],
         const size_t n = ( 16 < inLen - off ) ? 16 : ( inLen - off );
         for ( size_t i = 0; i < n; ++i )
         {
-            out[ off + i ] = static_cast<uint8_t>( in[ off + i ] ^ stream[ i ] );
-            feedback[ i ]  = in[ off + i ];
+            out[ off + i ] =
+                static_cast<uint8_t>( in[ off + i ] ^ stream[ i ] );
+            feedback[ i ] = in[ off + i ];
         }
         off += n;
     }

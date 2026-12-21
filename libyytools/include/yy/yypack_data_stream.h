@@ -53,8 +53,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <fstream>
 #include <deque>
+#include <fstream>
 #include <list>
 #include <map>
 #include <optional>
@@ -80,258 +80,258 @@ namespace yy {
  ************************************************************************/
 enum class ByteOrder
 {
-    BigEndian,     ///< 高位在前（默认，与 QDataStream 一致）
-    LittleEndian   ///< 低位在前
+    BigEndian,    ///< 高位在前（默认，与 QDataStream 一致）
+    LittleEndian  ///< 低位在前
 };
 
 namespace data_stream_detail {
 
-    /************************************************************************
-     * @brief   std::vector 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdVector : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::vector 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdVector : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::vector 类型traits（偏特化）
-     ************************************************************************/
-    template <typename T, typename A>
-    struct IsStdVector<std::vector<T, A>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::vector 类型traits（偏特化）
+ ************************************************************************/
+template <typename T, typename A>
+struct IsStdVector<std::vector<T, A>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::list 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdList : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::list 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdList : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::list 类型traits（偏特化）
-     ************************************************************************/
-    template <typename T, typename A>
-    struct IsStdList<std::list<T, A>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::list 类型traits（偏特化）
+ ************************************************************************/
+template <typename T, typename A>
+struct IsStdList<std::list<T, A>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::deque 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdDeque : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::deque 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdDeque : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::deque 类型traits（偏特化）
-     ************************************************************************/
-    template <typename T, typename A>
-    struct IsStdDeque<std::deque<T, A>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::deque 类型traits（偏特化）
+ ************************************************************************/
+template <typename T, typename A>
+struct IsStdDeque<std::deque<T, A>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::set 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdSet : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::set 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdSet : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::set 类型traits（偏特化）
-     ************************************************************************/
-    template <typename T, typename C, typename A>
-    struct IsStdSet<std::set<T, C, A>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::set 类型traits（偏特化）
+ ************************************************************************/
+template <typename T, typename C, typename A>
+struct IsStdSet<std::set<T, C, A>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::unordered_set 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdUnorderedSet : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::unordered_set 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdUnorderedSet : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::unordered_set 类型traits（偏特化）
-     ************************************************************************/
-    template <typename T, typename H, typename E, typename A>
-    struct IsStdUnorderedSet<std::unordered_set<T, H, E, A>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::unordered_set 类型traits（偏特化）
+ ************************************************************************/
+template <typename T, typename H, typename E, typename A>
+struct IsStdUnorderedSet<std::unordered_set<T, H, E, A>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::map 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdMap : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::map 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdMap : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::map 类型traits（偏特化）
-     ************************************************************************/
-    template <typename K, typename V, typename C, typename A>
-    struct IsStdMap<std::map<K, V, C, A>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::map 类型traits（偏特化）
+ ************************************************************************/
+template <typename K, typename V, typename C, typename A>
+struct IsStdMap<std::map<K, V, C, A>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::unordered_map 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdUnorderedMap : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::unordered_map 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdUnorderedMap : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::unordered_map 类型traits（偏特化）
-     ************************************************************************/
-    template <typename K, typename V, typename H, typename E, typename A>
-    struct IsStdUnorderedMap<std::unordered_map<K, V, H, E, A>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::unordered_map 类型traits（偏特化）
+ ************************************************************************/
+template <typename K, typename V, typename H, typename E, typename A>
+struct IsStdUnorderedMap<std::unordered_map<K, V, H, E, A>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::array 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdArray : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::array 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdArray : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::array 类型traits（偏特化）
-     ************************************************************************/
-    template <typename T, size_t N>
-    struct IsStdArray<std::array<T, N>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::array 类型traits（偏特化）
+ ************************************************************************/
+template <typename T, size_t N>
+struct IsStdArray<std::array<T, N>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::pair 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdPair : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::pair 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdPair : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::pair 类型traits（偏特化）
-     ************************************************************************/
-    template <typename A, typename B>
-    struct IsStdPair<std::pair<A, B>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::pair 类型traits（偏特化）
+ ************************************************************************/
+template <typename A, typename B>
+struct IsStdPair<std::pair<A, B>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::tuple 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdTuple : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::tuple 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdTuple : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::tuple 类型traits（偏特化）
-     ************************************************************************/
-    template <typename... Args>
-    struct IsStdTuple<std::tuple<Args...>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::tuple 类型traits（偏特化）
+ ************************************************************************/
+template <typename... Args>
+struct IsStdTuple<std::tuple<Args...>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::optional 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdOptional : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::optional 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdOptional : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::optional 类型traits（偏特化）
-     ************************************************************************/
-    template <typename T>
-    struct IsStdOptional<std::optional<T>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::optional 类型traits（偏特化）
+ ************************************************************************/
+template <typename T>
+struct IsStdOptional<std::optional<T>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::variant 类型traits
-     ************************************************************************/
-    template <typename T>
-    struct IsStdVariant : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   std::variant 类型traits
+ ************************************************************************/
+template <typename T>
+struct IsStdVariant : std::false_type
+{
+};
 
-    /************************************************************************
-     * @brief   std::variant 类型traits（偏特化）
-     ************************************************************************/
-    template <typename... Args>
-    struct IsStdVariant<std::variant<Args...>> : std::true_type
-    {
-    };
+/************************************************************************
+ * @brief   std::variant 类型traits（偏特化）
+ ************************************************************************/
+template <typename... Args>
+struct IsStdVariant<std::variant<Args...>> : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   容器是否提供 push_back（std 风格）
-     * @tparam  C 容器类型
-     ************************************************************************/
-    template <typename C, typename = void>
-    struct HasPushBack : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   容器是否提供 push_back（std 风格）
+ * @tparam  C 容器类型
+ ************************************************************************/
+template <typename C, typename = void>
+struct HasPushBack : std::false_type
+{
+};
 
-    template <typename C>
-    struct HasPushBack<
-        C,
-        std::void_t<decltype( std::declval<C&>().push_back(
-            std::declval<typename C::value_type>() ) )>> : std::true_type
-    {
-    };
+template <typename C>
+struct HasPushBack<C,
+                   std::void_t<decltype( std::declval<C&>().push_back(
+                       std::declval<typename C::value_type>() ) )>>
+    : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   容器是否提供 append（Qt 风格）
-     * @tparam  C 容器类型
-     ************************************************************************/
-    template <typename C, typename = void>
-    struct HasAppend : std::false_type
-    {
-    };
+/************************************************************************
+ * @brief   容器是否提供 append（Qt 风格）
+ * @tparam  C 容器类型
+ ************************************************************************/
+template <typename C, typename = void>
+struct HasAppend : std::false_type
+{
+};
 
-    template <typename C>
-    struct HasAppend<
-        C,
-        std::void_t<decltype( std::declval<C&>().append(
-            std::declval<typename C::value_type>() ) )>> : std::true_type
-    {
-    };
+template <typename C>
+struct HasAppend<C,
+                 std::void_t<decltype( std::declval<C&>().append(
+                     std::declval<typename C::value_type>() ) )>>
+    : std::true_type
+{
+};
 
-    /************************************************************************
-     * @brief   向序列容器追加一个元素（兼容 push_back / append 两种风格）
-     * @param   c 容器引用
-     * @param   v 元素值
-     ************************************************************************
-     * @remarks
-     * std 系容器用 push_back，Qt 系容器用 append，两者通过 traits 探测。
-     ************************************************************************/
-    template <typename C, typename V>
-    inline void packSequenceAppend( C& c, V&& v )
+/************************************************************************
+ * @brief   向序列容器追加一个元素（兼容 push_back / append 两种风格）
+ * @param   c 容器引用
+ * @param   v 元素值
+ ************************************************************************
+ * @remarks
+ * std 系容器用 push_back，Qt 系容器用 append，两者通过 traits 探测。
+ ************************************************************************/
+template <typename C, typename V>
+inline void packSequenceAppend( C& c, V&& v )
+{
+    if constexpr ( HasPushBack<C>::value )
     {
-        if constexpr ( HasPushBack<C>::value )
-        {
-            c.push_back( std::forward<V>( v ) );
-        }
-        else
-        {
-            c.append( std::forward<V>( v ) );
-        }
+        c.push_back( std::forward<V>( v ) );
     }
+    else
+    {
+        c.append( std::forward<V>( v ) );
+    }
+}
 }  // namespace data_stream_detail
 
 /************************************************************************
@@ -353,13 +353,13 @@ public:
      ************************************************************************/
     enum class Status
     {
-        Ok = 0,          ///< 正常
-        ReadPastEnd,     ///< 读取越界（数据不足）
-        WriteFailed,     ///< 写入失败
-        InvalidData,     ///< 数据格式非法（如容器长度超限、variant 下标越界）
-        NotReadable,     ///< 当前是写模式，不可读
-        NotWritable,     ///< 当前是读模式，不可写
-        OpenFailed       ///< 文件打开 / 读取失败
+        Ok = 0,       ///< 正常
+        ReadPastEnd,  ///< 读取越界（数据不足）
+        WriteFailed,  ///< 写入失败
+        InvalidData,  ///< 数据格式非法（如容器长度超限、variant 下标越界）
+        NotReadable,  ///< 当前是写模式，不可读
+        NotWritable,  ///< 当前是读模式，不可写
+        OpenFailed    ///< 文件打开 / 读取失败
     };
 
     /************************************************************************
@@ -387,20 +387,14 @@ public:
      * @param   family 族
      * @date    2026-12-21
      ************************************************************************/
-    void setBinaryFamily( BinaryFamily family )
-    {
-        _family = family;
-    }
+    void setBinaryFamily( BinaryFamily family ) { _family = family; }
 
     /************************************************************************
      * @brief   获取当前二进制族上下文
      * @return  BinaryFamily 族
      * @date    2026-12-21
      ************************************************************************/
-    BinaryFamily binaryFamily() const
-    {
-        return _family;
-    }
+    BinaryFamily binaryFamily() const { return _family; }
 
     DataStream() = default;
 
@@ -410,7 +404,10 @@ public:
      * @date    2026-12-11
      **********************************************************************/
     explicit DataStream( std::vector<uint8_t> data )
-        : _buffer( std::move( data ) ), _readMode( true ) {}
+        : _buffer( std::move( data ) )
+        , _readMode( true )
+    {
+    }
 
     /************************************************************************
      * @brief   构造写模式数据流，写入调用方提供的内存区域
@@ -426,9 +423,9 @@ public:
     static DataStream writeTo( void* mem, size_t capacity )
     {
         DataStream ds;
-        ds._external    = static_cast<uint8_t*>( mem );
-        ds._externalRO  = nullptr;
-        ds._capacity    = capacity;
+        ds._external   = static_cast<uint8_t*>( mem );
+        ds._externalRO = nullptr;
+        ds._capacity   = capacity;
         return ds;
     }
 
@@ -459,7 +456,10 @@ public:
      * @param   size 字节数
      ************************************************************************/
     DataStream( const uint8_t* data, size_t size )
-        : _buffer( data, data + size ), _readMode( true ) {}
+        : _buffer( data, data + size )
+        , _readMode( true )
+    {
+    }
 
     DELETE_COPY( DataStream )
 
@@ -479,57 +479,39 @@ public:
      * @brief   获取字节序
      * @return  ByteOrder 当前字节序
      **********************************************************************/
-    ByteOrder byteOrder() const
-    {
-        return _byteOrder;
-    }
+    ByteOrder byteOrder() const { return _byteOrder; }
 
     /************************************************************************
      * @brief   设置字节序
      * @param   order 目标字节序（只影响后续的写入/读取）
      * @remarks 已写入的数据不会因为改字节序而改变
      **********************************************************************/
-    void setByteOrder( ByteOrder order )
-    {
-        _byteOrder = order;
-    }
+    void setByteOrder( ByteOrder order ) { _byteOrder = order; }
 
     /************************************************************************
      * @brief   获取协议版本号
      * @return  int 版本号，默认 1
      **********************************************************************/
-    int version() const
-    {
-        return _version;
-    }
+    int version() const { return _version; }
 
     /************************************************************************
      * @brief   设置协议版本号
      * @param   ver 版本号（>=0）
      * @remarks 版本号不会自动写入数据流，需要用 writeHeader() 落盘
      ************************************************************************/
-    void setVersion( int ver )
-    {
-        _version = ver < 0 ? 0 : ver;
-    }
+    void setVersion( int ver ) { _version = ver < 0 ? 0 : ver; }
 
     /************************************************************************
      * @brief   获取当前状态
      * @return  Status 状态码
      **********************************************************************/
-    Status status() const
-    {
-        return _status;
-    }
+    Status status() const { return _status; }
 
     /************************************************************************
      * @brief   状态是否正常
      * @return  bool 正常返回 true
      **********************************************************************/
-    bool ok() const
-    {
-        return _status == Status::Ok;
-    }
+    bool ok() const { return _status == Status::Ok; }
 
     /************************************************************************
      * @brief   重置状态
@@ -537,7 +519,7 @@ public:
      **********************************************************************/
     void resetStatus()
     {
-        _status      = Status::Ok;
+        _status = Status::Ok;
         _errorString.clear();
     }
 
@@ -545,10 +527,7 @@ public:
      * @brief   获取错误描述
      * @return  const std::string& 错误描述，无错误时为空串
      **********************************************************************/
-    const std::string& errorString() const
-    {
-        return _errorString;
-    }
+    const std::string& errorString() const { return _errorString; }
 
     /************************************************************************
      * @brief   设置单次容器读取的最大元素个数（防御恶意/损坏数据）
@@ -565,10 +544,7 @@ public:
      * @brief   获取单次容器读取的最大元素个数
      * @return  uint32_t 上限
      **********************************************************************/
-    uint32_t maxElementCount() const
-    {
-        return _maxElementCount;
-    }
+    uint32_t maxElementCount() const { return _maxElementCount; }
 
     // -----------------------------------------------------------------
     // 流头（magic + 版本 + 字节序）
@@ -627,7 +603,8 @@ public:
             return false;
         }
         _version   = ver;
-        _byteOrder = ( order == 0 ) ? ByteOrder::BigEndian : ByteOrder::LittleEndian;
+        _byteOrder = ( order == 0 ) ? ByteOrder::BigEndian
+                                    : ByteOrder::LittleEndian;
         return true;
     }
 
@@ -638,10 +615,7 @@ public:
     /************************************************************************
      * @brief   写入 1 字节无符号整数
      ************************************************************************/
-    bool writeUInt8( uint8_t v )
-    {
-        return writeRaw( &v, 1 );
-    }
+    bool writeUInt8( uint8_t v ) { return writeRaw( &v, 1 ); }
 
     /************************************************************************
      * @brief   写入 1 字节有符号整数
@@ -715,10 +689,7 @@ public:
     /************************************************************************
      * @brief   写入布尔值（1 字节，0/1）
      ************************************************************************/
-    bool writeBool( bool v )
-    {
-        return writeUInt8( v ? 1 : 0 );
-    }
+    bool writeBool( bool v ) { return writeUInt8( v ? 1 : 0 ); }
 
     /************************************************************************
      * @brief   写入单精度浮点（IEEE-754 位模式，4 字节）
@@ -965,7 +936,8 @@ public:
         }
         if ( len > remaining() )
         {
-            setError( Status::InvalidData, "data stream: string length exceeds buffer" );
+            setError( Status::InvalidData,
+                      "data stream: string length exceeds buffer" );
             return false;
         }
         v.assign( len, '\0' );
@@ -1023,12 +995,9 @@ public:
     bool writeFields( const T& obj, const Fields& fields )
     {
         bool ok = true;
-        std::apply(
-            [ & ]( const auto&... f )
-            {
-                ( ( ok = ok && writeOneField( obj, f ) ), ... );
-            },
-            fields );
+        std::apply( [ & ]( const auto&... f )
+                    { ( ( ok = ok && writeOneField( obj, f ) ), ... ); },
+                    fields );
         return ok;
     }
 
@@ -1043,12 +1012,9 @@ public:
     bool readFields( T& obj, const Fields& fields )
     {
         bool ok = true;
-        std::apply(
-            [ & ]( const auto&... f )
-            {
-                ( ( ok = ok && readOneField( obj, f ) ), ... );
-            },
-            fields );
+        std::apply( [ & ]( const auto&... f )
+                    { ( ( ok = ok && readOneField( obj, f ) ), ... ); },
+                    fields );
         return ok;
     }
 
@@ -1067,7 +1033,8 @@ public:
     template <typename T>
     bool write( const T& value )
     {
-        using U = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
+        using U = typename std::remove_cv<
+            typename std::remove_reference<T>::type>::type;
 
         if constexpr ( std::is_same<U, bool>::value )
         {
@@ -1115,7 +1082,8 @@ public:
         {
             return writeUInt32( static_cast<uint32_t>( value ) );
         }
-        else if constexpr ( std::is_same<U, long>::value || std::is_same<U, long long>::value )
+        else if constexpr ( std::is_same<U, long>::value
+                            || std::is_same<U, long long>::value )
         {
             return writeInt64( static_cast<int64_t>( value ) );
         }
@@ -1155,7 +1123,8 @@ public:
             }
             return true;
         }
-        else if constexpr ( data_stream_detail::IsStdList<U>::value || data_stream_detail::IsStdDeque<U>::value )
+        else if constexpr ( data_stream_detail::IsStdList<U>::value
+                            || data_stream_detail::IsStdDeque<U>::value )
         {
             if ( !writeUInt32( static_cast<uint32_t>( value.size() ) ) )
             {
@@ -1170,7 +1139,8 @@ public:
             }
             return true;
         }
-        else if constexpr ( data_stream_detail::IsStdSet<U>::value || data_stream_detail::IsStdUnorderedSet<U>::value )
+        else if constexpr ( data_stream_detail::IsStdSet<U>::value
+                            || data_stream_detail::IsStdUnorderedSet<U>::value )
         {
             if ( !writeUInt32( static_cast<uint32_t>( value.size() ) ) )
             {
@@ -1185,7 +1155,8 @@ public:
             }
             return true;
         }
-        else if constexpr ( data_stream_detail::IsStdMap<U>::value || data_stream_detail::IsStdUnorderedMap<U>::value )
+        else if constexpr ( data_stream_detail::IsStdMap<U>::value
+                            || data_stream_detail::IsStdUnorderedMap<U>::value )
         {
             if ( !writeUInt32( static_cast<uint32_t>( value.size() ) ) )
             {
@@ -1263,11 +1234,9 @@ public:
         else if constexpr ( data_stream_detail::IsStdTuple<U>::value )
         {
             bool ok = true;
-            std::apply(
-                [ &ok, this ]( const auto&... args ) {
-                    ( ( ok = ok && write( args ) ), ... );
-                },
-                value );
+            std::apply( [ &ok, this ]( const auto&... args )
+                        { ( ( ok = ok && write( args ) ), ... ); },
+                        value );
             return ok;
         }
         else if constexpr ( data_stream_detail::IsStdOptional<U>::value )
@@ -1289,9 +1258,9 @@ public:
                 return false;
             }
             bool ok = true;
-            std::visit(
-                [ &ok, this ]( const auto& v ) { ok = ok && write( v ); },
-                value );
+            std::visit( [ &ok, this ]( const auto& v )
+                        { ok = ok && write( v ); },
+                        value );
             return ok;
         }
         else if constexpr ( detail::is_yypack_stream<U>::value
@@ -1311,23 +1280,27 @@ public:
             {
                 if constexpr ( detail::is_yypack_buffer<U>::value )
                 {
-                    ok = writeFields( value, detail::BufferFields<U>::fields() );
+                    ok =
+                        writeFields( value, detail::BufferFields<U>::fields() );
                 }
                 else if constexpr ( detail::is_yypack_stream<U>::value )
                 {
-                    ok = writeFields( value, detail::StreamFields<U>::fields() );
+                    ok =
+                        writeFields( value, detail::StreamFields<U>::fields() );
                 }
             }
             else
             {
                 if constexpr ( detail::is_yypack_stream<U>::value )
                 {
-                    ok = writeFields( value, detail::StreamFields<U>::fields() );
+                    ok =
+                        writeFields( value, detail::StreamFields<U>::fields() );
                 }
                 else if constexpr ( detail::is_yypack_buffer<U>::value )
                 {
                     // 该类型只声明了 BUFFER 族：在 STREAM 上下文下回退到本族
-                    ok = writeFields( value, detail::BufferFields<U>::fields() );
+                    ok =
+                        writeFields( value, detail::BufferFields<U>::fields() );
                 }
             }
             _family = saved;
@@ -1338,10 +1311,12 @@ public:
             // 自定义结构体：按 YYReflectTraits 成员顺序逐个写入（嵌套反射
             // 结构体递归走本函数；C 数组成员见 writeFieldValue）
             const auto fields = YYReflectTraits<U>::fields();
-            bool ok = true;
+            bool ok           = true;
             std::apply(
-                [ &ok, this, &value ]( const auto&... f ) {
-                    ( ( ok = ok && writeFieldValue( value.*( f.second ) ) ), ... );
+                [ &ok, this, &value ]( const auto&... f )
+                {
+                    ( ( ok = ok && writeFieldValue( value.*( f.second ) ) ),
+                      ... );
                 },
                 fields );
             return ok;
@@ -1349,7 +1324,8 @@ public:
         else
         {
             static_assert( sizeof( U ) == 0,
-                           "DataStream: unsupported type, please provide a custom overload" );
+                           "DataStream: unsupported type, please provide a "
+                           "custom overload" );
             return false;
         }
     }
@@ -1369,7 +1345,8 @@ public:
     template <typename T>
     bool read( T& value )
     {
-        using U = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
+        using U = typename std::remove_cv<
+            typename std::remove_reference<T>::type>::type;
 
         if constexpr ( std::is_same<U, bool>::value )
         {
@@ -1457,7 +1434,8 @@ public:
             value = static_cast<U>( v );
             return true;
         }
-        else if constexpr ( std::is_same<U, long>::value || std::is_same<U, long long>::value )
+        else if constexpr ( std::is_same<U, long>::value
+                            || std::is_same<U, long long>::value )
         {
             int64_t v = 0;
             if ( !readInt64( v ) )
@@ -1550,7 +1528,8 @@ public:
             }
             return true;
         }
-        else if constexpr ( data_stream_detail::IsStdSet<U>::value || data_stream_detail::IsStdUnorderedSet<U>::value )
+        else if constexpr ( data_stream_detail::IsStdSet<U>::value
+                            || data_stream_detail::IsStdUnorderedSet<U>::value )
         {
             uint32_t count = 0;
             if ( !readCount( count ) )
@@ -1569,7 +1548,8 @@ public:
             }
             return true;
         }
-        else if constexpr ( data_stream_detail::IsStdMap<U>::value || data_stream_detail::IsStdUnorderedMap<U>::value )
+        else if constexpr ( data_stream_detail::IsStdMap<U>::value
+                            || data_stream_detail::IsStdUnorderedMap<U>::value )
         {
             uint32_t count = 0;
             if ( !readCount( count ) )
@@ -1585,7 +1565,8 @@ public:
                 {
                     return false;
                 }
-                value.insert( typename U::value_type( std::move( key ), std::move( mapped ) ) );
+                value.insert( typename U::value_type( std::move( key ),
+                                                      std::move( mapped ) ) );
             }
             return true;
         }
@@ -1606,7 +1587,8 @@ public:
                 {
                     return false;
                 }
-                data_stream_detail::packSequenceAppend( value, std::move( item ) );
+                data_stream_detail::packSequenceAppend( value,
+                                                        std::move( item ) );
             }
             return true;
         }
@@ -1670,11 +1652,9 @@ public:
         else if constexpr ( data_stream_detail::IsStdTuple<U>::value )
         {
             bool ok = true;
-            std::apply(
-                [ &ok, this ]( auto&... args ) {
-                    ( ( ok = ok && read( args ) ), ... );
-                },
-                value );
+            std::apply( [ &ok, this ]( auto&... args )
+                        { ( ( ok = ok && read( args ) ), ... ); },
+                        value );
             return ok;
         }
         else if constexpr ( data_stream_detail::IsStdOptional<U>::value )
@@ -1747,10 +1727,12 @@ public:
             // 自定义结构体：按 YYReflectTraits 成员顺序逐个读回（与 write
             // 的成员顺序一致；C 数组成员见 readFieldValue）
             const auto fields = YYReflectTraits<U>::fields();
-            bool ok = true;
+            bool ok           = true;
             std::apply(
-                [ &ok, this, &value ]( const auto&... f ) {
-                    ( ( ok = ok && readFieldValue( value.*( f.second ) ) ), ... );
+                [ &ok, this, &value ]( const auto&... f )
+                {
+                    ( ( ok = ok && readFieldValue( value.*( f.second ) ) ),
+                      ... );
                 },
                 fields );
             return ok;
@@ -1758,7 +1740,8 @@ public:
         else
         {
             static_assert( sizeof( U ) == 0,
-                           "DataStream: unsupported type, please provide a custom overload" );
+                           "DataStream: unsupported type, please provide a "
+                           "custom overload" );
             return false;
         }
     }
@@ -1796,10 +1779,7 @@ public:
      * @return  const std::vector<uint8_t>& 字节数据
      * @remarks 写模式下返回已写入的全部数据；读模式下返回原始数据
      **********************************************************************/
-    const std::vector<uint8_t>& data() const
-    {
-        return _buffer;
-    }
+    const std::vector<uint8_t>& data() const { return _buffer; }
 
     /************************************************************************
      * @brief   获取字节数据首地址（兼容内部缓冲与外部内存区）
@@ -1841,7 +1821,7 @@ public:
             return false;
         }
         const uint8_t* p = dataPtr();
-        const size_t    n = size();
+        const size_t n   = size();
         if ( p != nullptr && n > 0 )
         {
             ofs.write( reinterpret_cast<const char*>( p ),
@@ -1872,7 +1852,8 @@ public:
         const std::streamoff len = ifs.tellg();
         if ( len < 0 )
         {
-            setError( Status::OpenFailed, "data stream: cannot read file size" );
+            setError( Status::OpenFailed,
+                      "data stream: cannot read file size" );
             return false;
         }
         ifs.seekg( 0, std::ios::beg );
@@ -1880,7 +1861,7 @@ public:
         if ( len > 0 )
         {
             ifs.read( reinterpret_cast<char*>( _buffer.data() ),
-                       static_cast<std::streamsize>( len ) );
+                      static_cast<std::streamsize>( len ) );
             if ( !ifs )
             {
                 setError( Status::OpenFailed, "data stream: file read failed" );
@@ -1928,7 +1909,8 @@ public:
      **********************************************************************/
     size_t remaining() const
     {
-        const size_t total = ( _externalRO != nullptr ) ? _capacity : _buffer.size();
+        const size_t total = ( _externalRO != nullptr ) ? _capacity
+                                                        : _buffer.size();
         return _pos >= total ? 0 : total - _pos;
     }
 
@@ -1936,10 +1918,7 @@ public:
      * @brief   当前读游标位置
      * @return  size_t 字节偏移
      **********************************************************************/
-    size_t pos() const
-    {
-        return _pos;
-    }
+    size_t pos() const { return _pos; }
 
     /************************************************************************
      * @brief   移动读游标
@@ -1948,7 +1927,8 @@ public:
      **********************************************************************/
     bool seek( size_t offset )
     {
-        const size_t total = ( _externalRO != nullptr ) ? _capacity : _buffer.size();
+        const size_t total = ( _externalRO != nullptr ) ? _capacity
+                                                        : _buffer.size();
         if ( offset > total )
         {
             setError( Status::ReadPastEnd, "data stream: seek out of range" );
@@ -1962,12 +1942,7 @@ public:
      * @brief   是否为读模式
      * @return  bool 读模式返回 true
      **********************************************************************/
-    bool isReadMode() const
-    {
-        return _readMode;
-    }
-
-
+    bool isReadMode() const { return _readMode; }
 
     /************************************************************************
      * @brief   按字节序把整数写入字节数组
@@ -2026,7 +2001,8 @@ public:
         }
         if ( count > _maxElementCount )
         {
-            setError( Status::InvalidData, "data stream: container size exceeds limit" );
+            setError( Status::InvalidData,
+                      "data stream: container size exceeds limit" );
             return false;
         }
         return true;
@@ -2035,7 +2011,9 @@ public:
     /************************************************************************
      * @brief   按下标读取 variant 的第 index 个候选类型
      ************************************************************************/
-    template <typename Variant, size_t I = 0, size_t N = std::variant_size<Variant>::value>
+    template <typename Variant,
+              size_t I = 0,
+              size_t N = std::variant_size<Variant>::value>
     bool readVariantAt( Variant& v, size_t index )
     {
         if constexpr ( I < N )
@@ -2054,12 +2032,13 @@ public:
         }
         else
         {
-            setError( Status::InvalidData, "data stream: variant index out of range" );
+            setError( Status::InvalidData,
+                      "data stream: variant index out of range" );
             return false;
         }
     }
 
-        /************************************************************************
+    /************************************************************************
      * @brief   写入单个字段（BUFFER / STREAM 两族共用底层）
      * @param   obj   宿主对象
      * @param   field 字段描述符
@@ -2103,7 +2082,7 @@ public:
         return readFieldValue( obj.*( Ref::ptr ) );
     }
 
-/************************************************************************
+    /************************************************************************
      * @brief   写入单个结构体成员（反射路径）
      * @param   m 成员值引用
      * **********************************************************************
@@ -2116,7 +2095,8 @@ public:
     {
         if constexpr ( std::is_array<M>::value )
         {
-            if ( !writeUInt32( static_cast<uint32_t>( std::extent<M>::value ) ) )
+            if ( !writeUInt32(
+                     static_cast<uint32_t>( std::extent<M>::value ) ) )
             {
                 return false;
             }
@@ -2155,7 +2135,8 @@ public:
             }
             if ( count != static_cast<uint32_t>( std::extent<M>::value ) )
             {
-                setError( Status::InvalidData, "data stream: array size mismatch" );
+                setError( Status::InvalidData,
+                          "data stream: array size mismatch" );
                 return false;
             }
             for ( auto& e : m )
@@ -2178,22 +2159,22 @@ public:
      ************************************************************************/
     void setError( Status s, const char* msg )
     {
-        _status = s;
+        _status      = s;
         _errorString = msg;
     }
 
     std::vector<uint8_t> _buffer;
-    uint8_t*             _external { nullptr };    ///< 外部写入内存区
-    const uint8_t*       _externalRO { nullptr };  ///< 外部只读内存区
-    size_t               _capacity { 0 };         ///< 外部内存区字节数
-    BinaryFamily         _family { BinaryFamily::None }; ///< 二进制族上下文
-    size_t               _pos { 0 };
-    bool                 _readMode { false };
-    ByteOrder            _byteOrder { ByteOrder::BigEndian };
-    int                  _version { 1 };
-    Status               _status { Status::Ok };
-    std::string          _errorString;
-    uint32_t             _maxElementCount { 16U * 1024U * 1024U };
+    uint8_t* _external { nullptr };               ///< 外部写入内存区
+    const uint8_t* _externalRO { nullptr };       ///< 外部只读内存区
+    size_t _capacity { 0 };                       ///< 外部内存区字节数
+    BinaryFamily _family { BinaryFamily::None };  ///< 二进制族上下文
+    size_t _pos { 0 };
+    bool _readMode { false };
+    ByteOrder _byteOrder { ByteOrder::BigEndian };
+    int _version { 1 };
+    Status _status { Status::Ok };
+    std::string _errorString;
+    uint32_t _maxElementCount { 16U * 1024U * 1024U };
 };
 
 }  // namespace yy

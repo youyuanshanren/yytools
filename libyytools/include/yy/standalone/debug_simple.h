@@ -7,8 +7,9 @@
  *          yc* 系列走 std::cout），以及日志级别过滤与输出开关；
  *          不依赖 yytools 的其它任何头文件。
  * @file    debug_simple.h
- * @note    独立单文件头（yy/standalone/）：不依赖 yytools 其他头，可单独拷贝使用；
- *          跨平台线程 ID 获取逻辑已内联，保持与 yy/platform_compat.h 一致的行为。
+ * @note    独立单文件头（yy/standalone/）：不依赖 yytools
+ * 其他头，可单独拷贝使用； 跨平台线程 ID 获取逻辑已内联，保持与
+ * yy/platform_compat.h 一致的行为。
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2023-04-21 17:24

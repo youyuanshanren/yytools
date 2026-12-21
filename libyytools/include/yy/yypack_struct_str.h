@@ -112,9 +112,10 @@ void structStrSerializeArray( std::ostringstream& ss,
                               int indent_level,
                               bool compact )
 {
-    using Element               = typename std::remove_extent<Array>::type;
-    constexpr size_t size       = std::extent<Array, 0>::value;
-    constexpr bool is_innermost = StructStrIsInnermostNumericArray<Array>::value;
+    using Element         = typename std::remove_extent<Array>::type;
+    constexpr size_t size = std::extent<Array, 0>::value;
+    constexpr bool is_innermost =
+        StructStrIsInnermostNumericArray<Array>::value;
 
     const std::string indent( static_cast<size_t>( indent_level ) * 4, ' ' );
 
@@ -149,10 +150,11 @@ void structStrSerializeArray( std::ostringstream& ss,
         const auto& elem = arr[ i ];
         if constexpr ( std::is_array<Element>::value )
         {
-            structStrSerializeArray( ss,
-                                     elem,
-                                     is_innermost ? indent_level : indent_level + 1,
-                                     compact );
+            structStrSerializeArray(
+                ss,
+                elem,
+                is_innermost ? indent_level : indent_level + 1,
+                compact );
         }
         else if constexpr ( is_yyreflect_struct<Element>::value )
         {
@@ -201,7 +203,7 @@ void structStrCodeImpl( const T& obj,
                         bool compact )
 {
     std::ostringstream ss;
-    const std::string  indent( static_cast<size_t>( indent_level ) * 4, ' ' );
+    const std::string indent( static_cast<size_t>( indent_level ) * 4, ' ' );
 
     if ( is_root )
     {
@@ -232,8 +234,8 @@ void structStrCodeImpl( const T& obj,
                           static_cast<size_t>( indent_level + 1 ) * 4, ' ' );
                       ss << fieldIndent << "." << f.first << " = ";
 
-                      using MemberType = StructStrRemoveCvRef<
-                          decltype( obj.*( f.second ) )>;
+                      using MemberType =
+                          StructStrRemoveCvRef<decltype( obj.*( f.second ) )>;
                       if constexpr ( is_yyreflect_struct<MemberType>::value )
                       {
                           std::string nested_txt;
@@ -258,8 +260,9 @@ void structStrCodeImpl( const T& obj,
                           structStrAppendFloat( ss, obj.*( f.second ) );
                       }
                       else if constexpr ( std::is_same<MemberType,
-                                                        const char*>::value
-                                          || std::is_same<MemberType, char*>::value
+                                                       const char*>::value
+                                          || std::is_same<MemberType,
+                                                          char*>::value
                                           || std::is_same<MemberType,
                                                           std::string>::value )
                       {
@@ -267,9 +270,10 @@ void structStrCodeImpl( const T& obj,
                       }
                       else if constexpr ( std::is_same<MemberType, char>::value
                                           || std::is_same<MemberType,
-                                                            signed char>::value
-                                          || std::is_same<MemberType,
-                                                            unsigned char>::value )
+                                                          signed char>::value
+                                          || std::is_same<
+                                              MemberType,
+                                              unsigned char>::value )
                       {
                           ss << static_cast<int>( obj.*( f.second ) );
                       }

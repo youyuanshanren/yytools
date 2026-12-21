@@ -21,8 +21,8 @@
 
 #ifdef _WIN32
 // tlhelp32.h 依赖 windows.h 里的基础类型，必须先包含 windows.h
-#include <windows.h>
 #include <tlhelp32.h>
+#include <windows.h>
 #else
 #include <cstdlib>
 #include <dirent.h>
@@ -318,16 +318,17 @@ bool isProcessAlive( int64_t pid )
     }
 #ifdef _WIN32
     const HANDLE h =
-        ::OpenProcess( SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
+        ::OpenProcess( SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
+                       FALSE,
                        static_cast<DWORD>( pid ) );
     if ( h == nullptr )
     {
         // 拒绝访问说明进程存在，只是没有查询权限
         return ::GetLastError() == ERROR_ACCESS_DENIED;
     }
-    DWORD code       = 0;
-    const bool alive = ::GetExitCodeProcess( h, &code ) != 0
-                       && code == STILL_ACTIVE;
+    DWORD code = 0;
+    const bool alive =
+        ::GetExitCodeProcess( h, &code ) != 0 && code == STILL_ACTIVE;
     ::CloseHandle( h );
     return alive;
 #else
@@ -406,11 +407,11 @@ std::vector<ProcEntry> listProcesses()
         do
         {
             ProcEntry e;
-            e.pid  = static_cast<int64_t>( pe.th32ProcessID );
-            e.ppid = static_cast<int64_t>( pe.th32ParentProcessID );
-            e.name = wideToUtf8( pe.szExeFile );
-            const HANDLE h = ::OpenProcess( PROCESS_QUERY_LIMITED_INFORMATION,
-                                            FALSE, pe.th32ProcessID );
+            e.pid          = static_cast<int64_t>( pe.th32ProcessID );
+            e.ppid         = static_cast<int64_t>( pe.th32ParentProcessID );
+            e.name         = wideToUtf8( pe.szExeFile );
+            const HANDLE h = ::OpenProcess(
+                PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID );
             if ( h != nullptr )
             {
                 char path[ 2048 ] = { 0 };
@@ -423,11 +424,11 @@ std::vector<ProcEntry> listProcesses()
             }
             if ( e.cmdline.empty() )
             {
-                e.cmdline =
-                    e.name.empty() ? std::string() : "[" + e.name + "]";
+                e.cmdline = e.name.empty() ? std::string() : "[" + e.name + "]";
             }
             out.push_back( std::move( e ) );
-        } while ( ::Process32NextW( snap, &pe ) );
+        }
+        while ( ::Process32NextW( snap, &pe ) );
     }
     ::CloseHandle( snap );
 #else
@@ -450,7 +451,7 @@ std::vector<ProcEntry> listProcesses()
             continue;
         }
         ProcEntry e;
-        e.pid             = static_cast<int64_t>( pidv );
+        e.pid                  = static_cast<int64_t>( pidv );
         const std::string base = std::string( "/proc/" ) + n;
 
         std::string stat;

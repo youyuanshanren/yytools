@@ -15,8 +15,8 @@
  *   xorout=0xFFFFFFFF），校验串 "123456789" => 0xCBF43926。
  * - CRC16-CCITT-FALSE：poly=0x1021，init=0xFFFF，不反射，xorout=0x0000，
  *   校验串 "123456789" => 0x29B1。
- * - CRC16-Modbus：poly=0xA001（0x8005 反射），init=0xFFFF，反射，xorout=0x0000，
- *   校验串 "123456789" => 0x4B37。
+ * - CRC16-Modbus：poly=0xA001（0x8005
+ * 反射），init=0xFFFF，反射，xorout=0x0000， 校验串 "123456789" => 0x4B37。
  * - Adler32：zlib 同款，校验串 "123456789" => 0x091E01DE，空串 => 0x00000001。
  * - 流式用法：把上一次返回值作为最后一个参数传入即可，首次传 0（CRC32/Adler32）
  *   或 0xFFFF（CRC16）；CRC32/Adler32 的运行值已含 init/xor 语义，直接串接。
@@ -62,8 +62,9 @@ inline const uint16_t* crc16CcittTable()
             uint16_t c = static_cast<uint16_t>( i << 8 );
             for ( int k = 0; k < 8; ++k )
             {
-                c = ( c & 0x8000 ) ? static_cast<uint16_t>( ( c << 1 ) ^ 0x1021 )
-                                   : static_cast<uint16_t>( c << 1 );
+                c = ( c & 0x8000 )
+                        ? static_cast<uint16_t>( ( c << 1 ) ^ 0x1021 )
+                        : static_cast<uint16_t>( c << 1 );
             }
             table[ i ] = c;
         }
@@ -128,15 +129,17 @@ inline uint32_t crc32( const void* data, size_t len, uint32_t crc = 0 )
  * @return  uint16_t CRC16 校验值
  * @date    2026-12-09
  ************************************************************************/
-inline uint16_t crc16Ccitt( const void* data, size_t len, uint16_t crc = 0xFFFF )
+inline uint16_t crc16Ccitt( const void* data,
+                            size_t len,
+                            uint16_t crc = 0xFFFF )
 {
     const uint16_t* table = detail::crc16CcittTable();
     const uint8_t* p      = static_cast<const uint8_t*>( data );
     uint16_t c            = crc;
     for ( size_t i = 0; i < len; ++i )
     {
-        c = static_cast<uint16_t>(
-            table[ ( ( c >> 8 ) ^ p[ i ] ) & 0xFF ] ^ ( c << 8 ) );
+        c = static_cast<uint16_t>( table[ ( ( c >> 8 ) ^ p[ i ] ) & 0xFF ]
+                                   ^ ( c << 8 ) );
     }
     return c;
 }
@@ -149,15 +152,17 @@ inline uint16_t crc16Ccitt( const void* data, size_t len, uint16_t crc = 0xFFFF 
  * @return  uint16_t CRC16 校验值
  * @date    2026-12-09
  ************************************************************************/
-inline uint16_t crc16Modbus( const void* data, size_t len, uint16_t crc = 0xFFFF )
+inline uint16_t crc16Modbus( const void* data,
+                             size_t len,
+                             uint16_t crc = 0xFFFF )
 {
     const uint16_t* table = detail::crc16ModbusTable();
     const uint8_t* p      = static_cast<const uint8_t*>( data );
     uint16_t c            = crc;
     for ( size_t i = 0; i < len; ++i )
     {
-        c = static_cast<uint16_t>(
-            table[ ( c ^ p[ i ] ) & 0xFF ] ^ ( c >> 8 ) );
+        c = static_cast<uint16_t>( table[ ( c ^ p[ i ] ) & 0xFF ]
+                                   ^ ( c >> 8 ) );
     }
     return c;
 }
@@ -177,10 +182,10 @@ inline uint32_t adler32( const void* data, size_t len, uint32_t adler = 1 )
 {
     const uint32_t kMod    = 65521u;  // 最大小于 65536 的素数
     const uint32_t kMaxLen = 5552u;   // 保证累加不溢出 uint32 的最大块长
-    const uint8_t* p      = static_cast<const uint8_t*>( data );
-    uint32_t s1           = adler & 0xFFFFu;
-    uint32_t s2           = ( adler >> 16 ) & 0xFFFFu;
-    size_t off            = 0;
+    const uint8_t* p       = static_cast<const uint8_t*>( data );
+    uint32_t s1            = adler & 0xFFFFu;
+    uint32_t s2            = ( adler >> 16 ) & 0xFFFFu;
+    size_t off             = 0;
     while ( off < len )
     {
         size_t block = ( len - off > kMaxLen ) ? kMaxLen : ( len - off );

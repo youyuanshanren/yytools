@@ -46,12 +46,12 @@ public:
      * @brief   构造队列
      * @param   capacity 容量上限；0 表示无界（push 永不阻塞）
      **********************************************************************/
-    explicit BlockingQueue( size_t capacity = 0 ) : _capacity( capacity ) {}
-
-    ~BlockingQueue()
+    explicit BlockingQueue( size_t capacity = 0 )
+        : _capacity( capacity )
     {
-        close();
     }
+
+    ~BlockingQueue() { close(); }
 
     DELETE_COPY( BlockingQueue )
     DELETE_MOVE( BlockingQueue )
@@ -64,10 +64,7 @@ public:
      * @remarks
      * 无界模式下永不阻塞、永不因满失败（仅 close 返回 false）
      ************************************************************************/
-    bool push( T item )
-    {
-        return push( std::move( item ), -1 );
-    }
+    bool push( T item ) { return push( std::move( item ), -1 ); }
 
     /************************************************************************
      * @brief   推入元素，带超时
@@ -80,8 +77,8 @@ public:
         std::unique_lock<std::mutex> lock( _mutex );
         if ( timeoutMs < 0 )
         {
-            _notFull.wait( lock, [ this ]()
-                           { return _closed || !isFullLocked(); } );
+            _notFull.wait( lock,
+                           [ this ]() { return _closed || !isFullLocked(); } );
         }
         else if ( timeoutMs == 0 )
         {
@@ -92,9 +89,10 @@ public:
         }
         else
         {
-            if ( !_notFull.wait_for(
-                     lock, std::chrono::milliseconds( timeoutMs ),
-                     [ this ]() { return _closed || !isFullLocked(); } ) )
+            if ( !_notFull.wait_for( lock,
+                                     std::chrono::milliseconds( timeoutMs ),
+                                     [ this ]()
+                                     { return _closed || !isFullLocked(); } ) )
             {
                 return false;
             }
@@ -111,20 +109,14 @@ public:
     /************************************************************************
      * @brief   非阻塞推入（队列满或关闭时立即返回 false）
      ************************************************************************/
-    bool try_push( T item )
-    {
-        return push( std::move( item ), 0 );
-    }
+    bool try_push( T item ) { return push( std::move( item ), 0 ); }
 
     /************************************************************************
      * @brief   弹出元素（阻塞直到有元素或队列关闭并排空）
      * @param   out 输出元素
      * @return  true 成功取出；false 表示队列已关闭且已排空
      ************************************************************************/
-    bool pop( T& out )
-    {
-        return pop( out, -1 );
-    }
+    bool pop( T& out ) { return pop( out, -1 ); }
 
     /************************************************************************
      * @brief   弹出元素，带超时
@@ -137,8 +129,8 @@ public:
         std::unique_lock<std::mutex> lock( _mutex );
         if ( timeoutMs < 0 )
         {
-            _notEmpty.wait( lock, [ this ]()
-                            { return _closed || !_queue.empty(); } );
+            _notEmpty.wait( lock,
+                            [ this ]() { return _closed || !_queue.empty(); } );
         }
         else if ( timeoutMs == 0 )
         {
@@ -149,9 +141,10 @@ public:
         }
         else
         {
-            if ( !_notEmpty.wait_for(
-                     lock, std::chrono::milliseconds( timeoutMs ),
-                     [ this ]() { return _closed || !_queue.empty(); } ) )
+            if ( !_notEmpty.wait_for( lock,
+                                      std::chrono::milliseconds( timeoutMs ),
+                                      [ this ]()
+                                      { return _closed || !_queue.empty(); } ) )
             {
                 return false;
             }
@@ -170,10 +163,7 @@ public:
     /************************************************************************
      * @brief   非阻塞弹出（队列为空时立即返回 false）
      ************************************************************************/
-    bool try_pop( T& out )
-    {
-        return pop( out, 0 );
-    }
+    bool try_pop( T& out ) { return pop( out, 0 ); }
 
     /************************************************************************
      * @brief   关闭队列：唤醒所有等待线程，停止接收新元素
@@ -207,10 +197,7 @@ public:
     }
 
     /// 容量上限（0 = 无界）
-    size_t capacity() const
-    {
-        return _capacity;
-    }
+    size_t capacity() const { return _capacity; }
 
     /// 是否为空
     bool empty() const

@@ -374,7 +374,7 @@ YY_API std::string xmlUnescape( std::string_view str );
  ************************************************************************/
 enum class ShellFlavor
 {
-    Posix,  ///< POSIX sh / bash / dash：单引号包裹，' 写成 '\''
+    Posix,   ///< POSIX sh / bash / dash：单引号包裹，' 写成 '\''
     Windows  ///< Windows cmd.exe：双引号包裹，% 写成 %%
 };
 

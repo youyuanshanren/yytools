@@ -80,7 +80,7 @@ namespace detail {
  * 类型擦除：owner 指向宿主对象，name 为字段名；由宏生成的 lambda 负责
  * 还原成具体成员类型后调用用户函数。
  ************************************************************************/
-using PackFormatFn = std::function<std::string(const void*, const char*)>;
+using PackFormatFn = std::function<std::string( const void*, const char* )>;
 
 /************************************************************************
  * @brief   可打印字段描述符（TEXT / PRINT 两族共用元素类型）
@@ -94,9 +94,9 @@ template <typename Ref>
 struct PackTextField
 {
     using ref_type = Ref;
-    const char*   name;
-    Ref           ref;
-    PackFormatFn  fmt;
+    const char* name;
+    Ref ref;
+    PackFormatFn fmt;
 };
 
 /************************************************************************
@@ -109,14 +109,12 @@ struct IsPackContainer : std::false_type
 };
 
 template <typename T>
-struct IsPackContainer<
-    T,
-    std::void_t<decltype( std::declval<const T&>().begin() ),
-                decltype( std::declval<const T&>().end() )>>
-    : std::bool_constant<
-          !std::is_same<T, std::string>::value
-          && !std::is_same<T, const char*>::value
-          && !std::is_same<T, char*>::value>
+struct IsPackContainer<T,
+                       std::void_t<decltype( std::declval<const T&>().begin() ),
+                                   decltype( std::declval<const T&>().end() )>>
+    : std::bool_constant<!std::is_same<T, std::string>::value
+                         && !std::is_same<T, const char*>::value
+                         && !std::is_same<T, char*>::value>
 {
 };
 
@@ -130,10 +128,9 @@ struct IsPackPairLike : std::false_type
 };
 
 template <typename T>
-struct IsPackPairLike<
-    T,
-    std::void_t<decltype( std::declval<const T&>().first ),
-                decltype( std::declval<const T&>().second )>>
+struct IsPackPairLike<T,
+                      std::void_t<decltype( std::declval<const T&>().first ),
+                                  decltype( std::declval<const T&>().second )>>
     : std::true_type
 {
 };
@@ -179,16 +176,16 @@ inline void packWriteScalar( std::ostream& os, const MemberType& val )
 }
 
 template <typename T, typename Fields>
-inline void packRenderStruct( std::ostream&       os,
-                               const T&            obj,
-                               const Fields&       fields,
-                               const char*         type_name,
-                               const char*         var_name,
-                               bool                compact,
-                               const std::string&  field_indent,
-                               const std::string&  close_indent,
-                               bool                is_root,
-                               const char*         field_prefix );
+inline void packRenderStruct( std::ostream& os,
+                              const T& obj,
+                              const Fields& fields,
+                              const char* type_name,
+                              const char* var_name,
+                              bool compact,
+                              const std::string& field_indent,
+                              const std::string& close_indent,
+                              bool is_root,
+                              const char* field_prefix );
 
 /************************************************************************
  * @brief   输出成员值 / 元素值（按类型分派）
@@ -198,11 +195,11 @@ inline void packRenderStruct( std::ostream&       os,
  * @param   compact 是否紧凑单行输出
  ************************************************************************/
 template <typename MemberType>
-inline void packWriteValueImpl( std::ostream&      os,
+inline void packWriteValueImpl( std::ostream& os,
                                 const MemberType& val,
                                 const std::string& indent,
-                                bool               compact,
-                                const char*        prefix );
+                                bool compact,
+                                const char* prefix );
 
 /************************************************************************
  * @brief   输出单个成员（自定义格式化优先，否则按类型分派）
@@ -213,12 +210,12 @@ inline void packWriteValueImpl( std::ostream&      os,
  * @param   compact 是否紧凑单行输出
  ************************************************************************/
 template <typename T, typename Field>
-inline void packWriteMember( std::ostream&      os,
-                             const T&           obj,
-                             const Field&       field,
+inline void packWriteMember( std::ostream& os,
+                             const T& obj,
+                             const Field& field,
                              const std::string& indent,
-                             bool               compact,
-                             const char*        prefix )
+                             bool compact,
+                             const char* prefix )
 {
     using Ref = typename std::decay_t<Field>::ref_type;
 
@@ -235,11 +232,11 @@ inline void packWriteMember( std::ostream&      os,
  * @brief   输出成员值 / 元素值（按类型分派）
  ************************************************************************/
 template <typename MemberType>
-inline void packWriteValueImpl( std::ostream&      os,
+inline void packWriteValueImpl( std::ostream& os,
                                 const MemberType& val,
                                 const std::string& indent,
-                                bool               compact,
-                                const char*        prefix )
+                                bool compact,
+                                const char* prefix )
 {
     if constexpr ( is_yypack_text<MemberType>::value )
     {
@@ -340,16 +337,16 @@ inline void packWriteValueImpl( std::ostream&      os,
  * @param   field_prefix 非紧凑输出时字段名前的前缀（"." 或 ""）
  ************************************************************************/
 template <typename T, typename Fields>
-inline void packRenderStruct( std::ostream&      os,
-                               const T&           obj,
-                               const Fields&      fields,
-                               const char*        type_name,
-                               const char*        var_name,
-                               bool               compact,
-                               const std::string& field_indent,
-                               const std::string& close_indent,
-                               bool               is_root,
-                               const char*        field_prefix )
+inline void packRenderStruct( std::ostream& os,
+                              const T& obj,
+                              const Fields& fields,
+                              const char* type_name,
+                              const char* var_name,
+                              bool compact,
+                              const std::string& field_indent,
+                              const std::string& close_indent,
+                              bool is_root,
+                              const char* field_prefix )
 {
     if ( is_root )
     {
@@ -389,10 +386,12 @@ inline void packRenderStruct( std::ostream&      os,
                       }
                       else
                       {
-                          os << field_indent << field_prefix << field.name << " = ";
+                          os << field_indent << field_prefix << field.name
+                             << " = ";
                       }
                       first = false;
-                      packWriteMember( os, obj, field, field_indent, compact, field_prefix );
+                      packWriteMember(
+                          os, obj, field, field_indent, compact, field_prefix );
                       if ( !compact )
                       {
                           os << ",\n";
@@ -470,7 +469,8 @@ inline std::string toDeclaration( const T& obj, const char* name = nullptr )
                   [ & ]( const auto& field )
                   {
                       os << "    " << field.name << " = ";
-                      detail::packWriteMember( os, obj, field, "    ", true, "" );
+                      detail::packWriteMember(
+                          os, obj, field, "    ", true, "" );
                       os << ";\n";
                   } )( f ),
               ... );
@@ -492,31 +492,34 @@ inline std::string toDeclaration( const T& obj, const char* name = nullptr )
  * @brief   TEXT 族普通成员项
  * @param   M 成员名
  ************************************************************************/
-#define YY_PACK_TEXT_ITEM_O( M )                                              \
-    yy::detail::PackTextField< yy::detail::MemberRef<T, &T::M> >{              \
-        #M, {}, nullptr }
+#define YY_PACK_TEXT_ITEM_O( M )                               \
+    yy::detail::PackTextField<yy::detail::MemberRef<T, &T::M>> \
+    {                                                          \
+        #M, {}, nullptr                                        \
+    }
 
 /************************************************************************
  * @brief   TEXT 族自定义格式化成员项
  * @param   FUNC 自定义格式化函数
  * @param   M    成员名
  ************************************************************************/
-#define YY_PACK_TEXT_ITEM_C( FUNC, M )                                        \
-    yy::detail::PackTextField< yy::detail::MemberRef<T, &T::M> >{              \
-        #M,                                                                    \
-        {},                                                                   \
-        yy::detail::PackFormatFn(                                             \
-            []( const void* owner, const char* name ) -> std::string          \
-            {                                                                  \
-                return FUNC(                                                   \
-                    ( *static_cast<const T*>( owner ) ).M, name );             \
-            } ) }
+#define YY_PACK_TEXT_ITEM_C( FUNC, M )                                   \
+    yy::detail::PackTextField<yy::detail::MemberRef<T, &T::M>>           \
+    {                                                                    \
+        #M, {},                                                          \
+            yy::detail::PackFormatFn(                                    \
+                []( const void* owner, const char* name ) -> std::string \
+                {                                                        \
+                    return FUNC( ( *static_cast<const T*>( owner ) ).M,  \
+                                 name );                                 \
+                } )                                                      \
+    }
 
-#define YY_PACK_TEXT_GRP_O( ... )                                             \
+#define YY_PACK_TEXT_GRP_O( ... ) \
     YY_PACK_FOREACH_ITEM( YY_PACK_TEXT_ITEM_O, __VA_ARGS__ )
 #define YY_PACK_TEXT_GRP_C( FUNC, M ) YY_PACK_TEXT_ITEM_C( FUNC, M )
 
-#define YY_PACK_TEXT_DISPATCH( M ) YY_PACK_TEXT_GRP_##M
+#define YY_PACK_TEXT_DISPATCH( M )    YY_PACK_TEXT_GRP_##M
 
 /************************************************************************
  * @brief   TEXT 族 traits 声明（基础宏与 MEMBER 宏共用）
@@ -526,20 +529,20 @@ inline std::string toDeclaration( const T& obj, const char* name = nullptr )
  * @remarks
  * 仅供 YY_PACK_TEXT / YY_PACK_TEXT_MEMBER 内部使用，不对外承诺语义。
  ************************************************************************/
-#define YY_PACK_TEXT_DECLARE( TYPE, FIELDS )                                   \
-    template <>                                                               \
-    struct yy::detail::TextFields<TYPE>                                        \
-    {                                                                         \
-        static constexpr const char* typeName() { return #TYPE; }             \
-        static inline auto fields()                                        \
-        {                                                                     \
-            using T = TYPE;                                                   \
-            return std::make_tuple( FIELDS );                                 \
-        }                                                                     \
-    };                                                                        \
-    template <>                                                               \
-    struct yy::detail::is_yypack_text<TYPE> : std::true_type                  \
-    {                                                                         \
+#define YY_PACK_TEXT_DECLARE( TYPE, FIELDS )                      \
+    template <>                                                   \
+    struct yy::detail::TextFields<TYPE>                           \
+    {                                                             \
+        static constexpr const char* typeName() { return #TYPE; } \
+        static inline auto fields()                               \
+        {                                                         \
+            using T = TYPE;                                       \
+            return std::make_tuple( FIELDS );                     \
+        }                                                         \
+    };                                                            \
+    template <>                                                   \
+    struct yy::detail::is_yypack_text<TYPE> : std::true_type      \
+    {                                                             \
     };
 
 /************************************************************************
@@ -564,10 +567,9 @@ inline std::string toDeclaration( const T& obj, const char* name = nullptr )
  *   };
  *   YY_PACK_TEXT( DeviceConfig, id, name, channels );
  ************************************************************************/
-#define YY_PACK_TEXT( TYPE, ... )                                             \
-    YY_PACK_TEXT_DECLARE(                                                     \
-        TYPE,                                                                 \
-        YY_PACK_FOREACH_ITEM( YY_PACK_TEXT_ITEM_O, __VA_ARGS__ ) )
+#define YY_PACK_TEXT( TYPE, ... ) \
+    YY_PACK_TEXT_DECLARE(         \
+        TYPE, YY_PACK_FOREACH_ITEM( YY_PACK_TEXT_ITEM_O, __VA_ARGS__ ) )
 
 /************************************************************************
  * @brief   声明结构体的 TEXT 族能力（成员级自定义形态）
@@ -584,8 +586,6 @@ inline std::string toDeclaration( const T& obj, const char* name = nullptr )
  * 使用示例：
  *   YY_PACK_TEXT_MEMBER( DeviceConfig, C( fmtPrice, price ), O( id, name ) );
  ************************************************************************/
-#define YY_PACK_TEXT_MEMBER( TYPE, ... )                                      \
-    YY_PACK_TEXT_DECLARE(                                                     \
-        TYPE,                                                                 \
-        YY_PACK_FOREACH_GROUP( YY_PACK_TEXT_DISPATCH, __VA_ARGS__ ) )
-
+#define YY_PACK_TEXT_MEMBER( TYPE, ... ) \
+    YY_PACK_TEXT_DECLARE(                \
+        TYPE, YY_PACK_FOREACH_GROUP( YY_PACK_TEXT_DISPATCH, __VA_ARGS__ ) )

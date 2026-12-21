@@ -379,9 +379,9 @@ void SysvShareMemory::release()
 
 struct SysvShareMemoryData
 {
-    int _key      = 0;
-    int _shmid    = -1;
-    bool _bCreate = false;
+    int _key         = 0;
+    int _shmid       = -1;
+    bool _bCreate    = false;
     size_t _buffSize = 0;
 };
 
@@ -394,7 +394,8 @@ SysvShareMemory::~SysvShareMemory() = default;
 
 void* SysvShareMemory::init( int key, size_t size )
 {
-    yyError( "SysvShareMemory: System V shared memory is not supported on this platform" );
+    yyError( "SysvShareMemory: System V shared memory is not supported on this "
+             "platform" );
     _pdata->_key      = key;
     _pdata->_buffSize = size;
     return nullptr;
@@ -1131,10 +1132,10 @@ bool ShmFdTransfer::sendFd( int connFd, int fd )
         char buf[ 64 ];
     } ctrl {};
 
-    msghdr msg         = {};
-    msg.msg_iov        = &iov;
-    msg.msg_iovlen     = 1;
-    msg.msg_control    = ctrl.buf;
+    msghdr msg      = {};
+    msg.msg_iov     = &iov;
+    msg.msg_iovlen  = 1;
+    msg.msg_control = ctrl.buf;
     // 发送端 msg_controllen 必须是实际控制消息长度（CMSG_SPACE），不能填
     // 缓冲区大小：Linux 的 sendmsg 会校验 controllen 与实际 CMSG 长度是否
     // 匹配，偏大直接返回 EINVAL，导致 fd 传递静默失败。

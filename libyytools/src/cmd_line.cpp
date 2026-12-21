@@ -94,7 +94,9 @@ bool isBoolLiteral( const std::string& tok )
 
 }  // namespace
 
-CmdLineParser::CmdLineParser( int argc, const char* const* argv, ArgTypeHint hint )
+CmdLineParser::CmdLineParser( int argc,
+                              const char* const* argv,
+                              ArgTypeHint hint )
 {
     _splitKeyValue( argc, argv, hint );
 }
@@ -117,7 +119,7 @@ bool CmdLineParser::has( const std::string& opt ) const
 const std::string& CmdLineParser::operator[]( const std::string& key ) const
 {
     static const std::string empty;
-    const std::string*       value = find( key );
+    const std::string* value = find( key );
     return value ? *value : empty;
 }
 
@@ -305,7 +307,7 @@ void CmdLineParser::_splitKeyValue( int argc,
         }
 
         // 只按第一个 '=' 切分，值里允许再出现 '='（--expr=a=b）
-        const size_t eq   = tok.find( '=' );
+        const size_t eq = tok.find( '=' );
         const std::string name =
             ( eq == std::string::npos ) ? tok : tok.substr( 0, eq );
         std::string value;

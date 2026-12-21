@@ -48,11 +48,11 @@ bool parseRecord( const std::string& text,
     unterminated = false;
 
     const size_t n = text.size();
-    std::string  field;
-    bool         inQuotes     = false;
-    bool         quotedField  = false;
-    bool         anyChar      = false;
-    bool         ended        = false;
+    std::string field;
+    bool inQuotes    = false;
+    bool quotedField = false;
+    bool anyChar     = false;
+    bool ended       = false;
 
     while ( i < n )
     {
@@ -230,8 +230,8 @@ bool csvRead( const std::string& path, std::vector<CsvRow>& rows, bool header )
     while ( i < content.size() )
     {
         CsvRow row;
-        bool  blank        = false;
-        bool  unterminated = false;
+        bool blank        = false;
+        bool unterminated = false;
         parseRecord( content, i, row, blank, unterminated );
         if ( unterminated )
         {
@@ -297,9 +297,9 @@ bool csvParseLine( const std::string& line, CsvRow& row )
         text.pop_back();
     }
 
-    size_t i            = 0;
-    bool  blank        = false;
-    bool  unterminated = false;
+    size_t i          = 0;
+    bool blank        = false;
+    bool unterminated = false;
     parseRecord( text, i, row, blank, unterminated );
     if ( unterminated )
     {

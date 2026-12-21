@@ -16,11 +16,11 @@
 
 #include "yy/daemon.h"
 
+#include <string>
+
 #include "yy/debug_log.h"
 #include "yy/fs.h"
 #include "yy/os.h"
-
-#include <string>
 
 #if defined( _WIN32 )
 #include <windows.h>
@@ -102,8 +102,8 @@ bool writePidFileAtomic( const std::string& path, int64_t pid )
     }
     if ( !fs::mv( tmp, path ) )
     {
-        yyError( "writePidFile: rename 失败 %s -> %s", tmp.c_str(),
-                 path.c_str() );
+        yyError(
+            "writePidFile: rename 失败 %s -> %s", tmp.c_str(), path.c_str() );
         fs::removeFile( tmp );
         return false;
     }
@@ -116,7 +116,7 @@ bool daemonize( const DaemonOptions& opts )
 {
 #if defined( _WIN32 )
     yyError( "daemonize: Windows 不支持，请使用服务控制管理器(SCM)" );
-    (void) opts;
+    (void)opts;
     return false;
 #else
     // 第一次 fork：父进程立即退出，避免调用方与守护进程共享控制终端
@@ -173,9 +173,8 @@ bool daemonize( const DaemonOptions& opts )
             yyError( "daemonize: 打开 /dev/null 失败" );
             return false;
         }
-        if ( ::dup2( fd, STDIN_FILENO ) < 0 ||
-             ::dup2( fd, STDOUT_FILENO ) < 0 ||
-             ::dup2( fd, STDERR_FILENO ) < 0 )
+        if ( ::dup2( fd, STDIN_FILENO ) < 0 || ::dup2( fd, STDOUT_FILENO ) < 0
+             || ::dup2( fd, STDERR_FILENO ) < 0 )
         {
             yyError( "daemonize: dup2 失败" );
             ::close( fd );

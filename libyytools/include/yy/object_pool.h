@@ -378,6 +378,7 @@ public:
         // 通用对象池句柄提供可变访问（填数据）；扇出后请勿改写，
         // 改写请走 writable()（带独占断言）
         T& operator*() const noexcept { return *ptr(); }
+
         T* operator->() const noexcept { return ptr(); }
 
         /************************************************************************
@@ -403,6 +404,7 @@ public:
         {
             return ( _slot != nullptr ) || ( _hb != nullptr );
         }
+
         explicit operator bool() const noexcept { return valid(); }
 
         /************************************************************************
@@ -746,9 +748,9 @@ public:
             }
             else
             {
-                static_assert(
-                    std::is_assignable_v<T&, T>,
-                    "object pool: reusing a slot with args needs assignable T" );
+                static_assert( std::is_assignable_v<T&, T>,
+                               "object pool: reusing a slot with args needs "
+                               "assignable T" );
                 T tmp( std::forward<Args>( args )... );
                 *p = std::move( tmp );
             }
@@ -772,7 +774,7 @@ public:
      ************************************************************************/
     void recycleShared( Slot* slot, T* p )
     {
-        (void) p;
+        (void)p;
         if constexpr ( detail::PoolPolicy<T>::kReuse )
         {
             detail::PoolPolicy<T>::clear( *slot->ptr() );

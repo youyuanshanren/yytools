@@ -22,13 +22,14 @@
 #include <stdexcept>
 #include <string>
 
-#include "yy/json.h"
 #include "yypack_config.h"
 #include "yypack_decoder.h"
 #include "yypack_extend.h"
 #include "yypack_numeric.h"
 #include "yypack_traits.h"
 #include "yypack_util.h"
+
+#include "yy/json.h"
 
 namespace yypack {
 
@@ -46,20 +47,11 @@ public:
     {
     }
 
-    static const char* Name()
-    {
-        return "json";
-    }
+    static const char* Name() { return "json"; }
 
-    operator bool() const
-    {
-        return v != nullptr;
-    }
+    operator bool() const { return v != nullptr; }
 
-    bool IsNull() const
-    {
-        return v != nullptr && v->is_null();
-    }
+    bool IsNull() const { return v != nullptr && v->is_null(); }
 
     JsonNode Find( decoder& de, const char* key, const Extend* ext )
     {
@@ -106,10 +98,10 @@ public:
         return JsonNode( &( ( *v )[ index ] ) );
     }
 
-    JsonNode Next( decoder&         de,
-                   const JsonNode&  parent,
-                   Iterator&        iter,
-                   std::string&     key )
+    JsonNode Next( decoder& de,
+                   const JsonNode& parent,
+                   Iterator& iter,
+                   std::string& key )
     {
         if ( parent.v == nullptr || !parent.v->is_object() )
         {
@@ -165,9 +157,8 @@ public:
         }
         else if ( v->is_number_integer() )
         {
-            val = v->is_number_unsigned()
-                      ? ( v->get<uint64_t>() != 0 )
-                      : ( v->get<int64_t>() != 0 );
+            val = v->is_number_unsigned() ? ( v->get<uint64_t>() != 0 )
+                                          : ( v->get<int64_t>() != 0 );
         }
         else if ( v->is_null() )
         {
@@ -181,10 +172,8 @@ public:
     }
 
     template <class T>
-    typename yy_enable_if<numeric<T>::is_integer, bool>::type Get(
-        decoder&      de,
-        T&            val,
-        const Extend* ext )
+    typename yy_enable_if<numeric<T>::is_integer, bool>::type
+    Get( decoder& de, T& val, const Extend* ext )
     {
         (void)ext;
         if ( v == nullptr )
@@ -214,10 +203,8 @@ public:
     }
 
     template <class T>
-    typename yy_enable_if<numeric<T>::is_float, bool>::type Get(
-        decoder&      de,
-        T&            val,
-        const Extend* ext )
+    typename yy_enable_if<numeric<T>::is_float, bool>::type
+    Get( decoder& de, T& val, const Extend* ext )
     {
         (void)ext;
         if ( v == nullptr )
@@ -264,9 +251,8 @@ public:
     bool decode( const yy::json& doc, T& val )
     {
         JsonNode node( &doc );
-        (void)YYDecoder<JsonNode>( nullptr,
-                                   static_cast<const char*>( nullptr ),
-                                   node )
+        (void)YYDecoder<JsonNode>(
+            nullptr, static_cast<const char*>( nullptr ), node )
             .decode( val, nullptr );
         return true;
     }

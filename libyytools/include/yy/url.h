@@ -72,7 +72,8 @@ YY_API std::string urlEncode( const std::string& s, bool encodeSlash = false );
 /************************************************************************
  * @brief   百分号解码
  * @param   s 待解码字符串
- * @param   plusToSpace true 时 '+' 解码为空格（form/query 语义）；path 场景传 false
+ * @param   plusToSpace true 时 '+' 解码为空格（form/query 语义）；path 场景传
+ * false
  * @return  std::string 解码后字符串
  * @date    2026-12-09
  ************************************************************************/
@@ -84,7 +85,8 @@ YY_API std::string urlDecode( const std::string& s, bool plusToSpace = true );
  * @return  std::string query 串（不含前导 '?'）
  * @date    2026-12-09
  ************************************************************************/
-YY_API std::string buildQuery( const std::map<std::string, std::string>& params );
+YY_API std::string buildQuery(
+    const std::map<std::string, std::string>& params );
 
 /************************************************************************
  * @brief   解析 query 字符串为键值对（key/value 均做百分号解码，'+' → 空格）
@@ -92,6 +94,7 @@ YY_API std::string buildQuery( const std::map<std::string, std::string>& params 
  * @return  std::map<key,value> 同名 key 后者覆盖前者
  * @date    2026-12-09
  ************************************************************************/
-YY_API std::map<std::string, std::string> parseQuery( const std::string& query );
+YY_API std::map<std::string, std::string> parseQuery(
+    const std::string& query );
 
 }  // namespace yy

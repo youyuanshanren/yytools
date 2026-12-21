@@ -217,7 +217,7 @@ private:
 
     ItemList _items;  ///< 元素链表（头=最近使用）
     std::unordered_map<Key, typename ItemList::iterator>
-        _index;  ///< 键 → 链表迭代器
+        _index;              ///< 键 → 链表迭代器
     size_t _capacity { 0 };  ///< 容量上限
 };
 
@@ -242,7 +242,10 @@ public:
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    explicit TtlCache( std::chrono::milliseconds ttl ) : _ttl( ttl ) {}
+    explicit TtlCache( std::chrono::milliseconds ttl )
+        : _ttl( ttl )
+    {
+    }
 
     /************************************************************************
      * @brief   写入（或覆盖）一个元素
@@ -255,9 +258,9 @@ public:
     void put( const Key& key, const Value& value )
     {
         Entry entry;
-        entry.value    = value;
-        entry.expired  = std::chrono::steady_clock::now() + _ttl;
-        _items[ key ]  = entry;
+        entry.value   = value;
+        entry.expired = std::chrono::steady_clock::now() + _ttl;
+        _items[ key ] = entry;
     }
 
     /************************************************************************
@@ -391,7 +394,7 @@ private:
      ************************************************************************/
     struct Entry
     {
-        Value value;                             ///< 值
+        Value value;                                    ///< 值
         std::chrono::steady_clock::time_point expired;  ///< 过期时刻
     };
 
@@ -408,7 +411,7 @@ private:
     }
 
     std::unordered_map<Key, Entry> _items;  ///< 键 → 条目
-    std::chrono::milliseconds      _ttl { 0 };  ///< 条目存活时间
+    std::chrono::milliseconds _ttl { 0 };   ///< 条目存活时间
 };
 
 }  // namespace yy

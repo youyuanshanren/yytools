@@ -10,7 +10,8 @@
  * **********************************************************************
  * @remarks
  * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
- * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ * 使用，原始版权与许可声明保留如下（完整许可文本见
+ * third_party/xpack/LICENSE）：
  *
  *   Copyright (C) 2021 Duowan Inc. All rights reserved.
  *   Licensed under the Apache License, Version 2.0 (the "License");
@@ -50,12 +51,12 @@
 namespace yypack {
 
 // 字段 FLAG
-#define YY_PACK_FLAG_0  0
-#define YY_PACK_FLAG_OE ( 1 << 0 )  // omitempty，encode 时跳过空值
-#define YY_PACK_FLAG_M  ( 1 << 1 )  // mandatory，decode 时字段缺失抛异常
-#define YY_PACK_FLAG_EN ( 1 << 2 )  // empty as null，encode 时空值输出 null
-#define YY_PACK_FLAG_SL ( 1 << 3 )  // single line，pretty 时数组单行
-#define YY_PACK_FLAG_ATTR       ( 1 << 15 )  // 预留给 XML 属性
+#define YY_PACK_FLAG_0    0
+#define YY_PACK_FLAG_OE   ( 1 << 0 )   // omitempty，encode 时跳过空值
+#define YY_PACK_FLAG_M    ( 1 << 1 )   // mandatory，decode 时字段缺失抛异常
+#define YY_PACK_FLAG_EN   ( 1 << 2 )   // empty as null，encode 时空值输出 null
+#define YY_PACK_FLAG_SL   ( 1 << 3 )   // single line，pretty 时数组单行
+#define YY_PACK_FLAG_ATTR ( 1 << 15 )  // 预留给 XML 属性
 #define YY_PACK_FLAG_XML_CONTENT ( 1 << 16 )  // 预留给 XML 内容节点
 
 // 控制 FLAG
@@ -73,13 +74,14 @@ struct Alias
 
     struct Type
     {
-        std::string                        name;
-        std::set<std::string>              flags;
+        std::string name;
+        std::set<std::string> flags;
         std::map<std::string, std::string> kv_flags;
     };
 
     Alias( const char* _raw, const char* _alias )
-        : raw( _raw ), alias( _alias )
+        : raw( _raw )
+        , alias( _alias )
     {
         std::vector<std::string> tps;
         Util::split( tps, alias, ' ' );
@@ -144,7 +146,7 @@ struct Alias
      ************************************************************************/
     bool Flag( const std::string& type,
                const std::string& flag,
-               std::string*       value = nullptr ) const
+               std::string* value = nullptr ) const
     {
         std::map<std::string, Type>::const_iterator it1 = types.find( type );
         if ( it1 != types.end() )
@@ -168,7 +170,7 @@ struct Alias
     }
 
 private:
-    std::string                def;  // 全局默认别名
+    std::string def;  // 全局默认别名
     std::map<std::string, Type> types;
 };
 
@@ -177,12 +179,14 @@ private:
  ************************************************************************/
 struct Extend
 {
-    int          flag;
-    int          ctrl_flag;
+    int flag;
+    int ctrl_flag;
     const Alias* alias;
 
     Extend( int _flag, const Alias* _alias )
-        : flag( _flag ), ctrl_flag( 0 ), alias( _alias )
+        : flag( _flag )
+        , ctrl_flag( 0 )
+        , alias( _alias )
     {
     }
 
@@ -212,10 +216,10 @@ struct Extend
         return nullptr == ext ? 0 : ext->ctrl_flag;
     }
 
-    static bool AliasFlag( const Extend*      ext,
+    static bool AliasFlag( const Extend* ext,
                            const std::string& type,
                            const std::string& flag,
-                           std::string*       value = nullptr )
+                           std::string* value = nullptr )
     {
         if ( nullptr == ext || nullptr == ext->alias )
         {

@@ -18,12 +18,12 @@
 
 #include "yy/file.h"
 
-#include "yy/os.h"
-
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <string>
+
+#include "yy/os.h"
 
 #if defined( _WIN32 )
 #ifndef NOMINMAX
@@ -110,7 +110,8 @@ std::string fullSuffix( const std::string& name )
 // File
 // ===========================================================================
 
-File::File( const std::string& path, FileMode mode ) : _path( path )
+File::File( const std::string& path, FileMode mode )
+    : _path( path )
 {
     open( mode );
 }
@@ -132,8 +133,8 @@ File& File::operator=( File&& other ) noexcept
     if ( this != &other )
     {
         close();
-        _file       = std::move( other._file );
-        _path       = std::move( other._path );
+        _file        = std::move( other._file );
+        _path        = std::move( other._path );
         _errorString = std::move( other._errorString );
     }
     return *this;
@@ -144,7 +145,7 @@ char File::toFsMode( FileMode mode )
     const bool append   = hasFlag( mode, FileMode::Append );
     const bool truncate = hasFlag( mode, FileMode::Truncate );
     const bool write    = hasFlag( mode, FileMode::WriteOnly )
-                       || hasFlag( mode, FileMode::ReadWrite );
+                          || hasFlag( mode, FileMode::ReadWrite );
 
     if ( !write )
     {
@@ -175,7 +176,8 @@ bool File::open( FileMode mode )
     const char fsMode = toFsMode( mode );
     if ( !_file.open( _path, fsMode ) )
     {
-        setError( std::string( "file: cannot open '" ) + _path + "': " + std::strerror( errno ) );
+        setError( std::string( "file: cannot open '" ) + _path
+                  + "': " + std::strerror( errno ) );
         return false;
     }
     _errorString.clear();
@@ -255,7 +257,7 @@ std::string File::readLine()
         return {};
     }
     std::string line;
-    char        ch = '\0';
+    char ch = '\0';
     while ( _file.read( &ch, 1 ) == 1 )
     {
         if ( ch == '\n' )
@@ -356,7 +358,10 @@ void File::setError( const std::string& msg )
 // FileInfo
 // ===========================================================================
 
-FileInfo::FileInfo( const std::string& path ) : _path( path ) {}
+FileInfo::FileInfo( const std::string& path )
+    : _path( path )
+{
+}
 
 void FileInfo::setFile( const std::string& path )
 {
@@ -485,7 +490,8 @@ std::string FileInfo::canonicalPath() const
     // Windows 无 realpath 等价物：GetFullPathNameA 只做绝对化，
     // **不解析符号链接 / junction**，与 POSIX 分支语义略有差异。
     char buf[ 4096 ] = { 0 };
-    const DWORD n = GetFullPathNameA( _path.c_str(), sizeof( buf ), buf, nullptr );
+    const DWORD n =
+        GetFullPathNameA( _path.c_str(), sizeof( buf ), buf, nullptr );
     if ( n == 0 || n >= sizeof( buf ) )
     {
         return {};
@@ -525,7 +531,7 @@ std::string FileInfo::baseName() const
 {
     // Qt 语义：去掉全部后缀 —— "archive.tar.gz" → "archive"
     const std::string name = fileName();
-    const size_t      dot  = name.find( '.' );
+    const size_t dot       = name.find( '.' );
     if ( dot == std::string::npos || dot == 0 )
     {
         return name;

@@ -38,10 +38,10 @@ namespace yy {
  ************************************************************************/
 LONG WINAPI CrashExit::uncaughtExceptionFilter( EXCEPTION_POINTERS* ep )
 {
-    std::fprintf( stderr,
-                  "crash: SEH exception 0x%08lx, backtrace:\n",
-                  static_cast<unsigned long>(
-                      ep->ExceptionRecord->ExceptionCode ) );
+    std::fprintf(
+        stderr,
+        "crash: SEH exception 0x%08lx, backtrace:\n",
+        static_cast<unsigned long>( ep->ExceptionRecord->ExceptionCode ) );
     yy::printBacktrace( stderr, 2 );
     std::fflush( stderr );
 

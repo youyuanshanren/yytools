@@ -121,7 +121,8 @@ struct FileCipherOptions
 class YY_API FileCipher
 {
 public:
-    /// 当前格式文件头长度：magic(6) + segment_size(4) + 原始长度(8) + sha256(32) + iv(16)
+    /// 当前格式文件头长度：magic(6) + segment_size(4) + 原始长度(8) +
+    /// sha256(32) + iv(16)
     static constexpr size_t kHeaderSize = 66;
     /// 旧格式（YYFC1）文件头长度，无 IV 字段
     static constexpr size_t kLegacyHeaderSize = 50;

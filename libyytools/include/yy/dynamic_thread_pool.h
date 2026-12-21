@@ -67,12 +67,13 @@ public:
      * @remarks
      * 构造后立即创建 core_threads 个 worker 并开始接收任务。
      ************************************************************************/
-    DynamicThreadPool( uint32_t core_threads           = 1,
-                       uint32_t max_threads            = 1,
-                       uint32_t queue_capacity         = 0,
-                       SaturationPolicy policy         = SaturationPolicy::kCallerRuns,
-                       std::chrono::milliseconds keep_alive = std::chrono::milliseconds( 0 ),
-                       uint32_t expand_threshold       = 80 );
+    DynamicThreadPool(
+        uint32_t core_threads                = 1,
+        uint32_t max_threads                 = 1,
+        uint32_t queue_capacity              = 0,
+        SaturationPolicy policy              = SaturationPolicy::kCallerRuns,
+        std::chrono::milliseconds keep_alive = std::chrono::milliseconds( 0 ),
+        uint32_t expand_threshold            = 80 );
 
     /************************************************************************
      * @brief   销毁动态线程池（等价 shutdownNow + 等待全部退出）

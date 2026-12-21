@@ -26,12 +26,13 @@
 #include <utility>
 #include <vector>
 
-#include "yy/json.h"
 #include "yypack_config.h"
 #include "yypack_encoder.h"
 #include "yypack_extend.h"
 #include "yypack_numeric.h"
 #include "yypack_traits.h"
+
+#include "yy/json.h"
 
 namespace yypack {
 
@@ -45,9 +46,9 @@ public:
 
     static constexpr bool support_null = true;
 
-    JsonWriter( int  indentCount      = -1,
-                char indentChar       = ' ',
-                int  maxDecimalPlaces = -1 )
+    JsonWriter( int indentCount      = -1,
+                char indentChar      = ' ',
+                int maxDecimalPlaces = -1 )
         : _indentCount( indentCount )
         , _indentChar( indentChar )
         , _maxDecimalPlaces( maxDecimalPlaces )
@@ -56,10 +57,7 @@ public:
 
     ~JsonWriter() = default;
 
-    static const char* Name()
-    {
-        return "json";
-    }
+    static const char* Name() { return "json"; }
 
     const char* IndexKey( size_t index )
     {
@@ -126,9 +124,7 @@ public:
         return true;
     }
 
-    bool encode_bool( const char*   key,
-                      const bool&   val,
-                      const Extend* ext )
+    bool encode_bool( const char* key, const bool& val, const Extend* ext )
     {
         (void)ext;
         Child c = childSlot( key );
@@ -136,9 +132,9 @@ public:
         return true;
     }
 
-    bool encode_string( const char*   key,
-                        const char*   val,
-                        size_t        length,
+    bool encode_string( const char* key,
+                        const char* val,
+                        size_t length,
                         const Extend* ext )
     {
         (void)ext;
@@ -147,9 +143,9 @@ public:
         return true;
     }
 
-    bool encode_string( const char*        key,
+    bool encode_string( const char* key,
                         const std::string& val,
-                        const Extend*      ext )
+                        const Extend* ext )
     {
         return encode_string( key, val.data(), val.length(), ext );
     }
@@ -177,10 +173,8 @@ public:
     }
 
     template <typename T>
-    typename yy_enable_if<numeric<T>::is_float, bool>::type encode_number(
-        const char*   key,
-        const T&      val,
-        const Extend* ext )
+    typename yy_enable_if<numeric<T>::is_float, bool>::type
+    encode_number( const char* key, const T& val, const Extend* ext )
     {
         (void)ext;
         Child c = childSlot( key );
@@ -191,13 +185,13 @@ public:
 private:
     struct Frame
     {
-        ValueType*  container;
+        ValueType* container;
         std::string path;
     };
 
     struct Child
     {
-        ValueType*  slot;
+        ValueType* slot;
         std::string path;
     };
 
@@ -230,20 +224,21 @@ private:
             return Child { &_root, std::string() };
         }
 
-        Frame&     parent    = _stack.back();
+        Frame& parent        = _stack.back();
         ValueType* container = parent.container;
 
         if ( container->is_object() )
         {
-            std::string k    = ( key != nullptr ) ? std::string( key ) : std::string();
-            ValueType&  slot = ( *container )[ k ];
+            std::string k    = ( key != nullptr ) ? std::string( key )
+                                                  : std::string();
+            ValueType& slot  = ( *container )[ k ];
             std::string path = parent.path + "/" + escapeKey( k );
             return Child { &slot, path };
         }
 
         // 数组元素
         container->push_back( ValueType() );
-        size_t      idx  = container->size() - 1;
+        size_t idx       = container->size() - 1;
         std::string path = parent.path + "/" + std::to_string( idx );
         return Child { &container->back(), path };
     }
@@ -263,10 +258,10 @@ private:
         appendIndent( out, depth );
     }
 
-    void dumpValue( const ValueType&   j,
+    void dumpValue( const ValueType& j,
                     const std::string& path,
-                    int                depth,
-                    std::string&       out ) const
+                    int depth,
+                    std::string& out ) const
     {
         if ( j.is_object() )
         {
@@ -331,10 +326,8 @@ private:
                 }
                 first = false;
                 appendNewline( out, depth + 1 );
-                dumpValue( *it,
-                           path + "/" + std::to_string( idx ),
-                           depth + 1,
-                           out );
+                dumpValue(
+                    *it, path + "/" + std::to_string( idx ), depth + 1, out );
             }
             appendNewline( out, depth );
             out += ']';
@@ -344,12 +337,12 @@ private:
         out += j.dump();
     }
 
-    ValueType                _root;
-    std::vector<Frame>       _stack;
-    std::set<std::string>    _singleLinePaths;
-    int                      _indentCount;
-    char                     _indentChar;
-    int                      _maxDecimalPlaces;
+    ValueType _root;
+    std::vector<Frame> _stack;
+    std::set<std::string> _singleLinePaths;
+    int _indentCount;
+    char _indentChar;
+    int _maxDecimalPlaces;
 };
 
 /************************************************************************
@@ -380,16 +373,16 @@ public:
     template <class T>
     std::string encode( const T& val )
     {
-        JsonWriter            wr( _indentCount, _indentChar, _maxDecimalPlaces );
+        JsonWriter wr( _indentCount, _indentChar, _maxDecimalPlaces );
         YYEncoder<JsonWriter> en( wr );
         en.encode( nullptr, val, nullptr );
         return wr.String();
     }
 
 private:
-    int  _indentCount;
+    int _indentCount;
     char _indentChar;
-    int  _maxDecimalPlaces;
+    int _maxDecimalPlaces;
 };
 
 }  // namespace yypack

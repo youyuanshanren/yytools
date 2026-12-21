@@ -57,11 +57,11 @@ namespace yy {
  ************************************************************************/
 enum class SaturationPolicy
 {
-    kCallerRuns,    ///< 调用线程直接执行任务（提供背压，默认）
-    kBlock,         ///< 阻塞等待队列出现空位（可被 shutdownNow 打断）
-    kDiscardOldest, ///< 丢弃队头最老的任务后再入队
-    kDiscardNewest, ///< 丢弃本次提交的任务
-    kAbort          ///< 入队失败（pushBack 返回 false，commit 抛异常）
+    kCallerRuns,     ///< 调用线程直接执行任务（提供背压，默认）
+    kBlock,          ///< 阻塞等待队列出现空位（可被 shutdownNow 打断）
+    kDiscardOldest,  ///< 丢弃队头最老的任务后再入队
+    kDiscardNewest,  ///< 丢弃本次提交的任务
+    kAbort           ///< 入队失败（pushBack 返回 false，commit 抛异常）
 };
 
 /************************************************************************
@@ -74,15 +74,15 @@ enum class SaturationPolicy
  ************************************************************************/
 struct ThreadPoolStats
 {
-    uint32_t queue_depth     = 0;  ///< 当前队列中待执行任务数
-    uint32_t active_workers  = 0;  ///< 正在执行任务的 worker 数
-    uint32_t total_workers   = 0;  ///< 总 worker 数
-    uint64_t tasks_submitted = 0;  ///< 累计提交任务数（入队成功）
-    uint64_t tasks_completed = 0;  ///< 累计执行完成的任务数（含同步执行）
-    uint64_t tasks_saturated = 0;  ///< 累计被饱和策略处理的任务数
-    uint64_t worker_restarts = 0;  ///< worker 因异常重启次数
-    uint64_t exceptions_caught = 0; ///< 捕获到的任务异常总数
-    std::string last_exception;    ///< 最近一次异常描述（截断）
+    uint32_t queue_depth       = 0;  ///< 当前队列中待执行任务数
+    uint32_t active_workers    = 0;  ///< 正在执行任务的 worker 数
+    uint32_t total_workers     = 0;  ///< 总 worker 数
+    uint64_t tasks_submitted   = 0;  ///< 累计提交任务数（入队成功）
+    uint64_t tasks_completed   = 0;  ///< 累计执行完成的任务数（含同步执行）
+    uint64_t tasks_saturated   = 0;  ///< 累计被饱和策略处理的任务数
+    uint64_t worker_restarts   = 0;  ///< worker 因异常重启次数
+    uint64_t exceptions_caught = 0;  ///< 捕获到的任务异常总数
+    std::string last_exception;      ///< 最近一次异常描述（截断）
 };
 
 /************************************************************************
@@ -96,10 +96,11 @@ struct ThreadPoolStats
  ************************************************************************/
 struct ThreadPoolConfig
 {
-    uint32_t thread_num     = 1;          ///< 工作线程数（固定大小池的线程数）
-    uint32_t queue_capacity = 0;          ///< 队列容量；0 = 无界（默认）
-    SaturationPolicy policy = SaturationPolicy::kCallerRuns; ///< 队列满时的策略
-    std::chrono::milliseconds keep_alive { 0 };              ///< 预留：空闲回收超时
+    uint32_t thread_num     = 1;  ///< 工作线程数（固定大小池的线程数）
+    uint32_t queue_capacity = 0;  ///< 队列容量；0 = 无界（默认）
+    SaturationPolicy policy =
+        SaturationPolicy::kCallerRuns;           ///< 队列满时的策略
+    std::chrono::milliseconds keep_alive { 0 };  ///< 预留：空闲回收超时
 };
 
 /************************************************************************

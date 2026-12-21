@@ -32,8 +32,8 @@ namespace yy {
 
 /// RFC 4648 标准字母表
 static constexpr char kBase64Alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                                      "abcdefghijklmnopqrstuvwxyz"
-                                      "0123456789+/";
+                                          "abcdefghijklmnopqrstuvwxyz"
+                                          "0123456789+/";
 
 namespace base64_detail {
 
@@ -49,7 +49,8 @@ struct DecodeTable
 {
     int8_t value[ 256 ];
 
-    constexpr DecodeTable() : value()
+    constexpr DecodeTable()
+        : value()
     {
         for ( int i = 0; i < 256; ++i )
         {
@@ -197,8 +198,8 @@ inline bool base64Decode( const std::string& in, std::string& out )
 
 /// RFC 4648 §5 URL 安全字母表（'-' / '_' 替换 '+' / '/'）
 static constexpr char kBase64UrlAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                                         "abcdefghijklmnopqrstuvwxyz"
-                                         "0123456789-_";
+                                             "abcdefghijklmnopqrstuvwxyz"
+                                             "0123456789-_";
 
 /// RFC 4648 §6 base32 字母表（A-Z2-7）
 static constexpr char kBase32Alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -211,11 +212,10 @@ constexpr DecodeTable makeBase32Table()
     DecodeTable t;
     for ( int i = 0; i < 32; ++i )
     {
-        const char c                           = kBase32Alphabet[ i ];
-        t.value[ static_cast<uint8_t>( c ) ]   = static_cast<int8_t>( i );
-        const char lower = ( c >= 'A' && c <= 'Z' )
-                               ? static_cast<char>( c - 'A' + 'a' )
-                               : c;
+        const char c                         = kBase32Alphabet[ i ];
+        t.value[ static_cast<uint8_t>( c ) ] = static_cast<int8_t>( i );
+        const char lower =
+            ( c >= 'A' && c <= 'Z' ) ? static_cast<char>( c - 'A' + 'a' ) : c;
         t.value[ static_cast<uint8_t>( lower ) ] = static_cast<int8_t>( i );
     }
     return t;

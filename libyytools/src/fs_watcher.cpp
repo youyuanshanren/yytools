@@ -166,10 +166,11 @@ struct PollingCore
         sz.HighPart = fd.nFileSizeHigh;
         sz.LowPart  = fd.nFileSizeLow;
         e.size      = e.isDir ? 0 : sz.QuadPart;
-        e.mtimeMs   = ( ( static_cast<long long>( fd.ftLastWriteTime.dwHighDateTime )
-                          << 32 )
-                        | fd.ftLastWriteTime.dwLowDateTime )
-                    / 10000;  // 100ns -> ms
+        e.mtimeMs =
+            ( ( static_cast<long long>( fd.ftLastWriteTime.dwHighDateTime )
+                << 32 )
+              | fd.ftLastWriteTime.dwLowDateTime )
+            / 10000;  // 100ns -> ms
         return true;
     }
 
@@ -196,13 +197,14 @@ struct PollingCore
             sz.HighPart = fd.nFileSizeHigh;
             sz.LowPart  = fd.nFileSizeLow;
             e.size      = e.isDir ? 0 : sz.QuadPart;
-            e.mtimeMs   = ( ( static_cast<long long>(
-                                fd.ftLastWriteTime.dwHighDateTime )
-                              << 32 )
-                            | fd.ftLastWriteTime.dwLowDateTime )
-                        / 10000;
+            e.mtimeMs =
+                ( ( static_cast<long long>( fd.ftLastWriteTime.dwHighDateTime )
+                    << 32 )
+                  | fd.ftLastWriteTime.dwLowDateTime )
+                / 10000;
             out.emplace_back( name, e );
-        } while ( ::FindNextFileA( h, &fd ) );
+        }
+        while ( ::FindNextFileA( h, &fd ) );
         ::FindClose( h );
         return true;
     }
@@ -275,7 +277,7 @@ struct PollingCore
         for ( const auto& kv : entries )
         {
             const std::string childPath = absDir + "/" + kv.first;
-            out[ childPath ] = kv.second;
+            out[ childPath ]            = kv.second;
             if ( kv.second.isDir )
             {
                 scanTree( childPath, depth + 1, out );
@@ -376,8 +378,8 @@ struct PollingCore
 namespace {
 
 /// 监听掩码：覆盖工程关心的全部事件类型
-constexpr uint32_t kWatchMask = IN_CREATE | IN_DELETE | IN_MODIFY
-                                | IN_MOVED_FROM | IN_MOVED_TO | IN_ATTRIB;
+constexpr uint32_t kWatchMask =
+    IN_CREATE | IN_DELETE | IN_MODIFY | IN_MOVED_FROM | IN_MOVED_TO | IN_ATTRIB;
 
 /// 单个 inotify 事件缓冲区需能容纳一个完整事件（含文件名）
 constexpr size_t kEventBufSize = 4096;
@@ -386,8 +388,8 @@ constexpr size_t kEventBufSize = 4096;
 
 struct FileSystemWatcher::Impl
 {
-    int         fd { -1 };
-    bool        running { false };
+    int fd { -1 };
+    bool running { false };
     FsWatcherCallback callback;
     /// wd → 该 watch 对应的目录路径
     std::map<int, std::string> watchDirs;
@@ -395,10 +397,7 @@ struct FileSystemWatcher::Impl
     std::vector<std::string> addedPaths;
     int pollIntervalMs = 500;  // inotify 分支不使用（事件即时可见）
 
-    ~Impl()
-    {
-        closeFd();
-    }
+    ~Impl() { closeFd(); }
 
     void closeFd()
     {
@@ -418,7 +417,7 @@ struct FileSystemWatcher::Impl
         {
             return 0;  // 防御异常深的目录树
         }
-        int count = 0;
+        int count    = 0;
         const int wd = ::inotify_add_watch( fd, dir.c_str(), kWatchMask );
         if ( wd >= 0 )
         {
@@ -457,7 +456,7 @@ struct FileSystemWatcher::Impl
     /// 解析一批 inotify 事件并回调
     int dispatch( const char* buf, size_t len )
     {
-        int count = 0;
+        int count     = 0;
         const char* p = buf;
         while ( p < buf + len )
         {
@@ -527,8 +526,8 @@ FileSystemWatcher::FileSystemWatcher( FileSystemWatcher&& other ) noexcept
 {
 }
 
-FileSystemWatcher&
-FileSystemWatcher::operator=( FileSystemWatcher&& other ) noexcept
+FileSystemWatcher& FileSystemWatcher::operator=(
+    FileSystemWatcher&& other ) noexcept
 {
     if ( this != &other )
     {
@@ -608,14 +607,15 @@ bool FileSystemWatcher::addPath( const std::string& path )
     else
     {
         // 普通文件：监听其所在目录（inotify 无法直接 watch 文件内容）
-        const size_t pos = path.find_last_of( '/' );
-        const std::string dir =
-            ( pos == std::string::npos ) ? std::string( "." ) : path.substr( 0, pos );
+        const size_t pos      = path.find_last_of( '/' );
+        const std::string dir = ( pos == std::string::npos )
+                                    ? std::string( "." )
+                                    : path.substr( 0, pos );
         const int wd = ::inotify_add_watch( _p->fd, dir.c_str(), kWatchMask );
         if ( wd >= 0 )
         {
             _p->watchDirs[ wd ] = dir;
-            count = 1;
+            count               = 1;
         }
     }
 
@@ -681,9 +681,9 @@ int FileSystemWatcher::poll( int timeoutMs )
         return 0;  // 超时或被信号打断
     }
 
-    char          buf[ kEventBufSize ];
-    int           total = 0;
-    ssize_t       n     = 0;
+    char buf[ kEventBufSize ];
+    int total = 0;
+    ssize_t n = 0;
     while ( ( n = ::read( _p->fd, buf, sizeof( buf ) ) ) > 0 )
     {
         total += _p->dispatch( buf, static_cast<size_t>( n ) );
@@ -735,11 +735,10 @@ FileSystemWatcher::operator bool() const
 namespace {
 
 /// 监听的变更过滤器：名称 / 目录名 / 最后写入 / 大小 / 属性
-constexpr DWORD kNotifyFilter = FILE_NOTIFY_CHANGE_FILE_NAME
-                                | FILE_NOTIFY_CHANGE_DIR_NAME
-                                | FILE_NOTIFY_CHANGE_LAST_WRITE
-                                | FILE_NOTIFY_CHANGE_SIZE
-                                | FILE_NOTIFY_CHANGE_ATTRIBUTES;
+constexpr DWORD kNotifyFilter =
+    FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME
+    | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE
+    | FILE_NOTIFY_CHANGE_ATTRIBUTES;
 
 /// 事件缓冲区大小（64KB，同 MS 推荐值）
 constexpr DWORD kRdcBufSize = 64 * 1024;
@@ -794,7 +793,8 @@ struct FileSystemWatcher::Impl
         std::string root;      ///< 监听根目录（'/' 分隔）
         bool pending = false;  ///< 是否有未收割的 ReadDirectoryChangesW 投递
 
-        WatchedDir() : buf( kRdcBufSize )
+        WatchedDir()
+            : buf( kRdcBufSize )
         {
             ZeroMemory( &ov, sizeof( ov ) );
         }
@@ -832,20 +832,17 @@ struct FileSystemWatcher::Impl
     };
 
     std::vector<std::unique_ptr<WatchedDir>> dirs;
-    bool usePolling    = false;  ///< 主路径失败后的整体降级标志
-    PollingCore polling;         ///< 降级轮询内核
+    bool usePolling = false;  ///< 主路径失败后的整体降级标志
+    PollingCore polling;      ///< 降级轮询内核
     EventDedup dedup;
 
-    ~Impl()
-    {
-        stopAll();
-    }
+    ~Impl() { stopAll(); }
 
     void stopAll()
     {
         dirs.clear();
-        running = false;
-        usePolling = false;
+        running         = false;
+        usePolling      = false;
         polling.running = false;
     }
 
@@ -857,15 +854,14 @@ struct FileSystemWatcher::Impl
      ************************************************************************/
     bool openAndPost( WatchedDir& w )
     {
-        w.handle = ::CreateFileA( w.root.c_str(),
-                                  FILE_LIST_DIRECTORY,
-                                  FILE_SHARE_READ | FILE_SHARE_WRITE
-                                      | FILE_SHARE_DELETE,
-                                  nullptr,
-                                  OPEN_EXISTING,
-                                  FILE_FLAG_BACKUP_SEMANTICS
-                                      | FILE_FLAG_OVERLAPPED,
-                                  nullptr );
+        w.handle = ::CreateFileA(
+            w.root.c_str(),
+            FILE_LIST_DIRECTORY,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            nullptr,
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OVERLAPPED,
+            nullptr );
         if ( w.handle == INVALID_HANDLE_VALUE )
         {
             return false;
@@ -888,7 +884,7 @@ struct FileSystemWatcher::Impl
         {
             return false;
         }
-        DWORD bytes = 0;
+        DWORD bytes   = 0;
         const BOOL ok = ::ReadDirectoryChangesW( w.handle,
                                                  w.buf.data(),
                                                  kRdcBufSize,
@@ -910,7 +906,7 @@ struct FileSystemWatcher::Impl
      ************************************************************************/
     int parseRecords( WatchedDir& w, DWORD bytes )
     {
-        int count = 0;
+        int count            = 0;
         const long long tick = nowSteadyMs();
         BYTE* p              = w.buf.data();
         BYTE* end            = w.buf.data() + bytes;
@@ -949,8 +945,7 @@ struct FileSystemWatcher::Impl
                 ++count;
             }
 
-            if ( info->NextEntryOffset == 0
-                 || p + info->NextEntryOffset > end )
+            if ( info->NextEntryOffset == 0 || p + info->NextEntryOffset > end )
             {
                 break;
             }
@@ -1035,11 +1030,11 @@ struct FileSystemWatcher::Impl
     {
         yyError( "FileSystemWatcher: ReadDirectoryChangesW 失败，回落轮询" );
         dirs.clear();
-        usePolling          = true;
-        polling.callback    = callback;
-        polling.addedPaths  = addedPaths;
+        usePolling             = true;
+        polling.callback       = callback;
+        polling.addedPaths     = addedPaths;
         polling.pollIntervalMs = pollIntervalMs;
-        polling.running     = true;
+        polling.running        = true;
         polling.rebuildBaseline();
     }
 };
@@ -1053,8 +1048,8 @@ FileSystemWatcher::FileSystemWatcher( FileSystemWatcher&& other ) noexcept
 {
 }
 
-FileSystemWatcher&
-FileSystemWatcher::operator=( FileSystemWatcher&& other ) noexcept
+FileSystemWatcher& FileSystemWatcher::operator=(
+    FileSystemWatcher&& other ) noexcept
 {
     if ( this != &other )
     {
@@ -1076,8 +1071,8 @@ bool FileSystemWatcher::start()
 
     for ( const auto& path : _p->addedPaths )
     {
-        auto w   = std::make_unique<Impl::WatchedDir>();
-        w->root  = path;
+        auto w  = std::make_unique<Impl::WatchedDir>();
+        w->root = path;
         PollingCore::normalizeSep( w->root );
         if ( !_p->openAndPost( *w ) )
         {
@@ -1158,8 +1153,7 @@ bool FileSystemWatcher::removePath( const std::string& path )
     std::string norm = path;
     PollingCore::normalizeSep( norm );
 
-    auto it = std::find(
-        _p->addedPaths.begin(), _p->addedPaths.end(), norm );
+    auto it = std::find( _p->addedPaths.begin(), _p->addedPaths.end(), norm );
     if ( it == _p->addedPaths.end() )
     {
         return false;
@@ -1180,7 +1174,8 @@ bool FileSystemWatcher::removePath( const std::string& path )
         for ( auto s = _p->polling.snapshot.begin();
               s != _p->polling.snapshot.end(); )
         {
-            if ( s->first == norm || s->first.compare( 0, prefix.size(), prefix ) == 0 )
+            if ( s->first == norm
+                 || s->first.compare( 0, prefix.size(), prefix ) == 0 )
             {
                 s = _p->polling.snapshot.erase( s );
             }
@@ -1235,7 +1230,7 @@ void FileSystemWatcher::setCallback( FsWatcherCallback cb )
     {
         _p.reset( new Impl() );
     }
-    _p->callback = std::move( cb );
+    _p->callback         = std::move( cb );
     _p->polling.callback = _p->callback;
 }
 
@@ -1245,7 +1240,7 @@ void FileSystemWatcher::setPollIntervalMs( int ms )
     {
         _p.reset( new Impl() );
     }
-    _p->pollIntervalMs = ms;
+    _p->pollIntervalMs         = ms;
     _p->polling.pollIntervalMs = ms;
 }
 
@@ -1279,8 +1274,8 @@ FileSystemWatcher::FileSystemWatcher( FileSystemWatcher&& other ) noexcept
 {
 }
 
-FileSystemWatcher&
-FileSystemWatcher::operator=( FileSystemWatcher&& other ) noexcept
+FileSystemWatcher& FileSystemWatcher::operator=(
+    FileSystemWatcher&& other ) noexcept
 {
     if ( this != &other )
     {
@@ -1299,10 +1294,10 @@ bool FileSystemWatcher::start()
     {
         return true;
     }
-    _p->polling.callback         = _p->callback;
-    _p->polling.addedPaths       = _p->addedPaths;
-    _p->polling.pollIntervalMs   = _p->pollIntervalMs;
-    _p->polling.running          = true;
+    _p->polling.callback       = _p->callback;
+    _p->polling.addedPaths     = _p->addedPaths;
+    _p->polling.pollIntervalMs = _p->pollIntervalMs;
+    _p->polling.running        = true;
     // 建立基线快照：之后只回调增量变化（不把已有文件误报为 Created）
     _p->polling.rebuildBaseline();
     _p->running = true;
@@ -1315,8 +1310,8 @@ void FileSystemWatcher::stop()
     {
         return;
     }
-    _p->running             = false;
-    _p->polling.running     = false;
+    _p->running               = false;
+    _p->polling.running       = false;
     _p->polling.baselineReady = false;
     _p->addedPaths.clear();
     _p->polling.addedPaths.clear();
@@ -1370,17 +1365,15 @@ bool FileSystemWatcher::removePath( const std::string& path )
     std::string norm = path;
     PollingCore::normalizeSep( norm );
 
-    auto it = std::find(
-        _p->addedPaths.begin(), _p->addedPaths.end(), norm );
+    auto it = std::find( _p->addedPaths.begin(), _p->addedPaths.end(), norm );
     if ( it == _p->addedPaths.end() )
     {
         return false;
     }
     _p->addedPaths.erase( it );
 
-    auto pit = std::find( _p->polling.addedPaths.begin(),
-                          _p->polling.addedPaths.end(),
-                          norm );
+    auto pit = std::find(
+        _p->polling.addedPaths.begin(), _p->polling.addedPaths.end(), norm );
     if ( pit != _p->polling.addedPaths.end() )
     {
         _p->polling.addedPaths.erase( pit );
@@ -1430,8 +1423,8 @@ void FileSystemWatcher::setCallback( FsWatcherCallback cb )
     {
         _p.reset( new Impl() );
     }
-    _p->callback           = std::move( cb );
-    _p->polling.callback   = _p->callback;
+    _p->callback         = std::move( cb );
+    _p->polling.callback = _p->callback;
 }
 
 void FileSystemWatcher::setPollIntervalMs( int ms )

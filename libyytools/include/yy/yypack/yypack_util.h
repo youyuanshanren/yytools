@@ -10,7 +10,8 @@
  * **********************************************************************
  * @remarks
  * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
- * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ * 使用，原始版权与许可声明保留如下（完整许可文本见
+ * third_party/xpack/LICENSE）：
  *
  *   Copyright (C) 2021 Duowan Inc. All rights reserved.
  *   Licensed under the Apache License, Version 2.0 (the "License");
@@ -100,7 +101,7 @@ public:
     {
         size_t last = 0;
         size_t pos  = 0;
-        int    cnt  = 0;
+        int cnt     = 0;
         while ( std::string::npos != ( pos = str.find( c, last ) ) )
         {
             slice.push_back( str.substr( last, pos - last ) );
@@ -165,7 +166,8 @@ public:
     static typename yy_enable_if<std::is_enum<E>::value, std::string>::type
     itoa( const E& val )
     {
-        return itoa( static_cast<typename std::underlying_type<E>::type>( val ) );
+        return itoa(
+            static_cast<typename std::underlying_type<E>::type>( val ) );
     }
 
     /************************************************************************
@@ -198,8 +200,8 @@ public:
             return false;
         }
 
-        T      tmp = 0;
-        size_t i   = 0;
+        T tmp    = 0;
+        size_t i = 0;
         if ( s[ 0 ] == '-' )
         {
             if ( s.length() == 1 )

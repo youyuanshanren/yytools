@@ -29,10 +29,10 @@ namespace yy {
  ************************************************************************/
 struct DaemonOptions
 {
-    std::string workingDir;         // 工作目录，空 = 不切换
-    int         umaskValue { 022 }; // umask 值
-    std::string pidFile;            // pid 文件路径，空 = 不写
-    bool        keepStdio { false }; // true = 不重定向 stdio（便于调试）
+    std::string workingDir;    // 工作目录，空 = 不切换
+    int umaskValue { 022 };    // umask 值
+    std::string pidFile;       // pid 文件路径，空 = 不写
+    bool keepStdio { false };  // true = 不重定向 stdio（便于调试）
 };
 
 /************************************************************************
@@ -46,7 +46,7 @@ struct DaemonOptions
  * - 父进程会在 fork 后立即 _exit(0)，调用方应在子进程中调用本函数
  * - Windows 不支持：返回 false 并记录错误日志
  ************************************************************************/
-YY_API bool daemonize( const DaemonOptions& opts = DaemonOptions{} );
+YY_API bool daemonize( const DaemonOptions& opts = DaemonOptions {} );
 
 /************************************************************************
  * @brief   把进程 pid 写入 pid 文件

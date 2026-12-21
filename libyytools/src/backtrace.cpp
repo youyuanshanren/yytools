@@ -28,14 +28,14 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
-#include <windows.h>
 #include <dbghelp.h>
+#include <windows.h>
 #pragma comment( lib, "dbghelp.lib" )
 #else
+#include <cstdlib>
 #include <cxxabi.h>
 #include <dlfcn.h>
 #include <unwind.h>
-#include <cstdlib>
 #endif
 
 namespace yy {
@@ -89,22 +89,33 @@ std::string backtraceString( int skip, int maxDepth )
         std::memset( &info, 0, sizeof( info ) );
         if ( dladdr( pcs[ i ], &info ) != 0 && info.dli_sname != nullptr )
         {
-            int status = 0;
-            char* demangled =
-                abi::__cxa_demangle( info.dli_sname, nullptr, nullptr, &status );
-            const char* name =
-                ( status == 0 && demangled != nullptr ) ? demangled : info.dli_sname;
-            const char* module = ( info.dli_fname != nullptr ) ? info.dli_fname : "?";
-            void* sym_addr = ( info.dli_saddr != nullptr ) ? info.dli_saddr : pcs[ i ];
-            long long offset = static_cast<long long>(
-                reinterpret_cast<char*>( pcs[ i ] ) - reinterpret_cast<char*>( sym_addr ) );
-            std::snprintf( line, sizeof( line ), "#%02d %p  %s + %lld  (%s)\n",
-                           i - skip, pcs[ i ], name, offset, module );
+            int status      = 0;
+            char* demangled = abi::__cxa_demangle(
+                info.dli_sname, nullptr, nullptr, &status );
+            const char* name   = ( status == 0 && demangled != nullptr )
+                                     ? demangled
+                                     : info.dli_sname;
+            const char* module = ( info.dli_fname != nullptr ) ? info.dli_fname
+                                                               : "?";
+            void* sym_addr     = ( info.dli_saddr != nullptr ) ? info.dli_saddr
+                                                               : pcs[ i ];
+            long long offset =
+                static_cast<long long>( reinterpret_cast<char*>( pcs[ i ] )
+                                        - reinterpret_cast<char*>( sym_addr ) );
+            std::snprintf( line,
+                           sizeof( line ),
+                           "#%02d %p  %s + %lld  (%s)\n",
+                           i - skip,
+                           pcs[ i ],
+                           name,
+                           offset,
+                           module );
             std::free( demangled );
         }
         else
         {
-            std::snprintf( line, sizeof( line ), "#%02d %p\n", i - skip, pcs[ i ] );
+            std::snprintf(
+                line, sizeof( line ), "#%02d %p\n", i - skip, pcs[ i ] );
         }
         out += line;
     }
@@ -120,15 +131,16 @@ std::string backtraceString( int skip, int maxDepth )
         return {};
     }
     constexpr int kMax = 128;
-    int n = ( maxDepth > kMax ) ? kMax : maxDepth;
+    int n              = ( maxDepth > kMax ) ? kMax : maxDepth;
     void* pcs[ kMax ];
-    USHORT frames = CaptureStackBackTrace( 0, static_cast<USHORT>( n ), pcs, nullptr );
+    USHORT frames =
+        CaptureStackBackTrace( 0, static_cast<USHORT>( n ), pcs, nullptr );
 
     // 初始化符号解析（进程级一次即可）
     static bool symReady = []()
     {
-        SymSetOptions( SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES |
-                       SYMOPT_UNDNAME );
+        SymSetOptions( SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES
+                       | SYMOPT_UNDNAME );
         return SymInitialize( GetCurrentProcess(), nullptr, TRUE ) == TRUE;
     }();
     (void)symReady;
@@ -139,19 +151,24 @@ std::string backtraceString( int skip, int maxDepth )
     {
         DWORD64 addr = reinterpret_cast<DWORD64>( pcs[ i ] );
         char buf[ sizeof( SYMBOL_INFO ) + 256 ] = { 0 };
-        SYMBOL_INFO* sym = reinterpret_cast<SYMBOL_INFO*>( buf );
+        SYMBOL_INFO* sym  = reinterpret_cast<SYMBOL_INFO*>( buf );
         sym->SizeOfStruct = sizeof( SYMBOL_INFO );
         sym->MaxNameLen   = 255;
         DWORD64 disp      = 0;
         if ( SymFromAddr( GetCurrentProcess(), addr, &disp, sym ) == TRUE )
         {
-            std::snprintf( line, sizeof( line ), "#%02d %p  %s + %llu\n",
-                           i - skip, pcs[ i ], sym->Name,
+            std::snprintf( line,
+                           sizeof( line ),
+                           "#%02d %p  %s + %llu\n",
+                           i - skip,
+                           pcs[ i ],
+                           sym->Name,
                            static_cast<unsigned long long>( disp ) );
         }
         else
         {
-            std::snprintf( line, sizeof( line ), "#%02d %p\n", i - skip, pcs[ i ] );
+            std::snprintf(
+                line, sizeof( line ), "#%02d %p\n", i - skip, pcs[ i ] );
         }
         out += line;
     }

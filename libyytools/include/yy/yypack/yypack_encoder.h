@@ -10,7 +10,8 @@
  * **********************************************************************
  * @remarks
  * 本文件移植自 xpack（https://github.com/xyz347/xpack），按 Apache License 2.0
- * 使用，原始版权与许可声明保留如下（完整许可文本见 third_party/xpack/LICENSE）：
+ * 使用，原始版权与许可声明保留如下（完整许可文本见
+ * third_party/xpack/LICENSE）：
  *
  *   Copyright (C) 2021 Duowan Inc. All rights reserved.
  *   Licensed under the Apache License, Version 2.0 (the "License");
@@ -66,7 +67,7 @@ template <typename Writer>
 class YYEncoder : private yy_noncopyable
 {
     typedef YYEncoder<Writer> encoder;
-    Writer&                   _w;
+    Writer& _w;
 
 public:
     explicit YYEncoder( Writer& w )
@@ -74,28 +75,22 @@ public:
     {
     }
 
-    const char* Name() const
-    {
-        return Writer::Name();
-    }
+    const char* Name() const { return Writer::Name(); }
 
     // 调用 String 后编码器结束工作，不应再使用
-    inline std::string String()
-    {
-        return _w.String();
-    }
+    inline std::string String() { return _w.String(); }
 
-#define YYPACK_WRITE_EMPTY( cond )                                         \
-    if ( cond )                                                            \
-    {                                                                      \
-        if ( Extend::OmitEmpty( ext ) )                                    \
-        {                                                                  \
-            return false;                                                  \
-        }                                                                  \
-        else if ( Writer::support_null && Extend::EmptyNull( ext ) )       \
-        {                                                                  \
-            return _w.WriteNull( key, ext );                               \
-        }                                                                  \
+#define YYPACK_WRITE_EMPTY( cond )                                   \
+    if ( cond )                                                      \
+    {                                                                \
+        if ( Extend::OmitEmpty( ext ) )                              \
+        {                                                            \
+            return false;                                            \
+        }                                                            \
+        else if ( Writer::support_null && Extend::EmptyNull( ext ) ) \
+        {                                                            \
+            return _w.WriteNull( key, ext );                         \
+        }                                                            \
     }
 
     // 基础类型
@@ -112,10 +107,8 @@ public:
     }
 
     template <class T>
-    typename yy_enable_if<numeric<T>::value, bool>::type encode(
-        const char* key,
-        const T&    val,
-        const Extend* ext )
+    typename yy_enable_if<numeric<T>::value, bool>::type
+    encode( const char* key, const T& val, const Extend* ext )
     {
         YYPACK_WRITE_EMPTY( val == 0 );
         return _w.encode_number( key, val, ext );
@@ -123,7 +116,7 @@ public:
 
     // C 数组
     template <class T, size_t N>
-    inline bool encode( const char*        key,
+    inline bool encode( const char* key,
                         const T ( &val )[ N ],
                         const Extend* ext )
     {
@@ -131,10 +124,7 @@ public:
     }
 
     template <class T>
-    bool encode( const char*   key,
-                 const T*      val,
-                 size_t        N,
-                 const Extend* ext )
+    bool encode( const char* key, const T* val, size_t N, const Extend* ext )
     {
         YYPACK_WRITE_EMPTY( ( N == 0 ) );
 
@@ -147,9 +137,9 @@ public:
         return true;
     }
 
-    inline bool encode( const char*   key,
-                        const char*   val,
-                        size_t        N,
+    inline bool encode( const char* key,
+                        const char* val,
+                        size_t N,
                         const Extend* ext )
     {
         (void)N;
@@ -159,85 +149,83 @@ public:
 
     // vector / list / deque / set / unordered_set 序列与集合
     template <class T>
-    inline bool encode( const char*            key,
-                        const std::vector<T>&  val,
-                        const Extend*          ext )
+    inline bool encode( const char* key,
+                        const std::vector<T>& val,
+                        const Extend* ext )
     {
         return encode_list<std::vector<T>>( key, val, ext );
     }
 
     template <class T>
-    inline bool encode( const char*          key,
-                        const std::list<T>&  val,
-                        const Extend*        ext )
+    inline bool encode( const char* key,
+                        const std::list<T>& val,
+                        const Extend* ext )
     {
         return encode_list<std::list<T>>( key, val, ext );
     }
 
     template <class T>
-    inline bool encode( const char*           key,
-                        const std::deque<T>&  val,
-                        const Extend*         ext )
+    inline bool encode( const char* key,
+                        const std::deque<T>& val,
+                        const Extend* ext )
     {
         return encode_list<std::deque<T>>( key, val, ext );
     }
 
     template <class T>
-    inline bool encode( const char*         key,
-                        const std::set<T>&  val,
-                        const Extend*       ext )
+    inline bool encode( const char* key,
+                        const std::set<T>& val,
+                        const Extend* ext )
     {
         return encode_list<std::set<T>>( key, val, ext );
     }
 
     template <class T>
-    inline bool encode( const char*                  key,
+    inline bool encode( const char* key,
                         const std::unordered_set<T>& val,
-                        const Extend*                ext )
+                        const Extend* ext )
     {
         return encode_list<std::unordered_set<T>>( key, val, ext );
     }
 
     // map / unordered_map 映射
     template <class K, class V>
-    inline bool encode( const char*              key,
-                        const std::map<K, V>&    val,
-                        const Extend*            ext )
+    inline bool encode( const char* key,
+                        const std::map<K, V>& val,
+                        const Extend* ext )
     {
         return encode_map<const std::map<K, V>>( key, val, ext );
     }
 
     template <class K, class V>
-    inline bool encode( const char*                       key,
-                        const std::unordered_map<K, V>&   val,
-                        const Extend*                     ext )
+    inline bool encode( const char* key,
+                        const std::unordered_map<K, V>& val,
+                        const Extend* ext )
     {
         return encode_map<const std::unordered_map<K, V>>( key, val, ext );
     }
 
     // YY_PACK_JSON 声明的结构体
     template <class T>
-    inline YYPACK_IS_XOUT( T ) encode( const char* key,
-                                       const T&    val,
-                                       const Extend* ext )
+    inline YYPACK_IS_XOUT( T )
+        encode( const char* key, const T& val, const Extend* ext )
     {
         return encode_struct( key, val, ext );
     }
 
     // 类型级自定义（is_yypack_xtype）
     template <class T>
-    inline YYPACK_IS_XTYPE( Writer, T ) encode( const char* key,
-                                                const T&    val,
-                                                const Extend* ext )
+    inline YYPACK_IS_XTYPE( Writer, T )
+        encode( const char* key, const T& val, const Extend* ext )
     {
         return encode_xtype( key, val, ext );
     }
 
     // shared_ptr 智能指针
     template <class T>
-    bool encode( const char*              key,
+    bool encode( const char* key,
                  const std::shared_ptr<T>& val,
-                 const Extend*            ext )
+                 const Extend* ext )
     {
         if ( val.get() == nullptr )
         {
@@ -248,8 +236,7 @@ public:
 
     // enum（走底层整型）
     template <class T>
-    typename yy_enable_if<std::is_enum<T>::value
-                              && !is_yypack_xtype<T>::value,
+    typename yy_enable_if<std::is_enum<T>::value && !is_yypack_xtype<T>::value,
                           bool>::type
     encode( const char* key, const T& val, const Extend* ext )
     {
@@ -260,10 +247,8 @@ public:
 
     // 裸指针不支持
     template <class T>
-    typename yy_enable_if<std::is_pointer<T>::value, bool>::type encode(
-        const char*   key,
-        const T&      val,
-        const Extend* ext )
+    typename yy_enable_if<std::is_pointer<T>::value, bool>::type
+    encode( const char* key, const T& val, const Extend* ext )
     {
         static_assert( !std::is_pointer<T>::value,
                        "yypack: no support pointer, use shared_ptr please" );
@@ -274,26 +259,23 @@ public:
     }
 
     template <class T>
-    inline bool encode_xtype( const char*   key,
-                              const T&      val,
-                              const Extend* ext )
+    inline bool encode_xtype( const char* key, const T& val, const Extend* ext )
     {
         return yypack_xtype_encode( *this, key, val, ext );
     }
 
     // type_spec 扩展点
     template <typename T>
-    inline typename yy_enable_if<is_yypack_type_spec<Writer, T>::value,
-                                 bool>::type
-    encode( const char* key, const T& val, const Extend* ext )
+    inline
+        typename yy_enable_if<is_yypack_type_spec<Writer, T>::value, bool>::type
+        encode( const char* key, const T& val, const Extend* ext )
     {
         return _w.encode_type_spec( key, val, ext );
     }
 
     // 仅用于 YY_PACK_JSON 声明的结构体
     template <class T>
-    typename yy_enable_if<is_yypack_out<T>::value
-                              && !is_yypack_xtype<T>::value,
+    typename yy_enable_if<is_yypack_out<T>::value && !is_yypack_xtype<T>::value,
                           bool>::type
     encode_struct( const char* key, const T& val, const Extend* ext )
     {
@@ -316,18 +298,22 @@ public:
     {
         _w.ArrayBegin( key, ext );
     }
+
     inline void ArrayEnd( const char* key, const Extend* ext )
     {
         _w.ArrayEnd( key, ext );
     }
+
     inline void ObjectBegin( const char* key, const Extend* ext )
     {
         _w.ObjectBegin( key, ext );
     }
+
     inline void ObjectEnd( const char* key, const Extend* ext )
     {
         _w.ObjectEnd( key, ext );
     }
+
     inline void WriteNull( const char* key, const Extend* ext )
     {
         _w.WriteNull( key, ext );
@@ -339,21 +325,25 @@ public:
         this->encode( key, val, ext );
         return *this;
     }
+
     encoder& ob( const char* key )
     {
         this->ObjectBegin( key, nullptr );
         return *this;
     }
+
     encoder& oe( const char* key = nullptr )
     {
         this->ObjectEnd( key, nullptr );
         return *this;
     }
+
     encoder& ab( const char* key )
     {
         this->ArrayBegin( key, nullptr );
         return *this;
     }
+
     encoder& ae( const char* key = nullptr )
     {
         this->ArrayEnd( key, nullptr );
@@ -362,9 +352,7 @@ public:
 
 private:
     template <class LIST>
-    bool encode_list( const char*  key,
-                      const LIST&  val,
-                      const Extend* ext )
+    bool encode_list( const char* key, const LIST& val, const Extend* ext )
     {
         size_t s = val.size();
         YYPACK_WRITE_EMPTY( ( s == 0 ) );
@@ -397,14 +385,11 @@ private:
         return true;
     }
 
-    inline std::string keyConvert( const std::string& key )
-    {
-        return key;
-    }
+    inline std::string keyConvert( const std::string& key ) { return key; }
 
     template <class T>
-    typename yy_enable_if<std::is_enum<T>::value, std::string>::type
-    keyConvert( const T& key )
+    typename yy_enable_if<std::is_enum<T>::value, std::string>::type keyConvert(
+        const T& key )
     {
         typename std::underlying_type<T>::type tmp =
             static_cast<typename std::underlying_type<T>::type>( key );

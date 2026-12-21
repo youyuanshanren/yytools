@@ -18,7 +18,6 @@
 
 #include "yy/debug_log.h"
 
-
 #if defined( _WIN32 )
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -114,7 +113,7 @@ MappedFile& MappedFile::operator=( MappedFile&& other ) noexcept
     other._file    = nullptr;
     other._mapping = nullptr;
 #else
-    _fd = other._fd;
+    _fd       = other._fd;
     other._fd = -1;
 #endif
     other._data     = nullptr;
@@ -139,9 +138,13 @@ bool MappedFile::open( const std::string& path )
         yyError( "MappedFile::open: 路径转换失败: %s", path.c_str() );
         return false;
     }
-    HANDLE hFile = ::CreateFileW(
-        wpath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-        FILE_ATTRIBUTE_NORMAL, nullptr );
+    HANDLE hFile = ::CreateFileW( wpath.c_str(),
+                                  GENERIC_READ,
+                                  FILE_SHARE_READ,
+                                  nullptr,
+                                  OPEN_EXISTING,
+                                  FILE_ATTRIBUTE_NORMAL,
+                                  nullptr );
     if ( hFile == INVALID_HANDLE_VALUE )
     {
         yyError( "MappedFile::open: CreateFileW 失败: %s", path.c_str() );
@@ -155,8 +158,8 @@ bool MappedFile::open( const std::string& path )
         ::CloseHandle( hFile );
         return false;
     }
-    HANDLE hMap = ::CreateFileMappingW(
-        hFile, nullptr, PAGE_READONLY, 0, 0, nullptr );
+    HANDLE hMap =
+        ::CreateFileMappingW( hFile, nullptr, PAGE_READONLY, 0, 0, nullptr );
     if ( hMap == nullptr )
     {
         yyError( "MappedFile::open: CreateFileMappingW 失败: %s",
@@ -172,10 +175,10 @@ bool MappedFile::open( const std::string& path )
         ::CloseHandle( hFile );
         return false;
     }
-    _file    = hFile;
-    _mapping = hMap;
-    _data    = view;
-    _size    = static_cast<size_t>( li.QuadPart );
+    _file     = hFile;
+    _mapping  = hMap;
+    _data     = view;
+    _size     = static_cast<size_t>( li.QuadPart );
     _writable = false;
     return true;
 #else
@@ -192,9 +195,12 @@ bool MappedFile::open( const std::string& path )
         ::close( fd );
         return false;
     }
-    void* view = ::mmap(
-        nullptr, static_cast<size_t>( st.st_size ), PROT_READ, MAP_SHARED,
-        fd, 0 );
+    void* view = ::mmap( nullptr,
+                         static_cast<size_t>( st.st_size ),
+                         PROT_READ,
+                         MAP_SHARED,
+                         fd,
+                         0 );
     if ( view == MAP_FAILED )
     {
         yyError( "MappedFile::open: mmap 失败: %s", path.c_str() );
@@ -232,9 +238,13 @@ bool MappedFile::open( const std::string& path, size_t size, bool writable )
     }
     DWORD access = writable ? ( GENERIC_READ | GENERIC_WRITE ) : GENERIC_READ;
     DWORD create = writable ? OPEN_ALWAYS : OPEN_EXISTING;
-    HANDLE hFile = ::CreateFileW(
-        wpath.c_str(), access, FILE_SHARE_READ, nullptr, create,
-        FILE_ATTRIBUTE_NORMAL, nullptr );
+    HANDLE hFile = ::CreateFileW( wpath.c_str(),
+                                  access,
+                                  FILE_SHARE_READ,
+                                  nullptr,
+                                  create,
+                                  FILE_ATTRIBUTE_NORMAL,
+                                  nullptr );
     if ( hFile == INVALID_HANDLE_VALUE )
     {
         yyError( "MappedFile::open: CreateFileW 失败: %s", path.c_str() );
@@ -245,8 +255,8 @@ bool MappedFile::open( const std::string& path, size_t size, bool writable )
         // 把文件扩展到 size 长度
         LARGE_INTEGER li;
         li.QuadPart = static_cast<LONGLONG>( size );
-        if ( !::SetFilePointerEx( hFile, li, nullptr, FILE_BEGIN ) ||
-             !::SetEndOfFile( hFile ) )
+        if ( !::SetFilePointerEx( hFile, li, nullptr, FILE_BEGIN )
+             || !::SetEndOfFile( hFile ) )
         {
             yyError( "MappedFile::open: 扩展文件失败: %s", path.c_str() );
             ::CloseHandle( hFile );
@@ -258,17 +268,21 @@ bool MappedFile::open( const std::string& path, size_t size, bool writable )
         // 只读映射要求文件长度不小于 size
         LARGE_INTEGER li;
         li.QuadPart = 0;
-        if ( !::GetFileSizeEx( hFile, &li ) ||
-             static_cast<uint64_t>( li.QuadPart ) < size )
+        if ( !::GetFileSizeEx( hFile, &li )
+             || static_cast<uint64_t>( li.QuadPart ) < size )
         {
             yyError( "MappedFile::open: 文件长度不足: %s", path.c_str() );
             ::CloseHandle( hFile );
             return false;
         }
     }
-    HANDLE hMap = ::CreateFileMappingW(
-        hFile, nullptr, writable ? PAGE_READWRITE : PAGE_READONLY, 0, 0,
-        nullptr );
+    HANDLE hMap =
+        ::CreateFileMappingW( hFile,
+                              nullptr,
+                              writable ? PAGE_READWRITE : PAGE_READONLY,
+                              0,
+                              0,
+                              nullptr );
     if ( hMap == nullptr )
     {
         yyError( "MappedFile::open: CreateFileMappingW 失败: %s",
@@ -277,8 +291,11 @@ bool MappedFile::open( const std::string& path, size_t size, bool writable )
         return false;
     }
     void* view = ::MapViewOfFile(
-        hMap, writable ? ( FILE_MAP_WRITE | FILE_MAP_READ ) : FILE_MAP_READ,
-        0, 0, size );
+        hMap,
+        writable ? ( FILE_MAP_WRITE | FILE_MAP_READ ) : FILE_MAP_READ,
+        0,
+        0,
+        size );
     if ( view == nullptr )
     {
         yyError( "MappedFile::open: MapViewOfFile 失败: %s", path.c_str() );
@@ -313,8 +330,8 @@ bool MappedFile::open( const std::string& path, size_t size, bool writable )
     else
     {
         struct stat st;
-        if ( ::fstat( fd, &st ) != 0 ||
-             static_cast<size_t>( st.st_size ) < size )
+        if ( ::fstat( fd, &st ) != 0
+             || static_cast<size_t>( st.st_size ) < size )
         {
             yyError( "MappedFile::open: 文件长度不足: %s", path.c_str() );
             ::close( fd );
@@ -322,8 +339,7 @@ bool MappedFile::open( const std::string& path, size_t size, bool writable )
         }
     }
     const int prot = writable ? ( PROT_READ | PROT_WRITE ) : PROT_READ;
-    void* view =
-        ::mmap( nullptr, size, prot, MAP_SHARED, fd, 0 );
+    void* view     = ::mmap( nullptr, size, prot, MAP_SHARED, fd, 0 );
     if ( view == MAP_FAILED )
     {
         yyError( "MappedFile::open: mmap 失败: %s", path.c_str() );

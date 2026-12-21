@@ -49,11 +49,10 @@ public:
      ************************************************************************/
     explicit TokenBucket( double rate, double capacity = 0.0 )
         : _rate( rate )
-        , _capacity( capacity > 0.0 ? capacity
-                                    : ( rate > 0.0 ? rate : 1.0 ) )
+        , _capacity( capacity > 0.0 ? capacity : ( rate > 0.0 ? rate : 1.0 ) )
     {
         _tokens = _capacity;
-        _last  = std::chrono::steady_clock::now();
+        _last   = std::chrono::steady_clock::now();
     }
 
     /************************************************************************
@@ -142,7 +141,7 @@ public:
     {
         std::lock_guard<std::mutex> lock( _mutex );
         _tokens = _capacity;
-        _last  = std::chrono::steady_clock::now();
+        _last   = std::chrono::steady_clock::now();
     }
 
     /************************************************************************
@@ -205,10 +204,10 @@ private:
         }
     }
 
-    mutable std::mutex _mutex;      ///< 保护令牌状态
-    double             _rate { 0.0 };  ///< 每秒产生的令牌数
-    double             _capacity { 0.0 };  ///< 桶容量
-    mutable double     _tokens { 0.0 };  ///< 当前令牌数
+    mutable std::mutex _mutex;                            ///< 保护令牌状态
+    double _rate { 0.0 };                                 ///< 每秒产生的令牌数
+    double _capacity { 0.0 };                             ///< 桶容量
+    mutable double _tokens { 0.0 };                       ///< 当前令牌数
     mutable std::chrono::steady_clock::time_point _last;  ///< 上次补充时刻
 };
 

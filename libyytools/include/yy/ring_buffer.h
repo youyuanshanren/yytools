@@ -51,7 +51,7 @@ class SpscRingBuffer
 {
     static_assert(
         std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>,
-        "SpscRingBuffer: T must be move-constructible or copy-constructible");
+        "SpscRingBuffer: T must be move-constructible or copy-constructible" );
 
 public:
     DELETE_COPY( SpscRingBuffer )
@@ -217,7 +217,10 @@ private:
         alignas( alignof( T ) ) unsigned char raw[ sizeof( T ) ];
         bool constructed = false;
 
-        T& value() { return *reinterpret_cast<T*>( static_cast<void*>( raw ) ); }
+        T& value()
+        {
+            return *reinterpret_cast<T*>( static_cast<void*>( raw ) );
+        }
 
         template <class U>
         void construct( U&& item )
@@ -243,7 +246,7 @@ private:
     /// 读写游标（tail 偏移 0，head 偏移 64，static_assert 已验证）
     Cursors _cur;
 
-    Slot* _slots   = nullptr;
+    Slot* _slots      = nullptr;
     size_t _indexMask = 0;  // 容量 - 1（容量为 2 的幂）
 };
 

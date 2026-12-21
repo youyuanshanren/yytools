@@ -92,135 +92,165 @@
 // 原理: 将 __VA_ARGS__ 与逆序数字序列拼接，从序列中取第 N 个值得到参数个数
 //=============================================================================
 
-#define YYPACK_REFLECT_EXPAND( ... )              __VA_ARGS__
-#define YYPACK_REFLECT_FOR_EACH_1( What, T, X )   What( T, X )
+#define YYPACK_REFLECT_EXPAND( ... )            __VA_ARGS__
+#define YYPACK_REFLECT_FOR_EACH_1( What, T, X ) What( T, X )
 #define YYPACK_REFLECT_FOR_EACH_2( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_1( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(             \
+                      YYPACK_REFLECT_FOR_EACH_1( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_3( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_2( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(             \
+                      YYPACK_REFLECT_FOR_EACH_2( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_4( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_3( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(             \
+                      YYPACK_REFLECT_FOR_EACH_3( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_5( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_4( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(             \
+                      YYPACK_REFLECT_FOR_EACH_4( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_6( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_5( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(             \
+                      YYPACK_REFLECT_FOR_EACH_5( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_7( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_6( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(             \
+                      YYPACK_REFLECT_FOR_EACH_6( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_8( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_7( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(             \
+                      YYPACK_REFLECT_FOR_EACH_7( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_9( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_8( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(             \
+                      YYPACK_REFLECT_FOR_EACH_8( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_10( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_9( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_9( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_11( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_10( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_10( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_12( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_11( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_11( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_13( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_12( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_12( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_14( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_13( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_13( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_15( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_14( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_14( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_16( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_15( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_15( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_17( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_16( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_16( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_18( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_17( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_17( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_19( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_18( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_18( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_20( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_19( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_19( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_21( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_20( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_20( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_22( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_21( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_21( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_23( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_22( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_22( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_24( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_23( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_23( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_25( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_24( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_24( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_26( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_25( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_25( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_27( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_26( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_26( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_28( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_27( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_27( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_29( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_28( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_28( What, T, __VA_ARGS__ ) )
 #define YYPACK_REFLECT_FOR_EACH_30( What, T, X, ... ) \
-    What( T, X ), YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_FOR_EACH_29( What, T, __VA_ARGS__ ) )
+    What( T, X ), YYPACK_REFLECT_EXPAND(              \
+                      YYPACK_REFLECT_FOR_EACH_29( What, T, __VA_ARGS__ ) )
 
 // 参数选择器宏
-#define YYPACK_REFLECT_GET_MACRO( _1,  \
-                       _2,  \
-                       _3,  \
-                       _4,  \
-                       _5,  \
-                       _6,  \
-                       _7,  \
-                       _8,  \
-                       _9,  \
-                       _10, \
-                       _11, \
-                       _12, \
-                       _13, \
-                       _14, \
-                       _15, \
-                       _16, \
-                       _17, \
-                       _18, \
-                       _19, \
-                       _20, \
-                       _21, \
-                       _22, \
-                       _23, \
-                       _24, \
-                       _25, \
-                       _26, \
-                       _27, \
-                       _28, \
-                       _29, \
-                       _30, \
-                       NAME, \
-                       ... ) \
+#define YYPACK_REFLECT_GET_MACRO( _1,   \
+                                  _2,   \
+                                  _3,   \
+                                  _4,   \
+                                  _5,   \
+                                  _6,   \
+                                  _7,   \
+                                  _8,   \
+                                  _9,   \
+                                  _10,  \
+                                  _11,  \
+                                  _12,  \
+                                  _13,  \
+                                  _14,  \
+                                  _15,  \
+                                  _16,  \
+                                  _17,  \
+                                  _18,  \
+                                  _19,  \
+                                  _20,  \
+                                  _21,  \
+                                  _22,  \
+                                  _23,  \
+                                  _24,  \
+                                  _25,  \
+                                  _26,  \
+                                  _27,  \
+                                  _28,  \
+                                  _29,  \
+                                  _30,  \
+                                  NAME, \
+                                  ... ) \
     NAME
 
 // 主入口宏
-#define YYPACK_REFLECT_FOR_EACH( What, T, ... )     \
-    YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_GET_MACRO( __VA_ARGS__, \
-                               YYPACK_REFLECT_FOR_EACH_30, \
-                               YYPACK_REFLECT_FOR_EACH_29, \
-                               YYPACK_REFLECT_FOR_EACH_28, \
-                               YYPACK_REFLECT_FOR_EACH_27, \
-                               YYPACK_REFLECT_FOR_EACH_26, \
-                               YYPACK_REFLECT_FOR_EACH_25, \
-                               YYPACK_REFLECT_FOR_EACH_24, \
-                               YYPACK_REFLECT_FOR_EACH_23, \
-                               YYPACK_REFLECT_FOR_EACH_22, \
-                               YYPACK_REFLECT_FOR_EACH_21, \
-                               YYPACK_REFLECT_FOR_EACH_20, \
-                               YYPACK_REFLECT_FOR_EACH_19, \
-                               YYPACK_REFLECT_FOR_EACH_18, \
-                               YYPACK_REFLECT_FOR_EACH_17, \
-                               YYPACK_REFLECT_FOR_EACH_16, \
-                               YYPACK_REFLECT_FOR_EACH_15, \
-                               YYPACK_REFLECT_FOR_EACH_14, \
-                               YYPACK_REFLECT_FOR_EACH_13, \
-                               YYPACK_REFLECT_FOR_EACH_12, \
-                               YYPACK_REFLECT_FOR_EACH_11, \
-                               YYPACK_REFLECT_FOR_EACH_10, \
-                               YYPACK_REFLECT_FOR_EACH_9,  \
-                               YYPACK_REFLECT_FOR_EACH_8,  \
-                               YYPACK_REFLECT_FOR_EACH_7,  \
-                               YYPACK_REFLECT_FOR_EACH_6,  \
-                               YYPACK_REFLECT_FOR_EACH_5,  \
-                               YYPACK_REFLECT_FOR_EACH_4,  \
-                               YYPACK_REFLECT_FOR_EACH_3,  \
-                               YYPACK_REFLECT_FOR_EACH_2,  \
-                               YYPACK_REFLECT_FOR_EACH_1 )( What, T, __VA_ARGS__ ) )
+#define YYPACK_REFLECT_FOR_EACH( What, T, ... )      \
+    YYPACK_REFLECT_EXPAND( YYPACK_REFLECT_GET_MACRO( \
+        __VA_ARGS__,                                 \
+        YYPACK_REFLECT_FOR_EACH_30,                  \
+        YYPACK_REFLECT_FOR_EACH_29,                  \
+        YYPACK_REFLECT_FOR_EACH_28,                  \
+        YYPACK_REFLECT_FOR_EACH_27,                  \
+        YYPACK_REFLECT_FOR_EACH_26,                  \
+        YYPACK_REFLECT_FOR_EACH_25,                  \
+        YYPACK_REFLECT_FOR_EACH_24,                  \
+        YYPACK_REFLECT_FOR_EACH_23,                  \
+        YYPACK_REFLECT_FOR_EACH_22,                  \
+        YYPACK_REFLECT_FOR_EACH_21,                  \
+        YYPACK_REFLECT_FOR_EACH_20,                  \
+        YYPACK_REFLECT_FOR_EACH_19,                  \
+        YYPACK_REFLECT_FOR_EACH_18,                  \
+        YYPACK_REFLECT_FOR_EACH_17,                  \
+        YYPACK_REFLECT_FOR_EACH_16,                  \
+        YYPACK_REFLECT_FOR_EACH_15,                  \
+        YYPACK_REFLECT_FOR_EACH_14,                  \
+        YYPACK_REFLECT_FOR_EACH_13,                  \
+        YYPACK_REFLECT_FOR_EACH_12,                  \
+        YYPACK_REFLECT_FOR_EACH_11,                  \
+        YYPACK_REFLECT_FOR_EACH_10,                  \
+        YYPACK_REFLECT_FOR_EACH_9,                   \
+        YYPACK_REFLECT_FOR_EACH_8,                   \
+        YYPACK_REFLECT_FOR_EACH_7,                   \
+        YYPACK_REFLECT_FOR_EACH_6,                   \
+        YYPACK_REFLECT_FOR_EACH_5,                   \
+        YYPACK_REFLECT_FOR_EACH_4,                   \
+        YYPACK_REFLECT_FOR_EACH_3,                   \
+        YYPACK_REFLECT_FOR_EACH_2,                   \
+        YYPACK_REFLECT_FOR_EACH_1 )( What, T, __VA_ARGS__ ) )
 
 #define YYPACK_REFLECT_MAKE_PAIR( T, X ) std::make_pair( #X, &T::X )
 
@@ -271,8 +301,7 @@ template <typename T>
 struct is_yyreflect_struct<
     T,
     std::void_t<decltype( YYReflectTraits<T>::fields() ),
-                decltype( YYReflectTraits<T>::structName() )>>
-    : std::true_type
+                decltype( YYReflectTraits<T>::structName() )>> : std::true_type
 {
 };
 
@@ -292,17 +321,17 @@ struct is_yyreflect_struct<
  * 成员指针) tuple，structName() 返回类型名。支持在第三方结构体
  * 定义之外声明，不必修改其定义
  ************************************************************************/
-#define YY_PACK_REFLECT( StructName, ... )                                     \
-    template <>                                                              \
-    struct yy::YYReflectTraits<StructName>                                       \
-    {                                                                        \
-        static constexpr auto fields()                                       \
-        {                                                                    \
-            using T = StructName;                                            \
-            return std::make_tuple(                                          \
-                YYPACK_REFLECT_FOR_EACH( YYPACK_REFLECT_MAKE_PAIR, T, __VA_ARGS__ ) );            \
-        }                                                                    \
-        static constexpr const char* structName() { return #StructName; }    \
+#define YY_PACK_REFLECT( StructName, ... )                                \
+    template <>                                                           \
+    struct yy::YYReflectTraits<StructName>                                \
+    {                                                                     \
+        static constexpr auto fields()                                    \
+        {                                                                 \
+            using T = StructName;                                         \
+            return std::make_tuple( YYPACK_REFLECT_FOR_EACH(              \
+                YYPACK_REFLECT_MAKE_PAIR, T, __VA_ARGS__ ) );             \
+        }                                                                 \
+        static constexpr const char* structName() { return #StructName; } \
     };
 
 #endif  // YY_YYPACK_REFLECT_H

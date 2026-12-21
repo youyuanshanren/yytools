@@ -8,8 +8,8 @@
  * @version 0.0.1
  * @date    2026-11-26
  * **********************************************************************
- * @remarks QNX libc++8 缺 std::filesystem 相关 typeinfo（QNX libc++8 兼容限制），
- *          因此本实现完全基于 fopen/opendir/stat/rename/symlink 与
+ * @remarks QNX libc++8 缺 std::filesystem 相关 typeinfo（QNX libc++8
+ * 兼容限制）， 因此本实现完全基于 fopen/opendir/stat/rename/symlink 与
  *          CreateFile/FindFirstFile/MoveFileEx 等原生接口
  ************************************************************************/
 #ifndef _CRT_SECURE_NO_WARNINGS
@@ -739,8 +739,14 @@ StatInfo getInfo( const std::string& path )
 #ifdef _WIN32
     // Windows 无 Unix 式执行位：只读属性 → 读位，可写属性 → 写位
     info.mode = 0;
-    if ( ( st.st_mode & _S_IREAD ) != 0 ) info.mode |= 0400;
-    if ( ( st.st_mode & _S_IWRITE ) != 0 ) info.mode |= 0200;
+    if ( ( st.st_mode & _S_IREAD ) != 0 )
+    {
+        info.mode |= 0400;
+    }
+    if ( ( st.st_mode & _S_IWRITE ) != 0 )
+    {
+        info.mode |= 0200;
+    }
 #else
     info.mode = static_cast<unsigned int>( st.st_mode & 0777 );
 #endif
@@ -757,14 +763,14 @@ StatInfo getInfo( const std::string& path )
 std::string modeToString( unsigned int mode )
 {
     static const char* kRwx = "rwx";
-    std::string        out;
+    std::string out;
     out.reserve( 9 );
     for ( int shift = 6; shift >= 0; shift -= 3 )
     {
         const unsigned int bits = ( mode >> shift ) & 07u;
-        out.push_back( ( bits & 04u ) ? kRwx[0] : '-' );
-        out.push_back( ( bits & 02u ) ? kRwx[1] : '-' );
-        out.push_back( ( bits & 01u ) ? kRwx[2] : '-' );
+        out.push_back( ( bits & 04u ) ? kRwx[ 0 ] : '-' );
+        out.push_back( ( bits & 02u ) ? kRwx[ 1 ] : '-' );
+        out.push_back( ( bits & 01u ) ? kRwx[ 2 ] : '-' );
     }
     return out;
 }

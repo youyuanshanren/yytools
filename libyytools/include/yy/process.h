@@ -38,7 +38,7 @@ namespace yy {
  ************************************************************************/
 struct ProcessOptions
 {
-    std::string workingDir;  ///< 工作目录，空 = 继承当前进程
+    std::string workingDir;      ///< 工作目录，空 = 继承当前进程
     bool mergeStderr { false };  ///< true 时 stderr 合并到 stdout
     /// 追加 / 覆盖的环境变量（未列出的仍继承父进程）
     std::map<std::string, std::string> environment;
@@ -68,7 +68,7 @@ public:
      **********************************************************************/
     bool start( const std::string& program,
                 const std::vector<std::string>& args = {},
-                const ProcessOptions& opts = {} );
+                const ProcessOptions& opts           = {} );
 
     /************************************************************************
      * @brief   设置后续 start() 的子进程环境变量（覆盖式）
@@ -157,7 +157,7 @@ public:
                      std::string* out,
                      std::string* err,
                      int* exitCode,
-                     int timeoutMs = -1,
+                     int timeoutMs                 = -1,
                      const std::string& workingDir = "" );
 
 private:

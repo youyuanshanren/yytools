@@ -20,8 +20,8 @@
 #pragma once
 
 #include <chrono>
-#include <cstdio>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 #include <string>
 #include <utility>
@@ -50,15 +50,15 @@ public:
     /************************************************************************
      * @brief   构造并立即开始计时
      ************************************************************************/
-    StopWatch() : _start( Clock::now() ) {}
+    StopWatch()
+        : _start( Clock::now() )
+    {
+    }
 
     /************************************************************************
      * @brief   重新开始计时（清零）
      ************************************************************************/
-    void start()
-    {
-        _start = Clock::now();
-    }
+    void start() { _start = Clock::now(); }
 
     /************************************************************************
      * @brief   重新开始计时，并返回重新开始前已经过的毫秒数
@@ -67,10 +67,10 @@ public:
     int64_t restart()
     {
         TimePoint now = Clock::now();
-        int64_t ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                          now - _start )
-                          .count();
-        _start = now;
+        int64_t ms    = std::chrono::duration_cast<std::chrono::milliseconds>(
+                            now - _start )
+                            .count();
+        _start        = now;
         return ms;
     }
 
@@ -109,10 +109,7 @@ public:
      * @param   ms 阈值（毫秒）
      * @return  true 表示自 start 起经过的时间 >= ms
      ************************************************************************/
-    bool hasExpired( int64_t ms ) const
-    {
-        return elapsed() >= ms;
-    }
+    bool hasExpired( int64_t ms ) const { return elapsed() >= ms; }
 
 private:
     TimePoint _start;
@@ -129,7 +126,8 @@ private:
  *       loadConfig();
  *   }  // 析构打印 [loadConfig] 1234 us
  * 用法二（自定义回调）：
- *   yy::ScopeTimer t( "render", [](auto& name, auto us){ log("%s %ld", name.c_str(), us); } );
+ *   yy::ScopeTimer t( "render", [](auto& name, auto us){ log("%s %ld",
+ * name.c_str(), us); } );
  ************************************************************************/
 class ScopeTimer
 {
@@ -141,7 +139,8 @@ public:
      * @param   name 埋点名（打印前缀）
      ************************************************************************/
     explicit ScopeTimer( std::string name )
-        : _name( std::move( name ) ), _cb( defaultCallback() )
+        : _name( std::move( name ) )
+        , _cb( defaultCallback() )
     {
     }
 
@@ -151,7 +150,8 @@ public:
      * @param   cb 回调，参数为 (name, elapsed_us)
      ************************************************************************/
     ScopeTimer( std::string name, Callback cb )
-        : _name( std::move( name ) ), _cb( std::move( cb ) )
+        : _name( std::move( name ) )
+        , _cb( std::move( cb ) )
     {
     }
 
@@ -174,7 +174,9 @@ private:
     {
         return []( const std::string& name, int64_t us )
         {
-            std::fprintf( stderr, "[ScopeTimer] %s : %lld us\n", name.c_str(),
+            std::fprintf( stderr,
+                          "[ScopeTimer] %s : %lld us\n",
+                          name.c_str(),
                           static_cast<long long>( us ) );
         };
     }

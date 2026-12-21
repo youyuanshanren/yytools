@@ -144,7 +144,7 @@ public:
         // 把写线程私有缓冲发布为新的“中间”缓冲，并置新数据标志；
         // 原来的中间缓冲成为下一次写目标。release 保证数据先于索引可见。
         const uint8_t w = _writeIndex;
-        uint8_t       s = _state.load( std::memory_order_relaxed );
+        uint8_t s       = _state.load( std::memory_order_relaxed );
         for ( ;; )
         {
             const uint8_t oldMiddle = static_cast<uint8_t>( s & kIndexMask );
@@ -215,7 +215,7 @@ private:
     static constexpr uint8_t kIndexMask = 0x03;  ///< 低 2 位：中间缓冲索引
     static constexpr uint8_t kNewFlag   = 0x04;  ///< 第 3 位：有新数据
 
-    BufferType _buffers[ 3 ] {};  ///< 三个缓冲区
+    BufferType _buffers[ 3 ] {};        ///< 三个缓冲区
     std::atomic<uint8_t> _state { 2 };  ///< 唯一共享状态：中间索引 + 新数据位
     uint8_t _writeIndex { 0 };          ///< 写线程私有索引
     uint8_t _readIndex { 1 };           ///< 读线程私有索引

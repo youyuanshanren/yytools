@@ -81,7 +81,7 @@ using WalkFn = std::function<void( const std::string& path,
  ************************************************************************/
 YY_API int walkDir( const std::string& root,
                     const WalkFn& fn,
-                    const WalkOptions& opts = WalkOptions{} );
+                    const WalkOptions& opts = WalkOptions {} );
 
 /************************************************************************
  * @brief   fnmatch 风格通配符匹配
@@ -98,8 +98,7 @@ YY_API int walkDir( const std::string& root,
  * - 该函数为纯字符串匹配，不区分文件/目录，也不做隐藏文件过滤；
  *   glob 的按目录分段匹配另有实现（'*' 不跨 '/'）。
  ************************************************************************/
-YY_API bool matchPattern( const std::string& name,
-                           const std::string& pattern );
+YY_API bool matchPattern( const std::string& name, const std::string& pattern );
 
 /************************************************************************
  * @brief   通配符查找
@@ -136,8 +135,8 @@ YY_API std::vector<std::string> glob( const std::string& pattern );
  * - 不保留源文件的权限位与时间戳。
  ************************************************************************/
 YY_API bool copyTree( const std::string& src,
-                       const std::string& dst,
-                       bool overwrite = true );
+                      const std::string& dst,
+                      bool overwrite = true );
 
 /************************************************************************
  * @brief   设置文件权限
@@ -162,9 +161,9 @@ YY_API bool chmod( const std::string& path, unsigned int mode );
  ************************************************************************/
 enum class AccessMode
 {
-    Read,   // F_OK / R_OK
-    Write,  // W_OK
-    Execute // X_OK
+    Read,    // F_OK / R_OK
+    Write,   // W_OK
+    Execute  // X_OK
 };
 
 /************************************************************************

@@ -23,38 +23,47 @@ namespace {
 int hexVal( char c )
 {
     if ( c >= '0' && c <= '9' )
+    {
         return c - '0';
+    }
     if ( c >= 'a' && c <= 'f' )
+    {
         return c - 'a' + 10;
+    }
     if ( c >= 'A' && c <= 'F' )
+    {
         return c - 'A' + 10;
+    }
     return -1;
 }
 
 /// 字符是否为 RFC 3986 unreserved（无需编码）
 bool isUnreserved( char c )
 {
-    return std::isalnum( static_cast<unsigned char>( c ) ) || c == '-' || c == '_' ||
-           c == '.' || c == '~';
+    return std::isalnum( static_cast<unsigned char>( c ) ) || c == '-'
+           || c == '_' || c == '.' || c == '~';
 }
 
 std::string toLower( std::string s )
 {
     for ( char& c : s )
     {
-        c = static_cast<char>( std::tolower( static_cast<unsigned char>( c ) ) );
+        c = static_cast<char>(
+            std::tolower( static_cast<unsigned char>( c ) ) );
     }
     return s;
 }
 
 /// 把串按第一个分隔符切成两段
-void splitFirst( const std::string& s, char sep, std::string& left,
+void splitFirst( const std::string& s,
+                 char sep,
+                 std::string& left,
                  std::string& right )
 {
     size_t pos = s.find( sep );
     if ( pos == std::string::npos )
     {
-        left  = s;
+        left = s;
         right.clear();
     }
     else
@@ -73,8 +82,8 @@ std::string urlEncode( const std::string& s, bool encodeSlash )
     out.reserve( s.size() );
     for ( unsigned char c : s )
     {
-        if ( isUnreserved( static_cast<char>( c ) ) ||
-             ( !encodeSlash && c == '/' ) )
+        if ( isUnreserved( static_cast<char>( c ) )
+             || ( !encodeSlash && c == '/' ) )
         {
             out.push_back( static_cast<char>( c ) );
         }
@@ -142,10 +151,10 @@ std::map<std::string, std::string> parseQuery( const std::string& query )
     size_t start = 0;
     while ( start <= query.size() )
     {
-        size_t amp = query.find( '&', start );
-        std::string pair =
-            ( amp == std::string::npos ) ? query.substr( start )
-                                         : query.substr( start, amp - start );
+        size_t amp       = query.find( '&', start );
+        std::string pair = ( amp == std::string::npos )
+                               ? query.substr( start )
+                               : query.substr( start, amp - start );
         start = ( amp == std::string::npos ) ? query.size() + 1 : amp + 1;
         if ( pair.empty() )
         {
@@ -156,10 +165,11 @@ std::map<std::string, std::string> parseQuery( const std::string& query )
         {
             pair = pair.substr( 1 );
         }
-        size_t eq = pair.find( '=' );
-        std::string k = ( eq == std::string::npos ) ? pair : pair.substr( 0, eq );
-        std::string v =
-            ( eq == std::string::npos ) ? std::string() : pair.substr( eq + 1 );
+        size_t eq     = pair.find( '=' );
+        std::string k = ( eq == std::string::npos ) ? pair
+                                                    : pair.substr( 0, eq );
+        std::string v = ( eq == std::string::npos ) ? std::string()
+                                                    : pair.substr( eq + 1 );
         out[ urlDecode( k, true ) ] = urlDecode( v, true );
     }
     return out;
@@ -195,7 +205,7 @@ Url parseUrl( const std::string& url )
     size_t scheme_sep = s.find( "://" );
     if ( scheme_sep != std::string::npos )
     {
-        u.scheme = toLower( s.substr( 0, scheme_sep ) );
+        u.scheme         = toLower( s.substr( 0, scheme_sep ) );
         std::string rest = s.substr( scheme_sep + 3 );
         size_t slash     = rest.find( '/' );
         if ( slash == std::string::npos )
@@ -266,8 +276,8 @@ Url parseUrl( const std::string& url )
                     u.host = hostport.substr( 1, br - 1 );
                     if ( br + 1 < hostport.size() && hostport[ br + 1 ] == ':' )
                     {
-                        u.port = static_cast<uint16_t>(
-                            std::strtol( hostport.c_str() + br + 2, nullptr, 10 ) );
+                        u.port = static_cast<uint16_t>( std::strtol(
+                            hostport.c_str() + br + 2, nullptr, 10 ) );
                     }
                 }
                 else
@@ -283,8 +293,8 @@ Url parseUrl( const std::string& url )
                 if ( colon != std::string::npos )
                 {
                     u.host = hostport.substr( 0, colon );
-                    u.port = static_cast<uint16_t>(
-                        std::strtol( hostport.c_str() + colon + 1, nullptr, 10 ) );
+                    u.port = static_cast<uint16_t>( std::strtol(
+                        hostport.c_str() + colon + 1, nullptr, 10 ) );
                 }
                 else
                 {

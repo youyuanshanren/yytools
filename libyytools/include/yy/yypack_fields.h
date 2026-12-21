@@ -57,9 +57,9 @@ namespace detail {
 template <typename Owner, auto Ptr>
 struct MemberRef
 {
-    using owner_type = Owner;
-    using member_type =
-        std::remove_cv_t<std::remove_reference_t<decltype( std::declval<Owner&>().*Ptr )>>;
+    using owner_type  = Owner;
+    using member_type = std::remove_cv_t<
+        std::remove_reference_t<decltype( std::declval<Owner&>().*Ptr )>>;
     static constexpr auto ptr = Ptr;
 };
 
@@ -71,7 +71,7 @@ template <typename Ref>
 struct PackField
 {
     const char* name;
-    Ref         ref;
+    Ref ref;
 };
 
 /************************************************************************
@@ -93,7 +93,9 @@ template <typename MemberPtr>
 inline PackField<LegacyRef<MemberPtr>> adaptLegacyField(
     const std::pair<const char*, MemberPtr>& f )
 {
-    return PackField<LegacyRef<MemberPtr>>{ f.first, LegacyRef<MemberPtr>{ f.second } };
+    return PackField<LegacyRef<MemberPtr>> {
+        f.first, LegacyRef<MemberPtr> { f.second }
+    };
 }
 
 /************************************************************************
@@ -129,12 +131,8 @@ inline void visitField( const PackField<Ref>& f, Fn&& fn )
 template <typename Fields, typename Fn>
 inline void forEachField( const Fields& fields, Fn&& fn )
 {
-    std::apply(
-        [ & ]( const auto&... f )
-        {
-            ( visitField( f, fn ), ... );
-        },
-        fields );
+    std::apply( [ & ]( const auto&... f ) { ( visitField( f, fn ), ... ); },
+                fields );
 }
 
 /************************************************************************
@@ -149,14 +147,14 @@ template <typename T>
 struct PackValueTraits
 {
     static constexpr bool is_arithmetic = std::is_arithmetic<T>::value;
-    static constexpr bool is_char      = std::is_same<T, char>::value
+    static constexpr bool is_char   = std::is_same<T, char>::value
                                       || std::is_same<T, signed char>::value
                                       || std::is_same<T, unsigned char>::value;
-    static constexpr bool is_string    = std::is_same<T, std::string>::value
+    static constexpr bool is_string = std::is_same<T, std::string>::value
                                       || std::is_same<T, const char*>::value
                                       || std::is_same<T, char*>::value;
-    static constexpr bool is_array     = std::is_array<T>::value;
-    static constexpr bool is_enum      = std::is_enum<T>::value;
+    static constexpr bool is_array  = std::is_array<T>::value;
+    static constexpr bool is_enum   = std::is_enum<T>::value;
 };
 
 //=============================================================================
@@ -226,8 +224,8 @@ template <typename Ref>
 struct PackBinaryField
 {
     using ref_type = Ref;
-    const char*  name;
-    Ref          ref;
+    const char* name;
+    Ref ref;
     PackEncodeFn enc;
     PackDecodeFn dec;
 };
@@ -327,10 +325,7 @@ struct IsPackBytes : std::false_type
 template <typename T>
 struct PackTextCodec
 {
-    static std::string toBytes( const T& value )
-    {
-        return value;
-    }
+    static std::string toBytes( const T& value ) { return value; }
 
     static void fromBytes( const std::string& bytes, T& value )
     {
@@ -363,7 +358,6 @@ struct PackBytesCodec
 }  // namespace detail
 }  // namespace yy
 
-
 //=============================================================================
 // 容器扩展宏：把第三方容器（如 Qt 的 QList / QString）接入序列化
 // 本组宏不引入任何第三方头文件，只生成 trait 特化
@@ -388,10 +382,10 @@ struct PackBytesCodec
  * （QList<T>）、双参数（QMap<K, V>）及带分配器的多参数类型都能匹配；
  * 形如 TYPE<T, A...> 的写法在 clang 下会被判为「模板实参过多」而拒绝。
  ************************************************************************/
-#define YY_PACK_AS_SEQUENCE( TYPE )                                           \
-    template <typename... A>                                                 \
-    struct yy::detail::IsPackSequence<TYPE<A...>> : std::true_type          \
-    {                                                                         \
+#define YY_PACK_AS_SEQUENCE( TYPE )                                \
+    template <typename... A>                                       \
+    struct yy::detail::IsPackSequence<TYPE<A...>> : std::true_type \
+    {                                                              \
     };
 
 /************************************************************************
@@ -406,17 +400,18 @@ struct PackBytesCodec
  *   #include <QMap>
  *   YY_PACK_AS_ASSOC( QMap );
  ************************************************************************/
-#define YY_PACK_AS_ASSOC( TYPE )                                              \
-    template <typename... A>                                                 \
-    struct yy::detail::IsPackAssoc<TYPE<A...>> : std::true_type             \
-    {                                                                         \
+#define YY_PACK_AS_ASSOC( TYPE )                                \
+    template <typename... A>                                    \
+    struct yy::detail::IsPackAssoc<TYPE<A...>> : std::true_type \
+    {                                                           \
     };
 
 /************************************************************************
  * @brief   把类类型接入「文本容器」序列化路径
  * @param   TYPE     类型名（非模板类）
  * @param   TO_EXPR  转字节表达式（形参 v 为 const TYPE&，返回可转 std::string）
- * @param   FROM_EXPR 由字节还原表达式（形参 s 为 const std::string&，v 为 TYPE&）
+ * @param   FROM_EXPR 由字节还原表达式（形参 s 为 const std::string&，v 为
+ * TYPE&）
  * **********************************************************************
  * @remarks
  * 序列化格式：uint32 字节长度 + 字节内容，与 std::string 一致。
@@ -427,15 +422,15 @@ struct PackBytesCodec
  *                    v.toUtf8().toStdString(),
  *                    v = QString::fromUtf8( s.c_str() ) );
  ************************************************************************/
-#define YY_PACK_AS_TEXT( TYPE, TO_EXPR, FROM_EXPR )                            \
+#define YY_PACK_AS_TEXT( TYPE, TO_EXPR, FROM_EXPR )                           \
     template <>                                                               \
-    struct yy::detail::IsPackText<TYPE> : std::true_type                       \
+    struct yy::detail::IsPackText<TYPE> : std::true_type                      \
     {                                                                         \
     };                                                                        \
     template <>                                                               \
     struct yy::detail::PackTextCodec<TYPE>                                    \
     {                                                                         \
-        static std::string toBytes( const TYPE& v ) { return TO_EXPR; }        \
+        static std::string toBytes( const TYPE& v ) { return TO_EXPR; }       \
         static void fromBytes( const std::string& s, TYPE& v ) { FROM_EXPR; } \
     };
 
@@ -443,7 +438,8 @@ struct PackBytesCodec
  * @brief   把类类型接入「字节容器」序列化路径
  * @param   TYPE     类型名（非模板类）
  * @param   TO_EXPR  转字节表达式（形参 v 为 const TYPE&，返回可转 std::string）
- * @param   FROM_EXPR 由字节还原表达式（形参 s 为 const std::string&，v 为 TYPE&）
+ * @param   FROM_EXPR 由字节还原表达式（形参 s 为 const std::string&，v 为
+ * TYPE&）
  * **********************************************************************
  * @remarks
  * 序列化格式：uint32 字节长度 + 原始字节。
@@ -453,7 +449,8 @@ struct PackBytesCodec
  *   #include <QByteArray>
  *   YY_PACK_AS_BYTES( QByteArray,
  *                     std::string( v.constData(), v.size() ),
- *                     v = QByteArray( s.data(), static_cast<int>( s.size() ) ) );
+ *                     v = QByteArray( s.data(), static_cast<int>( s.size() ) )
+ * );
  ************************************************************************/
 #define YY_PACK_AS_BYTES( TYPE, TO_EXPR, FROM_EXPR )                          \
     template <>                                                               \
@@ -463,7 +460,7 @@ struct PackBytesCodec
     template <>                                                               \
     struct yy::detail::PackBytesCodec<TYPE>                                   \
     {                                                                         \
-        static std::string toBytes( const TYPE& v ) { return TO_EXPR; }        \
+        static std::string toBytes( const TYPE& v ) { return TO_EXPR; }       \
         static void fromBytes( const std::string& s, TYPE& v ) { FROM_EXPR; } \
     };
 
@@ -477,151 +474,436 @@ struct PackBytesCodec
 #define YY_PACK_F_EXPAND( x ) x
 
 // ---- 参数计数：取实参个数 N，拼出对应的 LEVEL##N ----
-#define YY_PACK_F_COUNT(LEVEL, ACTION, _30, _29, _28, _27, _26, _25, _24, _23, _22, _21, _20, _19, _18, _17, _16, _15, _14, _13, _12, _11, _10, _9, _8, _7, _6, _5, _4, _3, _2, _1, N, ...) LEVEL##N
+#define YY_PACK_F_COUNT( LEVEL,  \
+                         ACTION, \
+                         _30,    \
+                         _29,    \
+                         _28,    \
+                         _27,    \
+                         _26,    \
+                         _25,    \
+                         _24,    \
+                         _23,    \
+                         _22,    \
+                         _21,    \
+                         _20,    \
+                         _19,    \
+                         _18,    \
+                         _17,    \
+                         _16,    \
+                         _15,    \
+                         _14,    \
+                         _13,    \
+                         _12,    \
+                         _11,    \
+                         _10,    \
+                         _9,     \
+                         _8,     \
+                         _7,     \
+                         _6,     \
+                         _5,     \
+                         _4,     \
+                         _3,     \
+                         _2,     \
+                         _1,     \
+                         N,      \
+                         ... )   \
+    LEVEL##N
 
-#if !defined(_MSC_VER) || defined(__clang__)
+#if !defined( _MSC_VER ) || defined( __clang__ )
 
 // ================= GCC / Clang：显式传参 =================
 // ---- 第一层：遍历「分组列表」，每个分组整体作为一个实参（逗号分隔输出） ----
-#define YY_PACK_F2_1(DISPATCH, M)        DISPATCH(M)
-#define YY_PACK_F2_2(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_1(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_3(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_2(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_4(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_3(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_5(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_4(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_6(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_5(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_7(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_6(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_8(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_7(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_9(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_8(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_10(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_9(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_11(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_10(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_12(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_11(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_13(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_12(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_14(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_13(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_15(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_14(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_16(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_15(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_17(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_16(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_18(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_17(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_19(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_18(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_20(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_19(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_21(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_20(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_22(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_21(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_23(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_22(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_24(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_23(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_25(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_24(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_26(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_25(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_27(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_26(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_28(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_27(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_29(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_28(DISPATCH, __VA_ARGS__)
-#define YY_PACK_F2_30(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_29(DISPATCH, __VA_ARGS__)
+#define YY_PACK_F2_1( DISPATCH, M ) DISPATCH( M )
+#define YY_PACK_F2_2( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_1( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_3( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_2( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_4( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_3( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_5( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_4( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_6( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_5( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_7( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_6( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_8( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_7( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_9( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_8( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_10( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_9( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_11( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_10( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_12( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_11( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_13( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_12( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_14( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_13( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_15( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_14( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_16( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_15( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_17( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_16( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_18( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_17( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_19( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_18( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_20( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_19( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_21( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_20( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_22( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_21( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_23( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_22( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_24( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_23( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_25( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_24( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_26( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_25( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_27( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_26( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_28( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_27( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_29( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_28( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_F2_30( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_29( DISPATCH, __VA_ARGS__ )
 
 // ---- 第二层：遍历「组成员列表」（逗号分隔输出） ----
-#define YY_PACK_F1_1(ITEM, M)           ITEM(M)
-#define YY_PACK_F1_2(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_1(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_3(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_2(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_4(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_3(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_5(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_4(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_6(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_5(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_7(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_6(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_8(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_7(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_9(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_8(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_10(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_9(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_11(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_10(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_12(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_11(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_13(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_12(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_14(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_13(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_15(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_14(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_16(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_15(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_17(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_16(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_18(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_17(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_19(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_18(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_20(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_19(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_21(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_20(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_22(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_21(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_23(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_22(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_24(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_23(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_25(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_24(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_26(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_25(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_27(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_26(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_28(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_27(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_29(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_28(ITEM, __VA_ARGS__)
-#define YY_PACK_F1_30(ITEM, M, ...)   YY_PACK_F1_1(ITEM, M) , YY_PACK_F1_29(ITEM, __VA_ARGS__)
+#define YY_PACK_F1_1( ITEM, M ) ITEM( M )
+#define YY_PACK_F1_2( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_1( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_3( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_2( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_4( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_3( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_5( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_4( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_6( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_5( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_7( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_6( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_8( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_7( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_9( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_8( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_10( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_9( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_11( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_10( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_12( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_11( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_13( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_12( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_14( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_13( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_15( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_14( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_16( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_15( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_17( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_16( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_18( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_17( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_19( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_18( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_20( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_19( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_21( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_20( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_22( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_21( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_23( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_22( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_24( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_23( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_25( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_24( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_26( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_25( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_27( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_26( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_28( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_27( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_29( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_28( ITEM, __VA_ARGS__ )
+#define YY_PACK_F1_30( ITEM, M, ... ) \
+    YY_PACK_F1_1( ITEM, M ), YY_PACK_F1_29( ITEM, __VA_ARGS__ )
 
 // ---- 展开入口 ----
-#define YY_PACK_FOREACH_GROUP( DISPATCH, ... )   YY_PACK_F_COUNT( YY_PACK_F2, DISPATCH, __VA_ARGS__, _30, _29, _28, _27, _26, _25, _24, _23, _22, _21, _20, _19, _18, _17, _16, _15, _14, _13, _12, _11, _10, _9, _8, _7, _6, _5, _4, _3, _2, _1 ) ( DISPATCH, __VA_ARGS__ )
-#define YY_PACK_FOREACH_ITEM( ITEM, ... )   YY_PACK_F_COUNT( YY_PACK_F1, ITEM, __VA_ARGS__, _30, _29, _28, _27, _26, _25, _24, _23, _22, _21, _20, _19, _18, _17, _16, _15, _14, _13, _12, _11, _10, _9, _8, _7, _6, _5, _4, _3, _2, _1 ) ( ITEM, __VA_ARGS__ )
+#define YY_PACK_FOREACH_GROUP( DISPATCH, ... ) \
+    YY_PACK_F_COUNT( YY_PACK_F2,               \
+                     DISPATCH,                 \
+                     __VA_ARGS__,              \
+                     _30,                      \
+                     _29,                      \
+                     _28,                      \
+                     _27,                      \
+                     _26,                      \
+                     _25,                      \
+                     _24,                      \
+                     _23,                      \
+                     _22,                      \
+                     _21,                      \
+                     _20,                      \
+                     _19,                      \
+                     _18,                      \
+                     _17,                      \
+                     _16,                      \
+                     _15,                      \
+                     _14,                      \
+                     _13,                      \
+                     _12,                      \
+                     _11,                      \
+                     _10,                      \
+                     _9,                       \
+                     _8,                       \
+                     _7,                       \
+                     _6,                       \
+                     _5,                       \
+                     _4,                       \
+                     _3,                       \
+                     _2,                       \
+                     _1 )( DISPATCH, __VA_ARGS__ )
+#define YY_PACK_FOREACH_ITEM( ITEM, ... ) \
+    YY_PACK_F_COUNT( YY_PACK_F1,          \
+                     ITEM,                \
+                     __VA_ARGS__,         \
+                     _30,                 \
+                     _29,                 \
+                     _28,                 \
+                     _27,                 \
+                     _26,                 \
+                     _25,                 \
+                     _24,                 \
+                     _23,                 \
+                     _22,                 \
+                     _21,                 \
+                     _20,                 \
+                     _19,                 \
+                     _18,                 \
+                     _17,                 \
+                     _16,                 \
+                     _15,                 \
+                     _14,                 \
+                     _13,                 \
+                     _12,                 \
+                     _11,                 \
+                     _10,                 \
+                     _9,                  \
+                     _8,                  \
+                     _7,                  \
+                     _6,                  \
+                     _5,                  \
+                     _4,                  \
+                     _3,                  \
+                     _2,                  \
+                     _1 )( ITEM, __VA_ARGS__ )
 
-#else // MSVC
+#else  // MSVC
 
 // ================= MSVC：先消费再展开 =================
-// 参见 https://stackoverflow.com/questions/5134523/msvc-doesnt-expand-va-args-correctly
+// 参见
+// https://stackoverflow.com/questions/5134523/msvc-doesnt-expand-va-args-correctly
 // MSVC 预处理器把 __VA_ARGS__ 当作普通参数、最后才展开，gcc 则先展开，
 // 故此处需先消费再展开（宏名后跟括号，展开后自然形成参数列表）
 // ---- 第一层：遍历「分组列表」，每个分组整体作为一个实参（逗号分隔输出） ----
-#define YY_PACK_F2_1(DISPATCH, M)        DISPATCH(M)
-#define YY_PACK_F2_2(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_1 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_3(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_2 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_4(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_3 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_5(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_4 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_6(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_5 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_7(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_6 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_8(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_7 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_9(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_8 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_10(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_9 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_11(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_10 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_12(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_11 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_13(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_12 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_14(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_13 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_15(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_14 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_16(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_15 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_17(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_16 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_18(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_17 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_19(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_18 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_20(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_19 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_21(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_20 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_22(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_21 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_23(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_22 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_24(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_23 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_25(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_24 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_26(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_25 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_27(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_26 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_28(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_27 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_29(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_28 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_F2_30(DISPATCH, M, ...)   DISPATCH(M) , YY_PACK_F2_29 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_1( DISPATCH, M ) DISPATCH( M )
+#define YY_PACK_F2_2( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_1 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_3( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_2 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_4( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_3 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_5( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_4 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_6( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_5 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_7( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_6 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_8( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_7 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_9( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_8 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_10( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_9 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_11( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_10 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_12( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_11 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_13( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_12 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_14( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_13 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_15( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_14 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_16( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_15 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_17( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_16 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_18( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_17 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_19( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_18 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_20( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_19 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_21( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_20 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_22( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_21 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_23( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_22 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_24( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_23 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_25( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_24 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_26( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_25 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_27( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_26 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_28( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_27 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_29( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_28 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_F2_30( DISPATCH, M, ... ) \
+    DISPATCH( M ), YY_PACK_F2_29 YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
 
 // ---- 第二层：遍历「组成员列表」（逗号分隔输出） ----
-#define YY_PACK_F1_1(ITEM, M)           ITEM(M)
-#define YY_PACK_F1_2(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_3(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_4(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_5(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_6(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_7(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_8(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_9(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_10(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_11(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_12(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_13(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_14(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_15(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_16(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_17(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_18(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_19(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_20(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_21(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_22(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_23(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_24(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_25(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_26(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_27(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_28(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_29(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
-#define YY_PACK_F1_30(ITEM, M, ...)   YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_1( ITEM, M ) ITEM( M )
+#define YY_PACK_F1_2( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_3( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_4( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_5( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_6( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_7( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_8( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_9( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_10( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_11( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_12( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_13( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_14( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_15( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_16( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_17( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_18( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_19( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_20( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_21( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_22( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_23( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_24( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_25( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_26( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_27( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_28( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_29( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_F1_30( ITEM, M, ... ) \
+    YY_PACK_F1_1 YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
 
 // ---- 展开入口 ----
-#define YY_PACK_FOREACH_GROUP( DISPATCH, ... )   YY_PACK_F_EXPAND( YY_PACK_F_COUNT( YY_PACK_F2, DISPATCH, __VA_ARGS__, _30, _29, _28, _27, _26, _25, _24, _23, _22, _21, _20, _19, _18, _17, _16, _15, _14, _13, _12, _11, _10, _9, _8, _7, _6, _5, _4, _3, _2, _1 ) ) YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
-#define YY_PACK_FOREACH_ITEM( ITEM, ... )   YY_PACK_F_EXPAND( YY_PACK_F_COUNT( YY_PACK_F1, ITEM, __VA_ARGS__, _30, _29, _28, _27, _26, _25, _24, _23, _22, _21, _20, _19, _18, _17, _16, _15, _14, _13, _12, _11, _10, _9, _8, _7, _6, _5, _4, _3, _2, _1 ) ) YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
+#define YY_PACK_FOREACH_GROUP( DISPATCH, ... )      \
+    YY_PACK_F_EXPAND( YY_PACK_F_COUNT( YY_PACK_F2,  \
+                                       DISPATCH,    \
+                                       __VA_ARGS__, \
+                                       _30,         \
+                                       _29,         \
+                                       _28,         \
+                                       _27,         \
+                                       _26,         \
+                                       _25,         \
+                                       _24,         \
+                                       _23,         \
+                                       _22,         \
+                                       _21,         \
+                                       _20,         \
+                                       _19,         \
+                                       _18,         \
+                                       _17,         \
+                                       _16,         \
+                                       _15,         \
+                                       _14,         \
+                                       _13,         \
+                                       _12,         \
+                                       _11,         \
+                                       _10,         \
+                                       _9,          \
+                                       _8,          \
+                                       _7,          \
+                                       _6,          \
+                                       _5,          \
+                                       _4,          \
+                                       _3,          \
+                                       _2,          \
+                                       _1 ) )       \
+    YY_PACK_F_EXPAND( ( DISPATCH, __VA_ARGS__ ) )
+#define YY_PACK_FOREACH_ITEM( ITEM, ... )           \
+    YY_PACK_F_EXPAND( YY_PACK_F_COUNT( YY_PACK_F1,  \
+                                       ITEM,        \
+                                       __VA_ARGS__, \
+                                       _30,         \
+                                       _29,         \
+                                       _28,         \
+                                       _27,         \
+                                       _26,         \
+                                       _25,         \
+                                       _24,         \
+                                       _23,         \
+                                       _22,         \
+                                       _21,         \
+                                       _20,         \
+                                       _19,         \
+                                       _18,         \
+                                       _17,         \
+                                       _16,         \
+                                       _15,         \
+                                       _14,         \
+                                       _13,         \
+                                       _12,         \
+                                       _11,         \
+                                       _10,         \
+                                       _9,          \
+                                       _8,          \
+                                       _7,          \
+                                       _6,          \
+                                       _5,          \
+                                       _4,          \
+                                       _3,          \
+                                       _2,          \
+                                       _1 ) )       \
+    YY_PACK_F_EXPAND( ( ITEM, __VA_ARGS__ ) )
 
 #endif

@@ -144,7 +144,8 @@ private:
         }
         std::string seed;
         seed.append( reinterpret_cast<const char*>( _iv ), sizeof( _iv ) );
-        seed.append( reinterpret_cast<const char*>( seqbuf ), sizeof( seqbuf ) );
+        seed.append( reinterpret_cast<const char*>( seqbuf ),
+                     sizeof( seqbuf ) );
         const std::string digest = Sha256::digest( seed.data(), seed.size() );
         memcpy( out, digest.data(), 16 );
     }
@@ -463,8 +464,8 @@ bool FileCipher::decrypt( const std::string& in_path,
         return fail( "FileCipher: 文件格式错误（头不完整）: " + in_path );
     }
 
-    size_t    headerSize = 0;
-    bool      legacy     = false;
+    size_t headerSize = 0;
+    bool legacy       = false;
     if ( memcmp( header, kMagic, 6 ) == 0 )
     {
         headerSize = kHeaderSize;
@@ -522,8 +523,8 @@ bool FileCipher::decrypt( const std::string& in_path,
     // 新格式用 AES-256-CTR，旧格式回退到历史 XOR 实现；
     // 调用方注入自定义 cipher 时以其为准（加密/解密需注入同一实现）
     LegacyXorStreamCipher legacyCipher( options.key );
-    AesCtrStreamCipher     aesCipher( options.key, header + 50 );
-    StreamCipher* cipher   = options.cipher;
+    AesCtrStreamCipher aesCipher( options.key, header + 50 );
+    StreamCipher* cipher = options.cipher;
     if ( cipher == nullptr )
     {
         cipher = legacy ? static_cast<StreamCipher*>( &legacyCipher )

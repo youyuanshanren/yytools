@@ -53,6 +53,7 @@ struct TaskThreadPoolData
     DELETE_COPY_MOVE( TaskThreadPoolData )
 
     TaskThreadPoolData() = default;
+
     explicit TaskThreadPoolData( const ThreadPoolConfig& config )
         : queue_capacity( config.queue_capacity )
         , policy( config.policy )
@@ -88,13 +89,16 @@ struct TaskThreadPoolData
     {
         flag_running = true;
         auto tid     = yy::compat::currentThreadId();
+
         // worker_alive 计数：入口 +1（startRun 已登记，此处兜底对齐），
         // 函数唯一出口 -1，供 awaitTermination 观测"全部 worker 已退出"
         struct AliveGuard
         {
             std::atomic<uint32_t>& counter;
+
             ~AliveGuard() { counter.fetch_sub( 1, std::memory_order_relaxed ); }
         } alive_guard { worker_alive };
+
     BEGIN:
         try
         {
@@ -109,13 +113,12 @@ struct TaskThreadPoolData
                 TaskWork task;
                 {
                     std::unique_lock<std::mutex> ul( mutex_lock );
-                    condition.wait(
-                        ul,
-                        [ this ]()
-                        {
-                            return !task_queue.empty() || flag_stop
-                                || flag_clear;
-                        } );
+                    condition.wait( ul,
+                                    [ this ]()
+                                    {
+                                        return !task_queue.empty() || flag_stop
+                                               || flag_clear;
+                                    } );
 
                     if ( flag_clear || ( flag_stop && task_queue.empty() ) )
                     {
@@ -140,8 +143,7 @@ struct TaskThreadPoolData
                 {
                     noteException( "task exception in worker" );
                 }
-                stat_active_workers.fetch_sub(
-                    1, std::memory_order_relaxed );
+                stat_active_workers.fetch_sub( 1, std::memory_order_relaxed );
             }
             yyNotice( "workrun exit! TID %ld", tid );
         }
@@ -216,7 +218,7 @@ struct TaskThreadPoolData
     bool awaitTermination( std::chrono::milliseconds timeout )
     {
         // 实现取舍：std::thread 无超时 join，这里轮询 worker_alive 计数
-        //（threadRun 出口递减），归零即全部 worker 已退出。
+        // （threadRun 出口递减），归零即全部 worker 已退出。
         // 本接口不 join：线程对象的最终回收由析构 / waitStop 负责。
         const auto deadline = std::chrono::steady_clock::now() + timeout;
         while ( std::chrono::steady_clock::now() < deadline )
@@ -236,7 +238,7 @@ struct TaskThreadPoolData
     //==============================================================
     std::atomic_bool flag_stop    = false;
     std::atomic_bool flag_running = false;
-    std::atomic_bool flag_clear   = false;  // shutdownNow 清队唤醒标志
+    std::atomic_bool flag_clear   = false;     // shutdownNow 清队唤醒标志
     std::atomic<uint32_t> worker_alive { 0 };  // 存活 worker 计数
 
     uint32_t queue_capacity = 0;  // 0 = 无界
@@ -256,7 +258,7 @@ struct TaskThreadPoolData
     std::atomic<uint64_t> stat_tasks_saturated { 0 };
     std::atomic<uint64_t> stat_worker_restarts { 0 };
     std::atomic<uint64_t> stat_exceptions_caught { 0 };
-    std::atomic<uint32_t> stat_active_workers  { 0 };
+    std::atomic<uint32_t> stat_active_workers { 0 };
     std::string stat_last_exception;
 };
 
@@ -305,8 +307,8 @@ size_t TaskThreadPool::shutdownNow()
     size_t discarded = 0;
     {
         lock_guard<mutex> lg( _pdata->mutex_lock );
-        _pdata->flag_clear   = true;
-        discarded = _pdata->task_queue.size();
+        _pdata->flag_clear = true;
+        discarded          = _pdata->task_queue.size();
         _pdata->task_queue.clear();
     }
     _pdata->condition.notify_all();
@@ -378,37 +380,37 @@ bool TaskThreadPool::pushBack( TaskWork&& task )
                     1, std::memory_order_relaxed );
                 switch ( _pdata->policy )
                 {
-                case SaturationPolicy::kCallerRuns:
-                    // 持锁执行任务（队列保持满态）：调用线程消化任务
-                    // 提供背压；期间 worker 可消费队列产生空位
-                    break;
-                case SaturationPolicy::kBlock:
-                    // 阻塞等待空位或停止；停止时退化为调用线程直接执行，
-                    // 保证已提交任务不丢失
-                    _pdata->condition.wait(
-                        lg,
-                        [ this ]()
+                    case SaturationPolicy::kCallerRuns :
+                        // 持锁执行任务（队列保持满态）：调用线程消化任务
+                        // 提供背压；期间 worker 可消费队列产生空位
+                        break;
+                    case SaturationPolicy::kBlock :
+                        // 阻塞等待空位或停止；停止时退化为调用线程直接执行，
+                        // 保证已提交任务不丢失
+                        _pdata->condition.wait(
+                            lg,
+                            [ this ]()
+                            {
+                                return _pdata->task_queue.size()
+                                           < _pdata->queue_capacity
+                                       || _pdata->flag_stop;
+                            } );
+                        if ( _pdata->flag_stop )
                         {
-                            return _pdata->task_queue.size()
-                                    < _pdata->queue_capacity
-                                || _pdata->flag_stop;
-                        } );
-                    if ( _pdata->flag_stop )
-                    {
-                        task();
-                        bumpCompleted();
-                        return true;
-                    }
-                    continue;  // 有空位了，重新走入队路径
-                case SaturationPolicy::kDiscardOldest:
-                    _pdata->task_queue.pop_front();
-                    break;  // 腾出一个位置，继续走下方正常入队
-                case SaturationPolicy::kDiscardNewest:
-                    return false;  // 丢弃本次任务
-                case SaturationPolicy::kAbort:
-                default:
-                    throw std::runtime_error(
-                        "TaskThreadPool: queue full, pushBack aborted" );
+                            task();
+                            bumpCompleted();
+                            return true;
+                        }
+                        continue;  // 有空位了，重新走入队路径
+                    case SaturationPolicy::kDiscardOldest :
+                        _pdata->task_queue.pop_front();
+                        break;  // 腾出一个位置，继续走下方正常入队
+                    case SaturationPolicy::kDiscardNewest :
+                        return false;  // 丢弃本次任务
+                    case SaturationPolicy::kAbort :
+                    default :
+                        throw std::runtime_error(
+                            "TaskThreadPool: queue full, pushBack aborted" );
                 }
             }
 
@@ -421,8 +423,7 @@ bool TaskThreadPool::pushBack( TaskWork&& task )
             // 调用线程里再次 pushBack 本池会死锁，属于调用方需避免的
             // 用法（与 Java CallerRunsPolicy 持锁语义一致的实现取舍，
             // 换取无需引入第二个任务队列的实现简单性）。
-            if ( saturated
-                && _pdata->policy == SaturationPolicy::kCallerRuns )
+            if ( saturated && _pdata->policy == SaturationPolicy::kCallerRuns )
             {
                 task();
                 bumpCompleted();
@@ -430,8 +431,8 @@ bool TaskThreadPool::pushBack( TaskWork&& task )
             }
 
             _pdata->task_queue.emplace_back( std::move( task ) );
-            _pdata->stat_tasks_submitted.fetch_add(
-                1, std::memory_order_relaxed );
+            _pdata->stat_tasks_submitted.fetch_add( 1,
+                                                    std::memory_order_relaxed );
         }
 
         _pdata->condition.notify_all();

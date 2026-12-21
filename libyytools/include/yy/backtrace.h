@@ -44,6 +44,8 @@ YY_API std::string backtraceString( int skip = 0, int maxDepth = 64 );
  * @param   maxDepth 最大采集帧数
  * @date    2026-12-09
  ************************************************************************/
-YY_API void printBacktrace( FILE* out = stderr, int skip = 0, int maxDepth = 64 );
+YY_API void printBacktrace( FILE* out    = stderr,
+                            int skip     = 0,
+                            int maxDepth = 64 );
 
 }  // namespace yy

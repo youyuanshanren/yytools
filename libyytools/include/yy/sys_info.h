@@ -35,12 +35,12 @@ namespace os {
  ************************************************************************/
 struct MemInfo
 {
-    uint64_t totalBytes     { 0 };  // 物理内存总量
+    uint64_t totalBytes { 0 };      // 物理内存总量
     uint64_t availableBytes { 0 };  // 可用内存
-    uint64_t freeBytes      { 0 };  // 空闲内存
-    uint64_t rssBytes       { 0 };  // 当前进程常驻集大小
+    uint64_t freeBytes { 0 };       // 空闲内存
+    uint64_t rssBytes { 0 };        // 当前进程常驻集大小
     uint64_t swapTotalBytes { 0 };  // 交换区总量（无则 0）
-    uint64_t swapFreeBytes  { 0 };  // 交换区可用
+    uint64_t swapFreeBytes { 0 };   // 交换区可用
 };
 
 /************************************************************************
@@ -65,8 +65,8 @@ YY_API MemInfo memInfo();
  ************************************************************************/
 struct DiskSpace
 {
-    uint64_t totalBytes     { 0 };
-    uint64_t freeBytes      { 0 };  // 空闲（含 root 保留块）
+    uint64_t totalBytes { 0 };
+    uint64_t freeBytes { 0 };       // 空闲（含 root 保留块）
     uint64_t availableBytes { 0 };  // 非特权用户可用
 };
 
@@ -88,9 +88,11 @@ YY_API DiskSpace diskFree( const std::string& path );
  * @remarks
  * - Linux/QNX: XDG_CONFIG_HOME / XDG_DATA_HOME / XDG_CACHE_HOME /
  *   XDG_RUNTIME_DIR，未设置时回退 ~/.config、~/.local/share、~/.cache、/tmp
- * - Windows: %APPDATA%（Config/Data）、%LOCALAPPDATA%（Cache）、%TEMP%（Runtime）
+ * - Windows:
+ * %APPDATA%（Config/Data）、%LOCALAPPDATA%（Cache）、%TEMP%（Runtime）
  * - Android: 环境变量 YY_ANDROID_APP_HOME 指向的应用私有目录（其下再分
- *   config/data/cache/run 子目录）；未设置时回退 /data/local/tmp/yytools_<exeName>
+ *   config/data/cache/run 子目录）；未设置时回退
+ * /data/local/tmp/yytools_<exeName>
  ************************************************************************/
 enum class StdPath
 {
@@ -183,7 +185,8 @@ public:
      * @return  std::string 唯一标识；获取失败返回空串
      * @remarks
      * - Linux：/etc/machine-id，回退 /var/lib/dbus/machine-id；
-     * - Android：/sys/class/dmi/id/product_uuid 或 /proc/sys/kernel/random/boot_id；
+     * - Android：/sys/class/dmi/id/product_uuid 或
+     * /proc/sys/kernel/random/boot_id；
      * - Windows：注册表 HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid；
      * - QNX：主机名 + 启动时间组合的稳定串。
      ************************************************************************/

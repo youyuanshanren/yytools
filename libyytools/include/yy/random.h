@@ -33,8 +33,8 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
-#include <windows.h>
 #include <bcrypt.h>
+#include <windows.h>
 #else
 #include <cerrno>
 #include <fcntl.h>
@@ -276,7 +276,8 @@ inline bool secureRandomBytes( void* buf, size_t len )
     if ( ::BCryptGenRandom( nullptr,
                             static_cast<PUCHAR>( buf ),
                             static_cast<ULONG>( len ),
-                            BCRYPT_USE_SYSTEM_PREFERRED_RNG ) != 0 )
+                            BCRYPT_USE_SYSTEM_PREFERRED_RNG )
+         != 0 )
     {
         return false;
     }

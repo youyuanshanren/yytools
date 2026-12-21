@@ -437,8 +437,8 @@ bool decodeEntity( std::string_view s, size_t& pos, uint32_t& cp )
     }
     else if ( name[ 0 ] == '#' )
     {
-        bool hex   = false;
-        size_t i   = 1;
+        bool hex = false;
+        size_t i = 1;
         if ( name.size() > 1 && ( name[ 1 ] == 'x' || name[ 1 ] == 'X' ) )
         {
             hex = true;
@@ -495,12 +495,24 @@ std::string htmlEscape( std::string_view str )
     {
         switch ( c )
         {
-        case '&': out += "&amp;"; break;
-        case '<': out += "&lt;"; break;
-        case '>': out += "&gt;"; break;
-        case '"': out += "&quot;"; break;
-        case '\'': out += "&#39;"; break;
-        default: out.push_back( c ); break;
+            case '&' :
+                out += "&amp;";
+                break;
+            case '<' :
+                out += "&lt;";
+                break;
+            case '>' :
+                out += "&gt;";
+                break;
+            case '"' :
+                out += "&quot;";
+                break;
+            case '\'' :
+                out += "&#39;";
+                break;
+            default :
+                out.push_back( c );
+                break;
         }
     }
     return out;
@@ -514,7 +526,7 @@ std::string htmlUnescape( std::string_view str )
     {
         if ( str[ i ] == '&' )
         {
-            size_t pos = i;
+            size_t pos  = i;
             uint32_t cp = 0;
             // &#0; 之类不可写出的码点保持原样，不做替换
             if ( decodeEntity( str, pos, cp ) && cp != 0
@@ -543,12 +555,24 @@ std::string xmlEscape( std::string_view str )
         }
         switch ( c )
         {
-        case '&': out += "&amp;"; break;
-        case '<': out += "&lt;"; break;
-        case '>': out += "&gt;"; break;
-        case '"': out += "&quot;"; break;
-        case '\'': out += "&apos;"; break;
-        default: out.push_back( c ); break;
+            case '&' :
+                out += "&amp;";
+                break;
+            case '<' :
+                out += "&lt;";
+                break;
+            case '>' :
+                out += "&gt;";
+                break;
+            case '"' :
+                out += "&quot;";
+                break;
+            case '\'' :
+                out += "&apos;";
+                break;
+            default :
+                out.push_back( c );
+                break;
         }
     }
     return out;
@@ -562,7 +586,7 @@ std::string xmlUnescape( std::string_view str )
     {
         if ( str[ i ] == '&' )
         {
-            size_t pos = i;
+            size_t pos  = i;
             uint32_t cp = 0;
             if ( decodeEntity( str, pos, cp ) )
             {
