@@ -76,7 +76,11 @@ bool CFifoWrite::init( const char* name )
         return false;
     }
 
-    remove( name );
+    // 注意：这里不能无条件 remove + mkfifo 重建 FIFO（历史缺陷，单测
+    // test_fifo 的 init 时序用例抓到）：读端线程若已阻塞在旧 inode 的
+    // open() 上，重建后写端的 O_WRONLY|O_NONBLOCK open 会因新 inode 无
+    // 读端而永远 ENXIO（内核 fifo_open 对同一 inode 计数 readers）。
+    // 正确语义：FIFO 已存在（读端已创建）就复用；缺失才创建。
     if ( access( name, F_OK ) == -1 )
     {
         yyInfo( "Create the fifo pipe" );

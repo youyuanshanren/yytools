@@ -7,6 +7,7 @@ set(YYTOOLS_SOURCES
     src/daemon.cpp
     src/datatime.cpp
     src/debug_log.cpp
+    src/dynamic_thread_pool.cpp
     src/encoding.cpp
     src/exception.cpp
     src/fifo.cpp
@@ -50,6 +51,9 @@ endif()
 set(YYTOOLS_HEADERS
     include/yy/export.h
     include/yy/frame_pool.h
+    include/yy/object_pool.h
+    include/yy/ring_buffer.h
+    include/yy/lockfree_queue.h
     include/yy/global_macro.h
     include/yy/loop_task_queue.h
     include/yy/message_bus.h
@@ -122,7 +126,8 @@ set(YYTOOLS_HEADERS
     include/yy/yypack/yypack_json_encoder.h
     include/yy/yypack/yypack_json_decoder.h
     include/yy/yypack/yypack_json_pack.h
-    include/yy/double_buffer.h)
+    include/yy/double_buffer.h
+    include/yy/dynamic_thread_pool.h)
 
 # 动态/静态双模式（YYTOOLS_BUILD_SHARED，默认静态）。两种模式目标名都是
 # yytools，工程内 demo / catch_test 无需区分。

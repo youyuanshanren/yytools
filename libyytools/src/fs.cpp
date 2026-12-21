@@ -8,7 +8,7 @@
  * @version 0.0.1
  * @date    2026-11-26
  * **********************************************************************
- * @remarks QNX libc++8 缺 std::filesystem 相关 typeinfo（见 3rd/README.md），
+ * @remarks QNX libc++8 缺 std::filesystem 相关 typeinfo（QNX libc++8 兼容限制），
  *          因此本实现完全基于 fopen/opendir/stat/rename/symlink 与
  *          CreateFile/FindFirstFile/MoveFileEx 等原生接口
  ************************************************************************/

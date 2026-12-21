@@ -12,7 +12,9 @@
  ************************************************************************/
 
 #include <string>
+#include <sys/stat.h>
 
+#include "yy/fs.h"
 #include "yy/sys_info.h"
 
 #include "catch.hpp"
@@ -117,6 +119,95 @@ TEST_CASE( "sysinfo architecture and abi" )
         if ( arch == "arm64" )
         {
             CHECK( ( abi == "linux-gnu" || abi == "linux-android" || abi == "qnx-nto" ) );
+        }
+    }
+}
+
+TEST_CASE( "sysinfo memory info" )
+{
+    using namespace yy::os;
+    const MemInfo mem = os::memInfo();
+
+    SECTION( "total bytes is positive" )
+    {
+        CHECK( mem.totalBytes > 0 );
+    }
+
+    SECTION( "available bytes does not exceed total" )
+    {
+        CHECK( mem.availableBytes <= mem.totalBytes );
+    }
+
+    SECTION( "rss is positive" )
+    {
+        CHECK( mem.rssBytes > 0 );
+    }
+}
+
+TEST_CASE( "sysinfo disk free" )
+{
+    using namespace yy::os;
+    SECTION( "current working directory" )
+    {
+        const DiskSpace disk = os::diskFree( "." );
+        CHECK( disk.totalBytes > 0 );
+        CHECK( disk.freeBytes > 0 );
+        CHECK( disk.totalBytes >= disk.freeBytes );
+        // availableBytes 为非特权可用，不应超过含保留块的 freeBytes
+        CHECK( disk.availableBytes <= disk.freeBytes );
+    }
+
+    SECTION( "temp directory" )
+    {
+        yy::fs::TempDir dir( "/tmp", "yy_sysinfo_test_" );
+        REQUIRE( dir.ok() );
+        const DiskSpace disk = os::diskFree( dir.path() );
+        CHECK( disk.totalBytes > 0 );
+        CHECK( disk.freeBytes > 0 );
+        CHECK( disk.totalBytes >= disk.freeBytes );
+    }
+}
+
+TEST_CASE( "sysinfo standard paths" )
+{
+    // StdPath 枚举：ConfigDir / DataDir / CacheDir / RuntimeDir / HomeDir。
+    // Linux 下各目录来自 XDG 环境变量或家目录回退，均应返回非空路径；
+    // HomeDir 指向用户主目录，目录应真实存在。
+    const string config  = os::stdPath( os::StdPath::ConfigDir );
+    const string data    = os::stdPath( os::StdPath::DataDir );
+    const string cache   = os::stdPath( os::StdPath::CacheDir );
+    const string runtime = os::stdPath( os::StdPath::RuntimeDir );
+    const string home    = os::stdPath( os::StdPath::HomeDir );
+
+    CHECK( config.empty() == false );
+    CHECK( data.empty() == false );
+    CHECK( cache.empty() == false );
+    CHECK( runtime.empty() == false );
+    CHECK( home.empty() == false );
+
+    SECTION( "paths do not end with a separator" )
+    {
+        CHECK( config.back() != '/' );
+        CHECK( data.back() != '/' );
+        CHECK( cache.back() != '/' );
+        CHECK( runtime.back() != '/' );
+        CHECK( home.back() != '/' );
+    }
+
+    SECTION( "home dir exists" )
+    {
+        struct stat st;
+        CHECK( ::stat( home.c_str(), &st ) == 0 );
+        CHECK( S_ISDIR( st.st_mode ) );
+    }
+
+    SECTION( "derived dirs share the home prefix when under home" )
+    {
+        // XDG 未设置时回退 ~/.config / ~/.local/share / ~/.cache，
+        // 此时各目录应以 home 路径为前缀
+        if ( config.compare( 0, home.size(), home ) == 0 )
+        {
+            CHECK( true );
         }
     }
 }

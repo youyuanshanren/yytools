@@ -2,48 +2,50 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   帧内存池：对象复用 + 引用计数，供 yy::MessageBus 的算法流传输使用
+ * @brief   帧内存池：yy::ObjectPool 的 MessageBus 薄封装（形态 A shared_ptr
+ *          / 形态 B 零分配 Frame<T> 句柄），供 yy::MessageBus 算法流传输使用
  * @file    frame_pool.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
  * @date    2026-11-25 10:00
  * **********************************************************************
  * @remarks
- * 目标：算法链路每帧都要造一个大对象，若每帧 make_shared 就是「一次申请 + 一次
- * 释放」的循环。本池把对象存储固定在槽位里，用引用计数决定何时归还，稳态下不再
- * 申请释放内存。两种形态共用同一套槽位：
+ * 本文件自 T-18 起改为基于 object_pool.h 通用 yy::ObjectPool<T> 的薄封装：
+ * 槽位机制（槽位地址终身稳定、reset() 定制点、池满回退与统计、生命周期
+ * 兜底）全部由 ObjectPool 提供，FramePool 只保留 MessageBus 特有的两种
+ * 取帧形态。公开 API 与重构前完全一致，test_yy_frame_pool 不修改即通过。
  *
  *   A. std::shared_ptr<T> + 回收 deleter（FramePool::acquire，总线默认）
  *      auto f = pool.acquire<Frame>(); f->score = 0.9; bus.publish("d", f);
  *      * 槽位与对象内部容器（vector / cv::Mat）终身复用，回收不跑析构；
  *      * 完全保持 std::shared_ptr API（weak_ptr / static_pointer_cast 照旧）；
- *      * 残余成本：每条消息 1 次控制块 alloc/free（约 48B）。shared_ptr
- * 的控制块 无法从 weak_ptr 复活（strong count 归 0 后 lock() 必返
- * nullptr），也无法
- *        在池常驻强引用的同时收到「最后一个使用者释放」的通知，故这一笔省不掉。
+ *      * 残余成本：每条消息 1 次控制块 alloc/free（约 48B）。
  *
  *   B. yy::Frame<T> 侵入式计数句柄（FramePool::acquireFrame，热点链路可选）
  *      bus.publish_frame("d", bus.acquireFrame<Pipeline>());
- *      bus.subscribeFrame<Pipeline>("d", [](yy::Frame<Pipeline> f) { use(*f);
- * });
+ *      bus.subscribeFrame<Pipeline>("d", [](yy::Frame<Pipeline> f) { use(*f); });
  *      * 计数内嵌槽位，稳态 0 次 alloc/free；
  *      * 代价：回调签名变为 Frame<T>，只暴露 const 视图（发布前用 writable()
- * 填充）。
+ *        填充）。
  *
- * 池满（在途帧数达到 Options::pool_capacity）时：
+ * 池满（在途帧数达到容量）时：
  *   * 形态 A 回退普通堆分配，归还即 delete，计入 fallback；
  *   * 形态 B 扩一个新槽位并永久保留（内存停在高水位，换稳态零分配），计入
- * fallback；
- *   * 两者都不阻塞、不丢帧，最坏退化为今天的行为。
+ *     fallback；
+ *   * 两者都不阻塞、不丢帧，最坏退化为普通堆分配的行为。
  *
- * 关键保证：
+ * 关键保证（由 ObjectPool 承载）：
  *   * 槽位地址终身稳定，对象可跨线程安全共享；
- *   * 池的生命周期由引用兜底：deleter / Frame 都持有池的
- * shared_ptr，池可先于最后 一个引用销毁（总线先析构也安全），不会悬挂；
+ *   * 池的生命周期由引用兜底：deleter / Frame 都持有池的 shared_ptr，
+ *     池可先于最后一个引用销毁（总线先析构也安全），不会悬挂；
  *   * 归零即清空（PoolPolicy：优先 T::reset()，其次 *p = T{}，否则析构重建），
  *     下一帧不会看到上一帧的残留；
- *   * 空闲栈用 mutex 保护：acquire 多在生产者线程、release 在工作线程，临界区仅
- *     一次 push/pop。无锁 Treiber 栈是后续可选优化，本期不做（需处理 ABA）。
+ *   * 空闲栈用 mutex 保护：acquire 多在生产者线程、release 在工作线程，
+ *     临界区仅一次 push/pop。无锁演进版见 lockfree_queue.h 的
+ *     yy::LockFreePool（Treiber 栈 + 版本计数防 ABA）。
+ *
+ * 继承约束：FramePool 不得再挂第二层 enable_shared_from_this
+ * （见 object_pool.h 头注释）。
  ************************************************************************/
 #pragma once
 
@@ -52,14 +54,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <new>
 #include <type_traits>
 #include <utility>
-#include <vector>
 
 #include "yy/export.h"
 #include "yy/global_macro.h"
+#include "yy/object_pool.h"
 
 namespace yy {
 
@@ -69,268 +70,20 @@ class Frame;
 
 namespace detail {
 
-// ---- 回收策略定制点（C++17 探测）----
-template <class T, class = void>
-struct HasResetMember : std::false_type
-{
-};
-
-template <class T>
-struct HasResetMember<T, std::void_t<decltype( std::declval<T&>().reset() )>>
-    : std::true_type
-{
-};
-
-// kReuse=true 表示「不跑析构就能把对象清空」，此时对象内部容器 capacity
-// 跨帧保留； kReuse=false 时取用槽位做「析构 + placement
-// new」重建，仍复用槽位内存本身。
-template <class T>
-struct PoolPolicy
-{
-    static constexpr bool kReset = HasResetMember<T>::value;
-    static constexpr bool kAssign =
-        std::is_default_constructible_v<T> && std::is_move_assignable_v<T>;
-    static constexpr bool kReuse = kReset || kAssign;
-
-    /************************************************************************
-     * @brief   归还槽位时就地清空对象，仅 kReuse 时有意义
-     * @param   v 待清空的对象引用
-     * **********************************************************************
-     * @remarks
-     * 优先调用 T::reset()，否则用 T{} 赋值清空
-     * kReuse=false 时槽位通过析构加 placement new 重建，仍复用槽位内存本身
-     ************************************************************************/
-    static void clear( T& v )
-    {
-        if constexpr ( kReset )
-        {
-            v.reset();
-        }
-        else if constexpr ( kAssign )
-        {
-            v = T {};
-        }
-    }
-};
-
 /************************************************************************
- * @brief   池公共非模板部分：容量、统计、槽位序号 -> 空闲栈
+ * @brief   帧槽位池：yy::ObjectPool<T> 的 MessageBus 薄封装
  * @date    2026-11-25 10:00
  * **********************************************************************
- * @remarks Frame / FrameBox 只依赖本类型即可保活并归还槽位（类型擦除）。
- ************************************************************************/
-class YY_API PoolCore
-{
-    DELETE_COPY_MOVE( PoolCore )
-
-public:
-    explicit PoolCore( std::size_t capacity,
-                       std::atomic<std::uint64_t>* fallback_sink = nullptr );
-
-    /************************************************************************
-     * @brief   析构池公共基类
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    virtual ~PoolCore();
-
-    /************************************************************************
-     * @brief   归还槽位（引用计数归零时调用）：清空内容 + 入空闲栈
-     * **********************************************************************
-     * @remarks
-     * @remarks slot 为 acquire 时交出的槽位地址（槽位地址终身稳定），因此归还
-     * 路径无需查表，也不与 slots_ 的并发扩容构成数据竞争。
-     ************************************************************************/
-    virtual void recycleSlot( void* slot ) = 0;
-
-    /************************************************************************
-     * @brief   返回池的槽位容量上限
-     * @return  池的槽位容量上限
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    std::size_t capacity() const;
-
-    /************************************************************************
-     * @brief   返回已创建的槽位数（高水位）
-     * @return  已创建的槽位数（高水位）
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    std::size_t slots() const;  // 已创建槽位数（高水位）
-
-    /************************************************************************
-     * @brief   返回仍在外部存活的帧数
-     * @return  当前被外部持有、尚未归还的帧数
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    std::size_t inUse() const;  // 仍在外部存活的帧数
-
-    /************************************************************************
-     * @brief   返回累计回收的槽位次数
-     * @return  累计回收的槽位次数
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    std::uint64_t recycled() const;
-
-    /************************************************************************
-     * @brief   返回累计池满回退次数
-     * @return  累计池满回退次数
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    std::uint64_t fallback() const;
-
-protected:
-    /************************************************************************
-     * @brief   记录一次池满回退，递增本池计数并通知总线级 sink
-     * **********************************************************************
-     * @remarks
-     * 回退次数同时计入本池计数与总线级 sink
-     ************************************************************************/
-    void noteFallback();
-
-    std::size_t capacity_;
-    std::atomic<std::uint64_t>* sink_;
-    mutable std::mutex mutex_;
-    std::size_t created_ = 0;  // 已创建槽位数
-    std::size_t in_use_  = 0;  // 外部持有中的槽位数
-    std::atomic<std::uint64_t> recycled_ { 0 };
-    std::atomic<std::uint64_t> fallback_ { 0 };
-};
-
-/************************************************************************
- * @brief   类型擦除的帧引用盒子：拷贝 ++ref，归零自动还池
- * @date    2026-11-25 10:00
- * **********************************************************************
- * @remarks MessageBus 的 Sample 持有它，使侵入式计数帧能穿过总线而不额外分配。
- ************************************************************************/
-struct YY_API FrameBox
-{
-    void* view = nullptr;  // 指向槽位内的 T
-    std::atomic<std::uint32_t>* ref =
-        nullptr;                     // 槽位内引用计数；nullptr = 空盒
-    std::uint32_t gen = 0;           // 代数，防 ABA
-    void* slot        = nullptr;     // 槽位地址（交还池时使用）
-    std::shared_ptr<PoolCore> pool;  // 保活池（拷贝仅原子加减）
-
-    /************************************************************************
-     * @brief   构造一个空帧盒子
-     * **********************************************************************
-     * @remarks
-     * 空盒的 ref 为 nullptr，valid() 返回 false
-     ************************************************************************/
-    FrameBox() = default;
-
-    /************************************************************************
-     * @brief   用槽位视图、引用计数、代数、槽位地址和池指针构造帧盒子
-     * @param   v 指向槽位内对象的指针
-     * @param   r 槽位内引用计数指针
-     * @param   g 槽位代数，用于防 ABA
-     * @param   s 槽位地址，归还池时使用
-     * @param   p 用于保活池的 shared_ptr
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    FrameBox( void* v,
-              std::atomic<std::uint32_t>* r,
-              std::uint32_t g,
-              void* s,
-              std::shared_ptr<PoolCore> p );
-
-    /************************************************************************
-     * @brief   拷贝构造帧盒子并将槽位引用计数加一
-     * @param   other 待拷贝的帧盒子
-     * **********************************************************************
-     * @remarks
-     * 拷贝仅增加原子引用计数，不分配内存
-     ************************************************************************/
-    FrameBox( const FrameBox& other );
-    FrameBox& operator=( const FrameBox& other );
-
-    /************************************************************************
-     * @brief   移动构造帧盒子，接管 other 的槽位引用而不增加计数
-     * @param   other 被移动的帧盒子
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    FrameBox( FrameBox&& other ) noexcept;
-    FrameBox& operator=( FrameBox&& other ) noexcept;
-
-    /************************************************************************
-     * @brief   析构帧盒子，递减槽位引用计数，归零时自动归还池
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    ~FrameBox();
-
-    /************************************************************************
-     * @brief   判断帧盒子是否有效
-     * @return  ref 非空即有效返回 true，空盒返回 false
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    bool valid() const noexcept { return ref != nullptr; }
-
-    /************************************************************************
-     * @brief   增加槽位的引用计数
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    void retain() const noexcept;
-
-    /************************************************************************
-     * @brief   减少槽位引用计数，归零时归还槽位
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    void release() noexcept;
-
-    /************************************************************************
-     * @brief   清空帧盒子，使其变为空盒
-     * **********************************************************************
-     * @remarks
-     ************************************************************************/
-    void clear() noexcept;
-};
-
-/************************************************************************
- * @brief   帧槽位池：槽位地址终身稳定，对象内存 + 内部 buffer 双重复用
- * @date    2026-11-25 10:00
+ * @remarks 槽位机制全部继承自 ObjectPool<T>，本类只实现两种取帧形态。
  ************************************************************************/
 template <class T>
-class FramePool final
-    : public PoolCore
-    , public std::enable_shared_from_this<FramePool<T>>
+class FramePool final : public ObjectPool<T>
 {
-    DELETE_COPY_MOVE( FramePool )
+    // 依赖基类的嵌套类型须显式引入（两阶段查找）
+    using typename ObjectPool<T>::Slot;
 
 public:
-    explicit FramePool( std::size_t capacity,
-                        std::atomic<std::uint64_t>* fallback_sink = nullptr )
-        : PoolCore( capacity, fallback_sink )
-    {
-    }
-
-    /************************************************************************
-     * @brief   析构帧池，显式析构所有已构造的槽位对象
-     * **********************************************************************
-     * @remarks
-     * 逐个对 constructed 为真的槽位调用 T 的析构函数
-     ************************************************************************/
-    ~FramePool() override
-    {
-        for ( auto& slot : slots_ )
-        {
-            if ( slot && slot->constructed )
-            {
-                slot->ptr()->~T();
-                slot->constructed = false;
-            }
-        }
-    }
+    using ObjectPool<T>::ObjectPool;
 
     /************************************************************************
      * @brief   形态 A：取一帧，返回可写的 shared_ptr，最后一次释放自动还池
@@ -343,40 +96,19 @@ public:
     {
         Slot* slot = nullptr;
         {
-            std::lock_guard<std::mutex> lk( mutex_ );
-
-            /************************************************************************
-             * @brief   在 acquire 中持锁取一个空闲槽位，不允许越过容量新建
-             * **********************************************************************
-             * @remarks
-             * 无可用槽位时 slot 为 nullptr，随后走回退堆分配
-             ************************************************************************/
-            slot = takeSlotLocked( false, nullptr );
+            std::lock_guard<std::mutex> lk( this->mutex_ );
+            slot = this->takeSlotLocked( false, nullptr );
         }
         if ( !slot )
         {
-            /************************************************************************
-             * @brief   槽位不足时记录一次回退并转为普通堆分配
-             * **********************************************************************
-             * @remarks
-             ************************************************************************/
-            noteFallback();
+            this->noteFallback();
             return std::shared_ptr<T>( new T( std::forward<Args>( args )... ) );
         }
 
-        /************************************************************************
-         * @brief   在已独占的槽位中用给定参数构造或重建对象
-         * **********************************************************************
-         * @remarks
-         * 返回指向槽位内对象的指针
-         ************************************************************************/
-        T* p = fillSlot( *slot, std::forward<Args>( args )... );
+        T* p = this->fillSlot( *slot, std::forward<Args>( args )... );
 
-        /************************************************************************
-         * @brief   获取本池的 shared_ptr 供回收 deleter 捕获以保活池
-         * **********************************************************************
-         * @remarks
-         ************************************************************************/
+        // deleter 捕获 ObjectPool 的 shared_ptr 保活池（FramePool 的
+        // shared_from_this 未启用，统一走基类，见 object_pool.h 继承约束）
         auto self = this->shared_from_this();
         return std::shared_ptr<T>(
             p, [ self, slot ]( T* obj ) { self->recycleShared( slot, obj ); } );
@@ -392,189 +124,7 @@ public:
     template <class... Args>
     Frame<T> acquireFrame( Args&&... args );
 
-    /************************************************************************
-     * @brief   归还槽位：按池策略就地清空对象后压入空闲栈
-     * @param   addr 待归还的槽位地址
-     * **********************************************************************
-     * @remarks
-     * 仅 kReuse 时调用 PoolPolicy::clear 清空对象
-     ************************************************************************/
-    void recycleSlot( void* addr ) override
-    {
-        Slot* slot = static_cast<Slot*>( addr );
-        if constexpr ( PoolPolicy<T>::kReuse )
-        {
-            PoolPolicy<T>::clear( *slot->ptr() );
-        }
-        pushFree( *slot );
-    }
-
-private:
-    static constexpr std::size_t kMaxSlots = 4096;  // 形态 B 自动扩容的硬上限
-
-    struct Slot
-    {
-        alignas( alignof( T ) ) unsigned char raw[ sizeof( T ) ];
-        std::atomic<std::uint32_t> ref {
-            0
-        };  // 占用标记（形态 A 恒为 1）/ 形态 B 句柄计数
-        std::uint32_t gen = 0;
-        bool constructed  = false;
-
-        /************************************************************************
-         * @brief   返回槽位原始内存中构造的对象指针
-         * @return  指向槽位内 T 对象的指针
-         * **********************************************************************
-         * @remarks
-         ************************************************************************/
-        T* ptr() { return reinterpret_cast<T*>( static_cast<void*>( raw ) ); }
-
-        /************************************************************************
-         * @brief   返回槽位原始内存中构造的常量对象指针
-         * @return  指向槽位内 const T 对象的指针
-         * **********************************************************************
-         * @remarks
-         ************************************************************************/
-        const T* ptr() const
-        {
-            return reinterpret_cast<const T*>(
-                static_cast<const void*>( raw ) );
-        }
-    };
-
-    /************************************************************************
-     * @brief   持锁取一个空闲槽位并置占用标记与记账，无可用槽位返回 nullptr
-     * @param   allow_grow 是否允许越过容量上限新建槽位
-     * @param   grew 非空时回报本次是否越过容量新建
-     * @return  取到的槽位指针，无可用槽位时返回 nullptr
-     * **********************************************************************
-     * @remarks
-     * 需持锁调用
-     * allow_grow 为 false 时仅在已创建槽位少于 capacity_ 的前提下新建
-     * allow_grow 为 true 时可越过 capacity_ 新建（上限
-     * kMaxSlots），新槽位永久保留 grew 非空时回报本次是否越过 capacity_
-     * 新建，用于回退与容量统计
-     ************************************************************************/
-    Slot* takeSlotLocked( bool allow_grow, bool* grew )
-    {
-        if ( grew )
-        {
-            *grew = false;
-        }
-        Slot* slot = nullptr;
-        if ( !free_.empty() )
-        {
-            slot = free_.back();
-            free_.pop_back();
-        }
-        else if ( created_ < capacity_
-                  || ( allow_grow && created_ < kMaxSlots ) )
-        {
-            slot = new Slot();
-            slots_.emplace_back(
-                slot );  // 仅持锁时改写，交出的元素地址终身稳定
-            ++created_;
-            if ( grew && created_ > capacity_ )
-            {
-                *grew = true;
-            }
-        }
-        else
-        {
-            return nullptr;
-        }
-        ++in_use_;
-        slot->ref.store( 1, std::memory_order_relaxed );
-        return slot;
-    }
-
-    /************************************************************************
-     * @brief   将独占结束的槽位归还空闲栈并更新记账
-     * @param   slot 待归还的槽位
-     * **********************************************************************
-     * @remarks
-     * 置 ref 为 0、递增代数、压入空闲栈并递减 in_use_
-     ************************************************************************/
-    void pushFree( Slot& slot )
-    {
-        std::lock_guard<std::mutex> lk( mutex_ );
-        slot.ref.store( 0, std::memory_order_relaxed );
-        ++slot.gen;
-        free_.push_back( &slot );
-        --in_use_;
-        recycled_.fetch_add( 1, std::memory_order_relaxed );
-    }
-
-    // 槽位已被本次调用独占，构造无需持锁
-    template <class... Args>
-
-    /************************************************************************
-     * @brief   在已独占的槽位中构造或重建对象，无需持锁
-     * @tparam Args
-     * @param   s 本次独占的槽位
-     * @param   args 构造 T 所用的参数
-     * @return  指向槽位内 T 对象的指针
-     * **********************************************************************
-     * @remarks
-     * 槽位已被本次调用独占，构造无需持锁
-     ************************************************************************/
-    T* fillSlot( Slot& s, Args&&... args )
-    {
-        static_assert(
-            std::is_constructible_v<T, Args...>,
-            "frame pool: T must be constructible from acquire() arguments" );
-        T* p = s.ptr();
-        if ( !s.constructed )
-        {
-            ::new ( static_cast<void*>( p ) )
-                T( std::forward<Args>( args )... );
-            s.constructed = true;
-            return p;
-        }
-        if constexpr ( PoolPolicy<T>::kReuse )
-        {
-            if constexpr ( sizeof...( Args ) == 0 )
-            {
-                PoolPolicy<T>::clear( *p );
-            }
-            else
-            {
-                static_assert(
-                    std::is_assignable_v<T&, T>,
-                    "frame pool: reusing a slot with args needs assignable T" );
-                T tmp( std::forward<Args>( args )... );
-                *p = std::move( tmp );
-            }
-        }
-        else
-        {
-            p->~T();
-            ::new ( static_cast<void*>( p ) )
-                T( std::forward<Args>( args )... );
-        }
-        return p;
-    }
-
-    /************************************************************************
-     * @brief   形态 A 的回收回调：shared_ptr 计数归零后清空对象并归还槽位
-     * @param   slot 待归还的槽位
-     * @param   p 槽位内的对象指针
-     * **********************************************************************
-     * @remarks
-     * 仅 kReuse 时调用 PoolPolicy::clear 清空对象
-     ************************************************************************/
-    void recycleShared( Slot* slot, T* p )
-    {
-        if constexpr ( PoolPolicy<T>::kReuse )
-        {
-            PoolPolicy<T>::clear( *p );
-        }
-        pushFree( *slot );
-    }
-
-    std::vector<std::unique_ptr<Slot>>
-        slots_;                // 持有槽位所有权，元素地址终身稳定
-    std::vector<Slot*> free_;  // 空闲栈
+    // recycleSlot 继承自 ObjectPool<T>：FrameBox 归零时清空对象并压回空闲栈
 };
 
 }  // namespace detail
@@ -784,7 +334,7 @@ Frame<T> FramePool<T>::acquireFrame( Args&&... args )
     bool grew  = false;
     Slot* slot = nullptr;
     {
-        std::lock_guard<std::mutex> lk( mutex_ );
+        std::lock_guard<std::mutex> lk( this->mutex_ );
 
         /************************************************************************
          * @brief   在 acquireFrame 中持锁取槽位，允许越容量扩容并回报是否扩容
@@ -792,7 +342,7 @@ Frame<T> FramePool<T>::acquireFrame( Args&&... args )
          * @remarks
          * 返回 nullptr 时触及 kMaxSlots 硬上限，将返回空句柄
          ************************************************************************/
-        slot = takeSlotLocked( true, &grew );
+        slot = this->takeSlotLocked( true, &grew );
     }
     if ( !slot )
     {
@@ -802,7 +352,7 @@ Frame<T> FramePool<T>::acquireFrame( Args&&... args )
          * @remarks
          * 不阻塞、不抛异常，由调用者自行降级
          ************************************************************************/
-        noteFallback();
+        this->noteFallback();
         return Frame<T>();
     }
     if ( grew )
@@ -813,7 +363,7 @@ Frame<T> FramePool<T>::acquireFrame( Args&&... args )
          * @remarks
          * 功能不受影响，提示调用者调大容量
          ************************************************************************/
-        noteFallback();
+        this->noteFallback();
     }
 
     /************************************************************************
@@ -821,8 +371,9 @@ Frame<T> FramePool<T>::acquireFrame( Args&&... args )
      * **********************************************************************
      * @remarks
      ************************************************************************/
-    T* p      = fillSlot( *slot, std::forward<Args>( args )... );
-    auto core = std::static_pointer_cast<PoolCore>( this->shared_from_this() );
+    T* p = this->fillSlot( *slot, std::forward<Args>( args )... );
+    auto core =
+        std::static_pointer_cast<detail::PoolCore>( this->shared_from_this() );
     return Frame<T>(
         p,
 

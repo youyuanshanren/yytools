@@ -50,7 +50,7 @@
 #include <stdexcept>
 
 // QNX libc++ 8 无 std::filesystem::filesystem_error 的 typeinfo（见
-// 3rd/README.md）， 引入 <filesystem> 或 catch 该类型都会导致链接失败；QNX
+// QNX libc++8 缺 std::filesystem 相关 typeinfo，引入 <filesystem> 或 catch 该类型都会导致链接失败；QNX
 // 下整段 filesystem 支持隔离。
 #if !defined( __QNX__ ) && !defined( __QNXNTO__ ) \
     && !defined( YY_NO_FILESYSTEM )

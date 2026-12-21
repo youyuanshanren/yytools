@@ -43,6 +43,9 @@ yytools/
 │   │   ├── base64.h            # Base64 / Base64url / Base32 编解码（RFC 4648）
 │   │   ├── bit_array.h         # 位图 / 位标志集合
 │   │   ├── blocking_queue.h    # 阻塞队列（生产者-消费者）
+│   │   ├── ring_buffer.h       # SPSC 无锁环形队列（定长，满/空不阻塞）
+│   │   ├── lockfree_queue.h    # Vyukov 无锁 MPMC 队列 + 无锁对象池（防 ABA）
+│   │   ├── object_pool.h       # 通用对象池（RAII 句柄，frame_pool 的基座）
 │   │   ├── cache.h             # LRU 缓存 + TTL 缓存（纯头模板）
 │   │   ├── checksum.h          # 校验和算法（CRC 等）
 │   │   ├── cmd_line.h          # 命令行参数解析
@@ -73,10 +76,10 @@ yytools/
 │   │   ├── file.h              # 文件对象 File / 文件信息 FileInfo（类 QFile / QFileInfo）
 │   │   ├── file_cipher.h       # 整文件流式加解密（AES-CTR + SHA256 校验）
 │   │   ├── flag.h              # 启动参数 flag 宏（DEF_bool/int32/... + FLG_xxx + 模板版 DEF_FIELD，默认值写在声明处，支持别名）
-│   │   ├── frame_pool.h        # 帧槽位池 + 侵入式计数句柄（MessageBus 的定长帧复用）
+│   │   ├── frame_pool.h        # 帧槽位池 + 侵入式计数句柄（基于 object_pool.h 的 MessageBus 薄封装）
 │   │   ├── fs.h                # 文件系统（file/dir/路径/临时文件/权限）
 │   │   ├── fs_ext.h            # 文件系统扩展（递归遍历/通配符/目录复制）
-│   │   ├── fs_watcher.h        # 文件系统监听（inotify / ReadDirectoryChangesW）
+│   │   ├── fs_watcher.h        # 文件系统监听（inotify / ReadDirectoryChangesW / 轮询降级）
 │   │   ├── global_macro.h      # 通用宏（类型转换、Pimpl 宏、禁用拷贝等）
 │   │   ├── hash.h              # MD5 / SHA1 / SHA256（流式）
 │   │   ├── hash_fast.h         # xxHash32/64、MurmurHash3（非加密，纯头文件）
@@ -102,7 +105,8 @@ yytools/
 │   │   ├── string.h            # 字符串工具（分割、路径、转义等）
 │   │   ├── sync.h              # 读写锁 ReadWriteLock / 计数信号量 Semaphore
 │   │   ├── sys_info.h          # 内存信息 / 磁盘空间 / 标准路径定位 / 平台标识 SysInfo
-│   │   ├── task_thread_pool.h  # 任务线程池
+│   │   ├── task_thread_pool.h  # 任务线程池（固定大小，有界队列 + 饱和策略 + 统计）
+│   │   ├── dynamic_thread_pool.h # 动态线程池（core/max + 空闲回收）
 │   │   ├── timer.h             # 队列定时器（单次 / 周期）
 │   │   ├── tree.h              # 多叉树（迭代器遍历）
 │   │   ├── triple_buffer.h     # 无锁三缓冲（读写分离）
@@ -121,6 +125,7 @@ yytools/
 │   │   ├── debug_log.cpp
 │   │   ├── debug_log_save.cpp/h       # 日志文件落盘 + 轮转实现
 │   │   ├── debug_log_save_stub.cpp    # QNX 用空实现（无 std::filesystem）
+│   │   ├── dynamic_thread_pool.cpp    # 动态线程池实现
 │   │   ├── encoding.cpp
 │   │   ├── exception.cpp
 │   │   ├── fifo.cpp
@@ -294,6 +299,9 @@ int main( int argc, const char** argv )
 - 文件轮转：按固定名 / 序号 / 日期 / 日期时间四种命名策略；支持最大文件大小与最大文件数
 - 崩溃保护：注册 `SIGTERM / SIGSEGV / SIGABRT` 等信号，退出前刷盘
 - 宏：`yyFatal / yyCritica / yyError / yyWarning / yyNotice / yyInfo / yyDebug / yyTrace`，自动注入文件名、行号、函数名
+- **自定义格式（spdlog 风格 pattern）**：`MessageLoggerCtrl::setPattern(" [%%Y-%%m-%%d %%H:%%M:%%S.%%e] [%%l] [%%t] [%%s:%%#] %%v")`；
+  pattern 一次性编译成片段数组，占位符 `%Y %m %d %H %M %S %e %l %L %t %n %s %# %! %v %^...%$`（颜色区间仅控制台）、
+  `%%` 字面量；未知占位符按原样输出并只告警一次；`setPattern("")` 恢复默认格式（输出与历史版本逐字节一致）
 
 ### 4. 轻量调试打印 `standalone/debug_simple.h`
 
@@ -306,14 +314,35 @@ int main( int argc, const char** argv )
 
 ### 6. 任务线程池 `yy::TaskThreadPool`（`task_thread_pool.h`）
 
-- `pushBack / pushFront`：入队任务
+- `pushBack / pushFront`：入队任务；`commit(f, args...)`：异步执行并返回 `std::future`
 - `startRun(n)`：启动 n 个工作线程
-- `tryStop()`：请求停止（不等待）
-- `waitStop()`：请求停止并 join
+- `tryStop()`：请求停止（不等待）；`waitStop()`：请求停止并 join
+- `shutdown()`：等同 tryStop（平滑关闭，队列排空后退出）；`shutdownNow()`：清空队列立即停止，返回丢弃任务数；
+  `awaitTermination(timeout)`：带超时等待全部线程退出
 - `clearTask()`：清空任务队列
 - `getDefaultQueue()`：全局默认单线程池（供日志、定时器等内部使用）
+- **有界队列 + 饱和策略**：`ThreadPoolConfig{thread_num, queue_capacity, policy}` 构造，
+  `queue_capacity = 0`（默认）为无界、行为与旧版完全一致；队列满时 `pushBack / commit`
+  按 `SaturationPolicy` 处理——`kCallerRuns`（默认，调用线程执行提供背压）/ `kBlock`（阻塞等空位）/
+  `kDiscardOldest` / `kDiscardNewest` / `kAbort`（抛异常）；`pushFront` 插队语义优先，不受容量约束
+- **运行统计**：`getStats()` 返回队列深度、活跃 worker 数、提交/完成/饱和计数、
+  worker 异常重启次数与最近异常描述（任务异常被 worker 捕获，不拖垮线程）
 - 生命周期：默认池对象有意泄漏、不 delete（定时器和 atexit 处理函数可能在静态析构之后仍推送任务）；
   工作线程由 `yy::LibraryGuard` 析构时统一 join（见 §20）
+- 使用注意：`kCallerRuns / kBlock` 饱和路径在持锁状态执行任务，任务体内不得再向同池提交任务（会死锁）；
+  `shutdownNow` 丢弃的 `commit` 任务其 future 以 `broken_promise` 异常呈现
+
+### 6a. 动态线程池 `yy::DynamicThreadPool`（`dynamic_thread_pool.h`）
+
+固定大小池之外的通用组件，core/max 线程数模型（与 `TaskThreadPool` 并存而非替代——
+线程数模型对锁粒度与 worker 生命周期管理的要求差异太大，folly/tbb/Java 标准库均提供多个池实现）：
+
+- 构造即启动：`DynamicThreadPool(core, max, queue_capacity, policy, keep_alive, expand_threshold)`
+- **自动扩容**：队列占用达到 `expand_threshold`%（默认 80%）时创建新 worker，直到 `max`
+- **空闲缩容**：worker 空闲超过 `keep_alive` 自动退出，回落到 `core`（`keep_alive = 0` 不回收）
+- 复用 `SaturationPolicy` / `ThreadPoolStats`（`getStats()` 的 `total_workers` 随扩缩容实时变化）
+- `shutdown / shutdownNow / awaitTermination` 与 `TaskThreadPool` 语义一致；析构自动 shutdownNow + 回收
+- 扩缩容全程任务不丢不重（5000 并发任务断言级验证）
 
 ### 7. 队列定时器 `yy::QueueTimer`（`timer.h`）
 
@@ -514,6 +543,8 @@ bus.close();                            // 排空在途任务后停止（析构�
 #### 帧池：定长帧的自动复用（`frame_pool.h`）
 
 算法流里帧结构固定、每帧尺寸固定，若每帧 `make_shared` 就是高频「申请 + 释放」。Bus 按类型持有一个 `FramePool<T>`：槽位地址终身稳定，引用归零后就地回收复用（不跑析构），`std::vector` / `cv::Mat` 等成员的 capacity 跨帧保留。
+
+`FramePool<T>` 自 T-18 起是 `yy::ObjectPool<T>`（`object_pool.h`，通用对象池：RAII 句柄 `Handle`、池满回退堆分配、`reset()` 定制点、统计）的薄封装；任意类型需要同款复用语义时直接用 `ObjectPool<T>`，热点无锁场景用 `lockfree_queue.h` 的 `yy::LockFreePool<T>`。
 
 ```cpp
 yy::MessageBus::Options opts;
@@ -869,7 +900,10 @@ watcher.poll( 1000 );                  // 非阻塞等一批事件
 - `poll( timeoutMs )` 非阻塞等待一批事件并返回处理条数，适合集成进已有事件循环；
   `run()` 则阻塞运行直到 `stop()`。
 - 回调在调用 `poll` / `run` 的线程上**同步触发**（不额外创建后台线程）。
-- QNX 无 inotify，`start()` 返回 false 并记录日志；Windows 分支可编译通过。
+- Windows 优先 `ReadDirectoryChangesW` + `OVERLAPPED`（递归子树、缓冲区拼包、路径还原），
+  打开 / 投递失败时自动**回落到轮询**而非 `start()` 失败；poll 间隔经 `setPollIntervalMs()` 配置。
+- QNX / 其余无 inotify 平台走**轮询实现**（readdir + mtime/size 比对，rename 合并为 delete+create），
+  `start()` 返回 true；轮询实现同样服务于 Windows 的降级路径。
 
 ### 32. Base64url / Base32（`base64.h`）
 
@@ -1075,6 +1109,57 @@ while ( buf.read( chunk, -1 ) ) { consume( chunk ); }
 - **不丢帧**（与 `MessageBus` 的 DropOldest/DropNewest 背压策略相反）；
   `close()` 后剩余元素仍可读完，取空后 `read` 返回 false。
 
+### 42. SPSC 无锁环形队列（`ring_buffer.h`）
+
+```cpp
+yy::SpscRingBuffer<int> q( 1024 );   // 容量向上取整到 2 的幂
+q.push( item );                      // 满 → false（不覆盖旧数据），永不阻塞
+int v;
+q.pop( v );                          // 空 → false
+```
+
+- **单生产者单消费者**专用：读写游标各占独立 cache line（`alignas(64)` +
+  `static_assert` 偏移断言，防伪共享）；多生产者请用 `MpscQueue` / `BlockingQueue`。
+- 定位边界写死在头注释：与 `BlockingQueue`（加锁 MPMC + 阻塞/关闭）、
+  `TripleBuffer`（取最新、丢中间帧）互不替代。
+
+### 43. 无锁队列与无锁对象池（`lockfree_queue.h`）
+
+```cpp
+yy::MpscQueue<int> q( 1024 );        // Vyukov 有界 MPMC（MPSC 用法即多生产者单消费）
+auto pool = yy::LockFreePool<int>::create( 64 );   // Treiber 栈 freelist + 版本计数防 ABA
+auto h = pool->acquire();            // RAII 句柄，池满回退堆分配
+```
+
+- `MpscQueue`：多生产者场景（如 MessageBus 的 `publish()`）的无锁积木；
+  `push` 满 / `pop` 空返回 false，永不阻塞；ABA 处理方式写死在头注释。
+- `LockFreePool`：`ObjectPool` 的无锁演进，acquire/release 句柄语义对齐；
+  64 位打包头（版本号 + 槽位索引）单字 CAS，任何压栈都推进版本号阻断 ABA。
+
+### 44. 通用对象池（`object_pool.h`）
+
+```cpp
+auto pool = std::make_shared<yy::ObjectPool<MyFrame>>( 32 );
+auto h = pool->acquire();            // RAII 句柄，最后一个引用归零自动还池
+h->field = 1;                        // 槽位地址终身稳定
+pool->acquire( 1, 2 );               // 带参重建
+```
+
+- `reset()` 定制点优先级：`T::reset()` > `*p = T{}` > 析构重建；
+  池满回退堆分配（计 fallback），绝不阻塞。
+- `FramePool<T>`（`frame_pool.h`）即基于它的薄封装，公开 API 与行为不变。
+
+### 45. 微基准设施（`bench/yy_bench.h`）
+
+```cpp
+YY_BENCH( "spsc.push+pop", 2000000, { q.push(1); int v; q.pop(v); } );
+int main( int argc, char** argv ) { return yy::bench::main( argc, argv ); }
+```
+
+- 自研约 200 行 runner（不引入 Google Benchmark）：`./yy_bench [--list] [--filter=substr]`；
+  每基准输出中位数 / min / max / 波动范围（ns/op），`DoNotOptimize` 屏障防优化。
+- **结果只用于同一机器、相邻提交间的相对比较**，不得作为跨机器 / 跨编译器的绝对结论。
+
 ---
 
 ## 构建与安装
@@ -1100,6 +1185,7 @@ cmake --build build -j
 | `BUILD_SHARED_LIBS`     | ON     | 构建动态库（OFF 则构建静态库）                                  |
 | `BUILD_DEMO`            | ON     | 构建 demo 示例程序                                              |
 | `BUILD_TESTS`           | ON     | 构建单元测试                                                    |
+| `BUILD_BENCH`           | OFF    | 构建微基准 `yy_bench`（`--list` / `--filter=`，结果仅用于同机相邻提交相对比较）  |
 | `YYTOOLS_BUILD_DOC`     | OFF    | 构建 Doxygen 帮助文档（需要本机安装 Doxygen，未安装时自动跳过） |
 | `YYTOOLS_BUILD_DOC_PDF` | OFF    | 同时生成 PDF 文档（需要本机安装 LaTeX/pdflatex）                |
 

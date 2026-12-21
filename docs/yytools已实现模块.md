@@ -1,6 +1,6 @@
 # yytools 已实现模块台账
 
-> 维护基线：2026-12-18（最近一次全量回归见「五、验证记录」；本轮已按源码复核规模统计）
+> 维护基线：2026-12-21（最近一次全量回归见「五、验证记录」；本轮按源码复核规模统计）
 > 用途：yytools **已落地能力**的唯一台账 —— 模块 / 头文件 / 核心能力 / demo / 单测 / 平台限制。
 > 成对文档：《yytools待实现模块.md》。
 
@@ -16,10 +16,10 @@
 
 | 项 | 数量 | 说明 |
 |---|---|---|
-| 公开头文件 | 81 | 顶层 `libyytools/include/yy/*.h` 66 个 + `yypack/` 12 个 + `standalone/` 3 个 |
-| 实现源文件 | 38 | `libyytools/src/*.cpp`（含内部私有头） |
+| 公开头文件 | 85 | 顶层 `libyytools/include/yy/*.h` 70 个（+`object_pool.h` / `ring_buffer.h` / `lockfree_queue.h`）+ `yypack/` 12 个 + `standalone/` 3 个 |
+| 实现源文件 | 39 | `libyytools/src/*.cpp`（含内部私有头） |
 | demo | 49 | `demo/demo_*.cpp` |
-| Catch2 单测 | 55 | `catch_test/test_*.cpp`（每个独立可执行） |
+| Catch2 单测 | 68 | `catch_test/test_*.cpp`（每个独立可执行） |
 | 第三方依赖 | 2 | nlohmann/json v3.11.3（MIT，单头文件）；xpack（Apache-2.0，单头文件，已移植改名为 `yypack/`） |
 
 ---
@@ -40,7 +40,7 @@
 | 令牌桶限流 | `rate_limit.h` | `yy::TokenBucket`（rate / capacity / tryAcquire / acquire），内部加锁线程安全 | demo_rate_limit | test_rate_limit |
 | 校验和 | `checksum.h` | CRC32、CRC16-CCITT-FALSE、CRC16-Modbus、Adler-32；一次性 + 流式 | — | test_checksum |
 | 计时器 | `stop_watch.h` | RAII 作用域计时 | — | test_stop_watch |
-| 库生命周期 | `library_guard.h` | `yy::LibraryGuard`：main 栈上构造初始化、析构按序释放（定时器 → 线程池 → 日志刷盘） | demo_small_tools | — |
+| 库生命周期 | `library_guard.h` | `yy::LibraryGuard`：main 栈上构造初始化、析构按序释放（定时器 → 线程池 → 日志刷盘） | demo_small_tools | test_library_guard |
 | 枚举字符串映射 | `enum_str.h` | `YY_ENUM_DEFINE(Name, (A,1), (B,2) ...)` 一条宏生成 `enum class` + `EnumTraits` 特化；`enumToString` / `stringToEnum` / `enumFromString` / `enumCount`；未注册值返回 `""` / `nullopt`，纯头文件、多 TU 无 ODR 问题 | demo_enum_str | test_enum_str |
 | 基础设施 | `export.h` / `global_macro.h` / `platform_compat.h` | `YY_API` 导出（静态/动态双分支）、Pimpl / 禁拷贝宏、平台兼容宏与 `NOMINMAX` 兜底 | — | — |
 
@@ -68,8 +68,8 @@
 | INI 配置 | `settings.h` | `yy::IniSettings`：section 分组、默认值、int/bool/string 类型读写 | demo_settings | test_settings |
 | JSON | `json.h` | nlohmann 非抛式适配：`jsonParse` / `jsonDump` / `jsonFind`（路径取值）/ `jsonGet` / `jsonValue` | demo_json | test_json |
 | CSV | `csv.h` | `csvRead` / `csvWrite` / `csvParseLine`：引号、双引号转义、字段内换行、CRLF/LF | demo_csv | test_csv |
-| 独立序列化 | `standalone/serialize.h` | 独立单文件，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | demo_standalone_serialize | — |
-| 独立结构体打印 | `standalone/struct_out_str.h` | 独立单文件，`XPACK_EXT_STR` + `STR_STRU`（C++20 输出，C++17 fallback） | demo_standalone_struct_out_str | — |
+| 独立序列化 | `standalone/serialize.h` | 独立单文件，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | demo_standalone_serialize | test_serialize_standalone |
+| 独立结构体打印 | `standalone/struct_out_str.h` | 独立单文件，`XPACK_EXT_STR` + `STR_STRU`（C++20 输出，C++17 fallback） | demo_standalone_struct_out_str | test_struct_out_str（C++17 下验证 no-op 退化行为） |
 | 成员反射 | `yypack_reflect.h` | `YY_PACK_REFLECT(Type, member...)` 类外声明反射成员（≤30 个），生成 `yy::YYReflectTraits<T>`；同一份声明供 DataStream、结构体打印与 JSON 隐式吸收复用；纯 C++17 | demo_data_stream、demo_struct_str | test_data_stream、test_struct_str |
 | URL | `url.h` | `parseUrl` / `urlToString` / `urlEncode` / `urlDecode` / `buildQuery` / `parseQuery` | demo_url | test_url |
 | 二进制数据流 | `yypack_data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖全套 STL 容器、`YY_PACK_REFLECT` 声明的自定义结构体及任意嵌套 | demo_data_stream | test_data_stream |
@@ -87,8 +87,8 @@
 |---|---|---|---|---|
 | 文件 / 目录基础 | `fs.h` | `fs::file`（r/a/w/m/+ 五模式 RAII）、`fs::dir` 迭代、`mkdir -p / rm -r / mv / symlink / mtime / fsize`、`tempFile/tempDir` + RAII `TempDir/TempFile`、`getInfo` → `StatInfo{exist,isDir,isFile,size,mtime,mode}`、`modeToString` | demo_fs | test_fs |
 | 遍历 / 通配符 / 复制 | `fs_ext.h` | `walkDir`（深度、跳过隐藏、最大深度）、`matchPattern`、`glob`（`**` 跨目录）、`copyTree`、`chmod`、`access` | demo_fs_ext | test_fs_ext |
-| 文件监听 | `fs_watcher.h` | `yy::FileSystemWatcher`：inotify，递归注册子目录，`poll(timeout)` / `run()`，回调同步触发 | demo_fs_watcher | — |
-| 内存映射 | `mapped_file.h` | `yy::MappedFile`：只读 / 读写映射、`flush()`、RAII 自动 munmap、移动语义 | demo_mapped_file | — |
+| 文件监听 | `fs_watcher.h` | `yy::FileSystemWatcher`：Linux/Android inotify（递归注册子目录）；Windows `ReadDirectoryChangesW` + `OVERLAPPED`（递归子树、缓冲区拼包、路径还原，失败回落轮询）；QNX 及其余平台轮询实现（readdir + mtime/size 比对，rename 合并为 delete+create，`setPollIntervalMs()` 可配）；`poll(timeout)` / `run()`，回调同步触发，50ms 事件去抖 | demo_fs_watcher | test_fs_watcher |
+| 内存映射 | `mapped_file.h` | `yy::MappedFile`：只读 / 读写映射、`flush()`、RAII 自动 munmap、移动语义 | demo_mapped_file | test_mapped_file |
 | 原子写文件 | `save_file.h` | `yy::SaveFile`：写临时文件 → `commit()` 原子 rename，防写坏 | demo_settings | test_save_file |
 | 跨进程文件锁 | `lock_file.h` | `yy::LockFile`：O_EXCL + PID 存活检测 + mtime 心跳，陈旧锁自动抢占 | demo_settings | test_lock_file |
 | 文件对象 / 文件信息 | `file.h` | `yy::File`（类 QFile）：绑定路径 + `readAll/readLine/writeLine/seek/size/pos/flush/atEnd/errorString`，`FileMode` 可组合；`yy::FileInfo`（类 QFileInfo）：绑定路径，`exists/isDir/isFile/size/lastModified/baseName/completeBaseName/suffix/completeSuffix/absolutePath/canonicalPath`；底层复用 `yy::fs` | demo_file | test_file |
@@ -98,18 +98,19 @@
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
 | 系统信息 | `os.h` | `env / homedir / cwd / exepath / exedir / exename / pid / cpunum / pagesize / sleep`；**进程**：`isProcessAlive`（僵尸按已退出处理）、`listProcesses` → `ProcEntry{pid,ppid,name,cmdline}`（/proc 或 Toolhelp32） | demo_sys_info | test_os_proc |
-| 资源与标准路径 | `sys_info.h` | `os::memInfo()`（含进程 RSS / swap）、`os::diskFree(path)`、`os::stdPath(StdPath)`（XDG / APPDATA / Android 私有目录） | demo_sys_info | — |
+| 资源与标准路径 | `sys_info.h` | `os::memInfo()`（含进程 RSS / swap）、`os::diskFree(path)`、`os::stdPath(StdPath)`（XDG / APPDATA / Android 私有目录） | demo_sys_info | test_sysinfo |
 | 平台标识信息 | `sys_info.h` | `yy::SysInfo`（类 QSysInfo，全静态）：`kernelType/kernelVersion/productType/productVersion/prettyProductName/machineUniqueId/hostName/currentCpuArchitecture/buildAbi` | demo_platform_info | test_sysinfo |
-| 守护进程化 | `daemon.h` | `yy::daemonize(DaemonOptions)`：double-fork + setsid + chdir + umask + stdio 重定向 + pidfile | demo_daemon | — |
+| 守护进程化 | `daemon.h` | `yy::daemonize(DaemonOptions)`：double-fork + setsid + chdir + umask + stdio 重定向 + pidfile | demo_daemon | test_daemon |
 | 子进程 | `process.h` | `yy::Process`：start / 管道捕获 stdout+stderr / `waitForFinished(timeout)` / `terminate` / `kill`（**按进程组终止整棵树**）；`setEnvironment` / `clearEnvironment` / `setWorkingDir`（只影响子进程）、`startDetached`（POSIX double-fork / Windows `DETACHED_PROCESS`） | demo_process | test_process |
 | 共享内存 | `share_memory.h` | `PosixShareMemory` / `SysvShareMemory` / `AnonymousShareMemory` / `DmaShareMemory`（dma-heap、QNX typed memory）/ `ShmFdTransfer`（SCM_RIGHTS 传 fd） | demo_share_memory | test_yy_share_memory |
-| 命名管道 | `fifo.h` | `CFifoWrite` / `CFifoRead`：**单向** FIFO / Windows 命名管道，读端独立线程 | — | — |
+| 命名管道 | `fifo.h` | `CFifoWrite` / `CFifoRead`：**单向** FIFO / Windows 命名管道，读端独立线程 | — | test_fifo |
 
 ### 7. 并发与线程
 
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
-| 任务线程池 | `task_thread_pool.h` | `pushBack/pushFront`、`startRun(n)`、`tryStop/waitStop`、`clearTask`、`getDefaultQueue()` 全局默认池 | demo_task_thread_pool | test_yy_task_thread_pool |
+| 任务线程池 | `task_thread_pool.h` | `pushBack/pushFront`、`startRun(n)`、`tryStop/waitStop`、`clearTask`、`getDefaultQueue()` 全局默认池；有界队列 + 5 种饱和策略（`SaturationPolicy`）、`getStats()` 运行统计、`shutdown/shutdownNow/awaitTermination` 两层关闭语义 | demo_task_thread_pool | test_yy_task_thread_pool |
+| 动态线程池 | `dynamic_thread_pool.h` | `yy::DynamicThreadPool`：core/max 线程数模型、队列占用超阈值自动扩容、空闲超过 keep_alive 自动缩容回 core、有界队列 + 饱和策略、扩缩容全程任务不丢不重 | — | test_dynamic_thread_pool |
 | 队列定时器 | `timer.h` | `yy::QueueTimer`：单次 / 周期，到期投递线程池；`laterWorkOnce(task, ms)` | demo_timer | test_yy_timer |
 | 循环任务队列 | `loop_task_queue.h` | `yy::LoopTaskQueue`：常驻任务单线程轮询、每任务独立最小间隔、动态增删 | demo_loop_task_queue | test_yy_loop_task_queue |
 | 阻塞队列 | `blocking_queue.h` | 生产者-消费者阻塞队列（带关闭语义） | — | test_blocking_queue |
@@ -121,15 +122,19 @@
 | 读写锁 / 信号量 | `sync.h` | `yy::ReadWriteLock`：多读单写，`lockRead/lockWrite/tryLock*For(timeout)` + RAII 守卫（底层 `std::shared_timed_mutex`）；`yy::Semaphore`：计数信号量，`acquire/tryAcquire/acquireFor/release(n)/available` | demo_sync | test_sync |
 | 双缓冲 | `double_buffer.h` | `yy::DoubleBuffer<T>`：2 槽位单写单读交接，**不丢帧**（写者提交前等读者用完）、读写可流水线重叠；与 `TripleBuffer`（取最新、丢中间帧）语义互补 | demo_double_buffer | test_double_buffer |
 | 流式缓冲 | `stream_buffer.h` | `yy::StreamBuffer<T>`：固定槽位（稳态零分配）+ 双水位流控的生产者/消费者缓冲，`waitWritable/tryWrite/write/read/tryRead/close`；`produceFileChunks()` 把大文件按块读入缓冲 | demo_stream_buffer | test_stream_buffer |
+| SPSC 无锁环形队列 | `ring_buffer.h` | `yy::SpscRingBuffer<T>`：单生产者单消费者、定长、无锁、永不阻塞；容量取整到 2 的幂；读写游标各占独立 cache line（`alignas(64)` + `static_assert` 偏移断言防伪共享）；push 满返回 false（不覆盖旧数据）、pop 空返回 false | — | test_ring_buffer |
+| 无锁队列 | `lockfree_queue.h` | `yy::MpscQueue<T>`：Vyukov 有界 MPMC（多生产者多消费者均安全，MPSC 即多生产者单消费用法）；push 满 / pop 空返回 false；游标单调推进无 ABA 形态 | — | test_lockfree_queue |
+| 无锁对象池 | `lockfree_queue.h` | `yy::LockFreePool<T>`：Treiber 栈 freelist + 64 位打包头（版本号+槽位索引）单字 CAS 防 ABA；acquire/release RAII 句柄语义与 `ObjectPool` 对齐（池满回退堆分配计 fallback） | — | test_lockfree_queue |
+| 通用对象池 | `object_pool.h` | `yy::ObjectPool<T>`：RAII 句柄、槽位地址终身稳定、`reset()` 定制点（`T::reset()` > `*p = T{}` > 析构重建）、池满回退与统计、稳态 0 分配；`FramePool<T>`（`frame_pool.h`）改为其薄封装，公开 API 不变 | — | test_object_pool（另有 test_yy_frame_pool 回归不修改通过） |
 
 ### 8. 日志 / 调试 / 诊断
 
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
-| 分级日志 | `debug_log.h` | `MessageLogger` / `MessageLoggerCtrl`：9 级、控制台彩色 / 文件 / 回调、异步线程、轮转（大小/序号/日期）、崩溃信号刷盘、`yyInfo` 等宏 | demo_debug_log | test_yy_debug_log / test_yy_savelog |
+| 分级日志 | `debug_log.h` | `MessageLogger` / `MessageLoggerCtrl`：9 级、控制台彩色 / 文件 / 回调、异步线程、轮转（大小/序号/日期）、崩溃信号刷盘、`yyInfo` 等宏；**spdlog 风格 pattern**：`setPattern()` 一次性编译成片段数组（占位符 `%Y %m %d %H %M %S %e %l %L %t %n %s %# %! %v %^…%$`、`%%` 字面量、未知占位符原样输出只告警一次），未设置时输出与历史版本逐字节一致 | demo_debug_log | test_yy_debug_log / test_yy_savelog / test_yy_log_pattern |
 | 轻量调试输出 | `standalone/debug_simple.h` | 独立单文件控制台调试打印（线程 ID 已内联，无主库依赖） | — | test_yy_simple_debug |
 | 调用栈回溯 | `backtrace.h` | 崩溃现场符号化回溯 | demo_backtrace | test_backtrace |
-| 异常处理 | `exception.h` | `processCatchException()`：分类打印 logic/runtime/system_error、bad_alloc | demo_exception | — |
+| 异常处理 | `exception.h` | `processCatchException()`：分类打印 logic/runtime/system_error、bad_alloc | demo_exception | test_exception |
 | 崩溃清理 | `src/crash_exit.h`（内部） | `atexit` + POSIX 信号回调，按注册顺序清理（刷日志、释放共享内存） | — | — |
 
 ### 9. 其它
@@ -139,6 +144,7 @@
 | 命令行解析 | `cmd_line.h` | `yy::CmdLineParser`：`-k=v` / `--k=v` / `-k v` / `--k v` 四种写法；布尔裸开关与显式值；`--` 后全部为位置参数；值内允许 `=`；`has/find/size/str/cmdLine/getArg/args/flags`；`operator[]` 查询无副作用；`getSysCmdline()` | demo_cmd_line | test_yy_cmd_line |
 | 启动参数 flag | `flag.h` | coost 风格声明式宏：`DEF_bool / DEF_int32 / DEF_int64 / DEF_uint32 / DEF_uint64 / DEF_double / DEF_string` 展开出 `FLG_xxx`，默认值与说明写在声明处；**模板版 `DEF_FIELD`**：绑定结构体成员（类型自动推导 bool/8~64 位整数含 char/float/double/std::string），默认值取自结构体初始化，**支持不限个数的别名**；`flag::parse`（失败返回 false + err，不退出）、`flag::helpText()`、`flag::args()`；不做配置文件/子命令/环境变量/单位后缀 | demo_flag / demo_flag_field | test_flag / test_flag_field |
 | 日期时间 | `datatime.h` | `getTimestamp/getCurrentTimestamp`、毫秒/分钟计数、`setSystemTime`、`getWriteReadTimeSecondCount` | demo_datatime | test_datatime |
+| 微基准设施 | `bench/yy_bench.h` | `yy::bench::run(name, iterations, fn)` + `YY_BENCH` 注册宏：多次采样取中位数 / min / max / 波动范围，`DoNotOptimize` 防优化屏障；`--list` / `--filter=`；自研约 200 行 runner，不引入 Google Benchmark（结果仅用于同机相邻提交相对比较） | bench/bench_main.cpp（BUILD_BENCH=ON） | — |
 
 ---
 
@@ -152,7 +158,7 @@
 | DMA 共享内存 | dma-heap（需设备节点） | `/dev/dma_heap/system` | 不支持 | typed memory |
 | System V 共享内存 | 可用 | 不可用（桩：init 返回 nullptr） | 命名文件映射实现 | 不可用（桩） |
 | 编码转 GBK / UTF-16 | iconv | 不可用（bionic 无 iconv，明确返回 false） | WinAPI（UTF-16 自行拼装码元） | iconv |
-| 文件监听 | inotify | inotify | **分支未实现**（`start()` 返回 false） | 无 inotify（返回 false） |
+| 文件监听 | inotify（已验证） | inotify | ReadDirectoryChangesW + OVERLAPPED（代码就绪，待 MSVC 实机验证；失败自动回落轮询） | 轮询实现（readdir + mtime/size 比对，待实机验证） |
 | 守护进程化 | 支持 | 支持（POSIX） | 不支持（返回 false） | 支持（POSIX） |
 | 文件权限 / 执行位 | 完整 | 完整 | 仅只读/可写映射（0400/0200） | 完整 |
 | 进程判活 / 进程列表 | 已验证（`kill` + `/proc`） | 已验证（实机，`/proc`） | 已实现（`OpenProcess` / Toolhelp32），未实机验证 | `/proc`，未验证 |
@@ -166,20 +172,23 @@
 
 ## 三、要点与已知限制（按模块）
 
-1. **内存分配器**：`yy::alloc/free` 默认直通系统分配器 + 对齐封装，接口按"后端可替换"设计；mimalloc 后端**已评估但未引入**（见《yytools待实现模块.md》"已评估/暂不引入"）。
+1. **内存分配器**：`yy::alloc/free` 默认直通系统分配器 + 对齐封装，接口按"后端可替换"设计；mimalloc 后端**已评估但未引入**（见《yytools待实现模块.md》第六章"明确不做"）。
 2. **编码转换**：标准 C++ 的 `std::codecvt` / `std::wstring_convert` 自 C++17 起废弃且不支持 GBK/本地码页，故完全自研规避，**不新增字符串类，进出统一 `std::string`**。
 3. **AES**：S 盒由 GF(2⁸) 求逆 + 仿射变换**程序化生成**，不硬编码常量表，正确性由 FIPS-197 官方向量背书；CFB 加解密必须拆成两个函数（反馈寄存器两侧都装密文），CTR 仍为单一对称函数。
 4. **FileCipher**：分段 CTR 计数器起点由 `SHA256(IV ‖ 段序号)` 派生，段间 keystream 独立；相同密钥加密相同明文得到不同密文（随机 IV）；可通过 `FileCipherOptions::cipher` 注入自定义 `StreamCipher`。
 5. **MessageBus**：每订阅有界队列 + 丢弃式背压（不提供 Block，避免回调内重入死锁）；`close()` 不可在工作线程回调内调用；帧池形态与 `subscribe<T>` 形态不匹配时走 `type_mismatch` 通道，不触发回调。
-6. **FramePool**：池满时形态 A 回退普通堆分配、形态 B 扩槽位（上限 4096），都不阻塞不丢帧；`pool_fallback > 0` 说明在途帧超过 `pool_capacity`。
-7. **FileSystemWatcher**：回调在 `poll()` / `run()` 的调用线程**同步触发**，需要后台监听时自行起线程；遍历不跟随符号链接进子目录（避免环路）。
+6. **FramePool / ObjectPool**：池满时形态 A 回退普通堆分配、形态 B 扩槽位（上限 4096），都不阻塞不丢帧；`pool_fallback > 0` 说明在途帧超过 `pool_capacity`。T-18 重构后 `FramePool<T>` 是 `yy::ObjectPool<T>`（`object_pool.h`）的薄封装；**继承约束写死**：`ObjectPool<T>` 是唯一带 `enable_shared_from_this` 的层级，`FramePool<T>` 不得再挂第二层（`shared_ptr` 只给一个基类赋 `weak_this`，双层会 `bad_weak_ptr`）。
+7. **FileSystemWatcher**：回调在 `poll()` / `run()` 的调用线程**同步触发**，需要后台监听时自行起线程；遍历不跟随符号链接进子目录（避免环路）。Windows `ReadDirectoryChangesW` 打开 / 投递失败时**整体回落轮询**（不返回 false）；轮询实现按快照比对，目录 mtime 随子项变化会误报，已过滤目录的 Modified 事件；编辑器保存常见 modify+rename 连发有 50ms 去抖。
 8. **fs / fs_ext**：基于 POSIX / WinAPI 原生 API 实现，**刻意不用 `std::filesystem`**（规避 QNX libc++8 兼容问题）；`copyTree` 不跟随符号链接。
 9. **Process**：子进程 fork 后 `setpgid(0,0)` 成为进程组组长，超时 `kill(-pid, SIGKILL)` 终止整棵进程树；`start()` 依赖 failPipe 的 `O_CLOEXEC` 语义（exec 成功即 EOF），**不要清除该标志**。
 10. **ShareMemory**：`sendFd()` 的 `msg_controllen` 必须精确等于 `CMSG_SPACE(sizeof(int))`（偏大会 `EINVAL`）；控制数组大小仍固定 64 字节以兼容 QNX。
 11. **IniSettings / SaveFile / LockFile**：写入走"临时文件 + 原子 rename"；`LockFile` 用 PID 存活检测 + mtime 心跳判定陈旧锁，**只在本机有意义**（跨机不适用）。
+12. **SPSC 环形队列 / 无锁队列**：`SpscRingBuffer` 与 `MpscQueue` 都是"满即失败"契约（丢弃决策交给调用者），与 `BlockingQueue` 的阻塞语义、`TripleBuffer` 的丢帧语义互补不互替；内存序由槽位序号 acquire/release 承担，游标推进用 relaxed CAS。`MpscQueue` 成员初始化顺序有坑：`_mask` 必须声明在 `_cells` 之前（构造列表依赖）。
+13. **无锁池 ABA**：`LockFreePool` 的 freelist 头用 64 位打包值（高 32 位版本号 + 低 32 位槽位索引）单字 CAS，任何 push/pop 都推进版本号；ABA 处理方式写死在头注释（T-21 验收项）。
+14. **日志 pattern**：pattern 在 `setPattern()` 时一次性编译成片段数组（spdlog 的做法），每条日志只做顺序格式化；颜色区间 `%^…%$` 仅控制台着色（文件输出不含转义码）；只借鉴 spdlog 的实现方式，不引入其依赖。
 12. **standalone/struct_out_str**：独立单文件打印工具保持原兼容行为（C++20 完整输出，C++17 下 `STR_STRU` / `XPACK_EXT_STR` 退化为 no-op）；主目录新打印头 `yypack_struct_str.h` 为纯 C++17 实现，不再有此退化。
 13. **fifo.h 是单向管道**；双向本机控制流请用兄弟工程 yynet 的 `unix_socket`。
-14. **序列化 / 结构体打印 / 三缓冲 / 树 / datatime** 等模块暂未纳入 Catch2，回归依赖 demo。
+14. **单测覆盖缺口收敛**：`datatime` / `tree` / `triple_buffer` / `struct_str` 等已于 2026-12-11 批次补齐 Catch2；当前剩余缺口清单见"六、单测覆盖缺口"（补齐计划对应《yytools待实现模块.md》P-01）。
 15. **Base64url / Base32**：编码默认分别为"无填充 / 带填充"；解码为严格模式（base32 要求尾部填充位为 0、填充数仅 0/1/3/4/6，字母不区分大小写）。base64url 解码同时接受标准 `+` `/`，便于直接吃标准 base64 输入。解码表改为 **constexpr 编译期生成**（`base64_detail::DecodeTable`），不再使用"函数内静态表 + 运行时懒初始化"，多线程首次解码也安全。
 16. **转义与转码是两件事**：`string.h` 的 html/xml/shell 转义只处理注入语义，字符集转换仍归 `encoding.h`；`xmlEscape` 会丢弃 XML 1.0 非法控制字符，`xmlUnescape` 对解出的非法实体字符整体丢弃。Windows shell 转义无法屏蔽 cmd 延迟展开（`!VAR!`），需调用方禁用 delayed expansion。
 17. **hash_fast 是非加密哈希**：仅用于哈希表 / 分片 / 幂等键，完整性校验请用 `hash.h`；xxHash 的流式类与一次性函数结果恒等，`digest()` 不修改状态；MurmurHash3 只提供一次性接口。
@@ -192,6 +201,8 @@
 24. **StreamBuffer**：固定槽位、**稳态零分配**（对比 `BlockingQueue` 用 `std::deque` 运行期仍分配节点），双水位流控（低水位唤醒生产者、槽位占满则阻塞生产者）。**不丢帧** —— 与 `MessageBus` 的 DropOldest/DropNewest 背压策略相反。`close()` 后已入队元素仍可读完，取空后 `read` 返回 false（与 `BlockingQueue` 关闭语义一致）。支持多生产者 + 多消费者。
 25. **命令行解析 / flag 宏**：`CmdLineParser` 支持 `-k=v`、`-k v`、`--` 与值内 `=`；`-8` 这类负数按位置参数处理；`operator[]` 改为返回 `const std::string&`，查询不存在的 key **不再插入空项**（原实现会让随后的 `has()` 变成 true）。`flag.h` 的 `DEF_xxx` 只能写在 `.cpp`（会定义全局变量 `FLG_xxx`），默认值与说明只写声明处；`flag::parse()` 失败返回 false + `err`、库内不 `exit`；`-` 与 `--` 等价。2026-12-16 新增模板版 `DEF_FIELD`：绑定结构体成员、类型自动推导、支持不限个数别名（`-p` 与 `--port` 等价，主名优先），注册表 `FlagInfo::type` 用 `unsigned char` 承载 `FieldKind`（120~131）——x86-64 上 `char` 默认 signed，128+ 的值会被 GCC 静默丢弃 switch case 标签（仅警告），导致 double/string 类型解析恒失败；配置文件 / 子命令 / 环境变量 / 单位后缀刻意不做。
 26. **TripleBuffer 的并发语义**：写 / 读线程各持有私有索引，唯一共享的是原子 `_state`（低 2 位为中间缓冲索引，第 3 位为「有新数据」标志）。写侧先写数据，再用 release CAS 发布；读侧仅在有新数据时用 acquire CAS 换入最新缓冲。因此**没有新写入时重复 `read()` 返回同一帧**（不会在两帧之间来回跳），模型是**单写单读（SPSC）**，多写或多读需调用方串行化。另：`getMilliSecondsCount()` 用 `steady_clock`，是**单调毫秒计数**而非 Unix 纪元毫秒（超时/耗时用它，墙钟时间用 `getCurrentTimestamp()`）。
+27. **TaskThreadPool 有界队列与饱和策略**（2026-12-21 升级）：默认 `queue_capacity=0` 无界，行为与旧版完全一致；配置容量后 `pushBack/commit` 队列满时按 `SaturationPolicy` 处理（kCallerRuns 默认 / kBlock / kDiscardOldest / kDiscardNewest / kAbort）。**语义修正**：旧 worker 循环 `while(!flag_stop)` 在停止后存在"已排队任务不被消费"的竞态，现改为**确定性排空**（tryStop 后 worker 把队列执行完才退出），与 `message_bus.cpp` 注释中"waitStop 不排空剩余任务"的旧描述不一致处以现行为准（message_bus 已在 close 里先行等待 inflight 归零再 waitStop，行为兼容）。**注意**：kCallerRuns / kBlock 的饱和路径在**持锁状态**执行任务（与 Java CallerRunsPolicy 一致的取舍，换取无需第二个任务队列），任务体内不得再向同池提交任务，否则死锁；`shutdownNow` 丢弃的 `commit` 任务其 future 以 `broken_promise` 异常呈现，不会永久阻塞。
+28. **DynamicThreadPool 与 TaskThreadPool 并存而非合并**：固定大小池保持极简（单 mutex + deque + condition_variable），动态池（core/max + keep_alive 空闲回收）单独成类 —— 线程数模型对锁粒度与 worker 生命周期管理的要求差异太大，folly/tbb/Java 标准库均提供多个池实现。扩容在 pushBack 内联完成（队列占用 ≥ expand_threshold% 且未达 max），缩容由 worker 自判（wait_until(keep_alive) 超时且 total > core 时自行退出）；keep_alive 建议 ≥ 1s 防抖动。`pushFront` 插队语义优先、不受容量约束（这是有意设计：插队本身就是打破队列秩序的操作，再受容量限制会让"紧急任务"在最需要插队时反而进不来）。
 
 ---
 
@@ -232,10 +243,13 @@
 | 2026-12-11 | **P-01 单测补齐批次 1**（`test_aes` / `test_cache` / `test_csv` / `test_fs_ext` / `test_rate_limit` / `test_tree` / `test_triple_buffer` / `test_datatime`） | PC（GCC 13.3）：库 **0 error / 0 warning**；新增 8 个单测（AES 4 用例、cache 5、csv 3、fs_ext 4、rate_limit 5、tree 3、triple_buffer 3、datatime 3）；**全量 49/49 单测通过**，`test_triple_buffer` 并发用例重复 20 次 0 失败。顺带修正 `TripleBuffer` 的并发实现（共享原子状态 + 新数据标志，重复 `read()` 不再回跳）与 `getMilliSecondsCount` 的错误注释（实为单调时钟） | 本文件 §五 |
 | 2026-12-18 | **yypack 反射/打印/JSON 编解码批次**（`yypack_reflect.h` / `yypack_data_stream.h` / `yypack_struct_str.h` / `yypack_json.h` + `yypack/`；`serialize.h`、`struct_out_str.h` 归档 `standalone/`） | PC（GCC 13.3）：**全量 52/52 单测通过**；新增 `test_yypack_json`（106 断言）、`test_struct_str` 全绿，相关 5 个 demo 全部 PASS；Android（NDK r27d）/ QNX 7.1 / Win32（MinGW i686）新单测与相关 demo 交叉编译通过；`standalone/serialize.h` 修复 C++03 下 `nullptr` 编译问题并在 C++03/11/14/17/20 通过单文件独立编译 |
 | 2026-12-16 | **模板版 flag 批次**（`flag.h` / `src/flag.cpp` 新增 `DEF_FIELD` + `FieldRegistrar`，绑定结构体成员、类型推导、不限个数别名） | PC（GCC 13.3）：`test_flag` 50 断言 + `test_flag_field` 60 断言全绿（help 文本改 coost 风格 `-port,-p [int, default=X]`，`test_flag` 相应断言更新）；**Android 实机**（NDK r27d arm64-v8a，Android 16）：交叉编译 0 error / 0 warning，`test_flag` / `test_flag_field` / `demo_flag_field` 真机执行全绿；**Win10 实机**（mingw i686 交叉静态 PE32 → Win10 Pro 执行）：`test_flag` / `test_flag_field` / `demo_flag_field` 全绿；**QNX 7.1 SDP aarch64 交叉编译**：195/195 目标 0 error / 0 warning（修复 `process.cpp` 的 `pipe2`/`environ` 平台缺口、顶层 CMake `_C2` 前缀头作用域、`iconv`/`socket` 链接库）。期间修复 `FlagInfo::type` 用 signed `char` 承载 `FieldKind`（120~131）导致 GCC 静默丢弃 switch case、double/string 解析恒失败的问题 | 本文件 §五 |
+| 2026-12-21 | **线程池升级批次**（`task_thread_pool.h` 有界队列+5 种饱和策略+`getStats()` 统计+两层关闭语义；新增 `dynamic_thread_pool.h` DynamicThreadPool：core/max 扩缩容+keep_alive 空闲回收） | PC（GCC 13.3）：库全量构建 0 error；`test_yy_task_thread_pool` 扩至 11 用例（含 10 万并发 commit 计数断言）全绿，新增 `test_dynamic_thread_pool` 8 用例（5000 并发任务不丢不重、扩容/缩容、shutdownNow future 报错）全绿；**全量回归 56/56 单测通过**（含依赖线程池的 timer / message_bus / signal_slot，无回归）。修正旧 worker 循环停止后不排空队列的竞态语义 | 本文件 §五 |
+| 2026-12-21 | **P0 批次**（T-20 日志 pattern / T-06 SPSC 无锁环形队列 / T-21 无锁队列+无锁池 / T-18 FramePool 去业务化+ObjectPool / T-17 微基准设施 / P-02 文件监听 Windows+QNX 分支 / P-01 单测补齐（daemon / mapped_file / serialize / struct_out_str / exception / fifo / library_guard / sys_info） / P-05 台账同步） | PC（GCC 13.3）：库全量构建 0 error；新增单测 `test_ring_buffer` / `test_object_pool` / `test_lockfree_queue` / `test_yy_log_pattern` / `test_fs_watcher` / `test_daemon` / `test_mapped_file` / `test_serialize_standalone` / `test_struct_out_str` / `test_exception` / `test_fifo` / `test_library_guard` 全绿（`test_sysinfo` 追加 `os::memInfo/diskFree/stdPath` 用例）；**全量回归 68/68 单测通过**，`test_yy_frame_pool` / `test_yy_debug_log` / `test_yy_savelog` **不修改即通过**（重构无回归）；微基准 `yy_bench`（BUILD_BENCH=ON）跑通：SPSC 3.3ns/op vs 加锁队列 26.9ns/op、无锁池 46ns vs 加锁池 65ns、pattern 日志 1964ns vs 默认 3959ns（同机相对比较）；顺带修复 `CFifoWrite::init` 无条件 remove+重建 FIFO 导致读端阻塞旧 inode、写端恒 ENXIO 的功能缺陷（test_fifo 时序用例抓到）。**Android（NDK arm64-v8a / API 28）交叉编译：库 + 全部 68 个测试 0 error / 0 warning**。Windows 分支（ReadDirectoryChangesW）与 QNX 轮询分支为新增代码，PC 上以行为测试覆盖，实机验证待 MSVC / QNX 环境 | 本文件 §五 |
 
-> 注（2026-12-11 复核）：上表「Qt 风格能力补齐批次」那行记的"42/42 demo"与当时仓库实际
-> 可执行目标数 **43**（42 个 `demo_*.cpp` + `serialize_demo.cpp`）不一致；新增 `demo_flag`
-> 后为 **44**。需下次全量复跑确认后修正原记录。
+> 注（2026-12-21 复核）：上表「Qt 风格能力补齐批次」那行记的"42/42 demo"与当时仓库实际
+> 可执行目标数不一致（另有 `serialize_demo.cpp` 等非 `demo_*.cpp` 命名目标）；
+> 当前 `demo/` 下 `demo_*.cpp` 实数 **49**（见规模统计表，已与本轮 `ls` 核对一致）。
+> 历史行原始记录不改，以规模统计表为准。
 
 复现命令见《yytools双端编译测试报告.md》第六章。
 
@@ -243,13 +257,14 @@
 
 ## 六、单测覆盖缺口（已实现但无 Catch2）
 
-> 这些模块目前只有 demo 级验证，改动时需人工跑 demo。补齐计划见《yytools待实现模块.md》"配套项"。
-
-`fs_watcher.h`、`sys_info.h`（仅 `os::memInfo/diskFree/stdPath` 未覆盖，`SysInfo` 已有 `test_sysinfo`）、`daemon.h`、`mapped_file.h`、`standalone/serialize.h`、`standalone/struct_out_str.h`、`exception.h`、`fifo.h`、`library_guard.h`。
-
-> 计数：**8 个完整缺口 + 1 个部分缺口**（`sys_info.h`）。`yypack_reflect.h` 由 `test_data_stream` / `test_struct_str` / `test_yypack_json` 覆盖，不在缺口内。
-> 2026-12-11 已补：`test_aes` / `test_cache` / `test_csv` / `test_fs_ext` / `test_rate_limit` / `test_tree` / `test_triple_buffer` / `test_datatime`（8 个模块，从本清单移除）。
-
-> `os.h` 已随 P0 批次补上 `test_os_proc`（进程判活 / 进程列表），从本清单移除。
-> 原 P-04 记录的"`test_file_cipher` 需随 AES-CTR 调整 XOR 占位断言"已确认消解：
-> 现文件里只剩"自定义 StreamCipher 注入"这条合法用例，断言与 AES-256-CTR 一致。
+> 2026-12-21 P-01 批次完成后**本清单已清零**：`fs_watcher.h`（test_fs_watcher）、
+> `sys_info.h` 的 `os::memInfo/diskFree/stdPath`（test_sysinfo 追加）、`daemon.h`
+> （test_daemon）、`mapped_file.h`（test_mapped_file）、`standalone/serialize.h`
+> （test_serialize_standalone）、`standalone/struct_out_str.h`（test_struct_out_str，
+> C++17 下验证 no-op 退化行为；C++20 真实输出需 -std=c++20 构建另行验证）、
+> `exception.h`（test_exception）、`fifo.h`（test_fifo）、`library_guard.h`
+> （test_library_guard）全部补齐。
+> 此前批次已补：test_aes / test_cache / test_csv / test_fs_ext / test_rate_limit /
+> test_tree / test_triple_buffer / test_datatime（2026-12-11）、test_os_proc（P0 批次）。
+> 新增模块 object_pool / ring_buffer / lockfree_queue / debug_log pattern 均随实现
+> 同提交带测试落地。
