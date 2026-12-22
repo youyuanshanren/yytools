@@ -656,4 +656,53 @@ std::string shellEscape( std::string_view str, ShellFlavor flavor )
     return out;
 }
 
+StringMatcher::StringMatcher( std::string_view pattern ) noexcept
+    : _pattern( pattern )
+{
+    const size_t m = _pattern.size();
+    // 默认位移 = 模式长度（坏字符不在模式中时整段后移）
+    for ( size_t c = 0; c < 256; ++c )
+    {
+        _skip[ c ] = m;
+    }
+    // 逐字节记录最后一次出现的下标：位移 = m - 1 - last_idx
+    for ( size_t i = 0; i + 1 < m; ++i )  // 末位不参与（Horspool 约定）
+    {
+        const auto c = static_cast<uint8_t>( _pattern[ i ] );
+        _skip[ c ] = m - 1 - i;
+    }
+}
+
+size_t StringMatcher::indexIn( std::string_view text, size_t from ) const
+    noexcept
+{
+    const size_t m = _pattern.size();
+    if ( m == 0 )
+    {
+        return from <= text.size() ? from : std::string_view::npos;
+    }
+    if ( from > text.size() || m > text.size() - from )
+    {
+        return std::string_view::npos;
+    }
+
+    // Horspool：窗口右端 i 从 from + m - 1 开始，逐字节比对窗口 [i-m+1, i]
+    size_t i = from + m - 1;
+    while ( i < text.size() )
+    {
+        size_t j = 0;
+        while ( j < m && text[ i - ( m - 1 ) + j ] == _pattern[ j ] )
+        {
+            ++j;
+        }
+        if ( j == m )
+        {
+            return i - m + 1;
+        }
+        const auto bad = static_cast<uint8_t>( text[ i ] );
+        i += _skip[ bad ];
+    }
+    return std::string_view::npos;
+}
+
 }  // namespace yy

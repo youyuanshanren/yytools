@@ -35,8 +35,12 @@ set(YYTOOLS_SOURCES
     src/sys_info.cpp
     src/task_thread_pool.cpp
     src/timer.cpp
+    src/toml_settings.cpp
     src/url.cpp
-    src/version.cpp)
+    src/version.cpp
+    # pugixml v1.16 实现体：唯一 TU include third_party/pugixml/pugixml.cpp，
+    # 编入 yytools 一次，调用方经 yy/xml.h 只见声明头（编译负担不外泄）
+    src/xml_impl.cpp)
 
 # debug_log_save.cpp 依赖 std::filesystem，QNX libc++ 8 无 filesystem_error 的
 # typeinfo（见 3rd/README.md），QNX 上改用空实现 stub 满足 debug_log.cpp 的链接。
@@ -67,10 +71,12 @@ set(YYTOOLS_HEADERS
     include/yy/cache.h
     include/yy/checksum.h
     include/yy/cmd_line.h
+    include/yy/cbor.h
     include/yy/csv.h
     include/yy/daemon.h
     include/yy/datatime.h
     include/yy/debug_log.h
+    include/yy/dtoa.h
     include/yy/standalone/debug_simple.h
     include/yy/encoding.h
     include/yy/enum_str.h
@@ -106,16 +112,19 @@ set(YYTOOLS_HEADERS
     include/yy/sys_info.h
     include/yy/task_thread_pool.h
     include/yy/timer.h
+    include/yy/toml_settings.h
     include/yy/standalone/serialize.h
     include/yy/standalone/struct_out_str.h
     include/yy/tree.h
     include/yy/triple_buffer.h
     include/yy/url.h
     include/yy/uuid.h
+    include/yy/xml.h
     include/yy/yypack_reflect.h
     include/yy/yypack_data_stream.h
     include/yy/yypack_struct_str.h
     include/yy/yypack_json.h
+    include/yy/yypack_xml.h
     include/yy/yypack/yypack_config.h
     include/yy/yypack/yypack_traits.h
     include/yy/yypack/yypack_numeric.h
@@ -128,6 +137,9 @@ set(YYTOOLS_HEADERS
     include/yy/yypack/yypack_json_encoder.h
     include/yy/yypack/yypack_json_decoder.h
     include/yy/yypack/yypack_json_pack.h
+    include/yy/yypack/yypack_xml_encoder.h
+    include/yy/yypack/yypack_xml_decoder.h
+    include/yy/yypack/yypack_xml_pack.h
     include/yy/double_buffer.h
     include/yy/dynamic_thread_pool.h)
 
@@ -158,13 +170,27 @@ target_include_directories(
            # nlohmann/json（MIT，v3.11.3，第三方许可证见
            # ../third_party/nlohmann/LICENSE.MIT），供 include/yy/json.h 使用
            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/nlohmann>
+           # pugixml（MIT，v1.16，许可证见 ../third_party/pugixml/LICENSE.md），
+           # 供 include/yy/xml.h 使用：只包含声明（pugixml.hpp/pugiconfig.hpp），
+           # 实现（pugixml.cpp）经 src/xml_impl.cpp 唯一编译进 yytools
+           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pugixml>
            $<INSTALL_INTERFACE:include>
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+            # toml++（MIT，v3.4.0，第三方许可证见
+            # ../third_party/tomlplusplus/LICENSE），仅 src/toml_settings.cpp
+            # 内部包含，不外露到公共头
+            ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/tomlplusplus)
 
 target_compile_definitions(yytools PRIVATE
     # xms 三端都用 LOGI/LOGE（No_*_Output 关掉了 yytools 自带日志宏），
     # 不实例化 LogSaveCtrl 全局对象，--gc-sections 才能剔除整块日志落盘实现。
     YY_LOG_NO_FILE_SAVE
+    # toml++ 走 no-exception 模式：parse 返回 parse_result（含错误状态），
+    # 与本库"bool + err 出参"的非抛式风格一致；异常路径编译期即关闭。
+    TOML_EXCEPTIONS=0
+    # pugixml 同样走 no-exception 模式：解析失败经 xml_parse_result
+    # 状态码返回（yy/xml.h 的 xmlParse 据此转 bool+err），对齐本库风格。
+    PUGIXML_NO_EXCEPTIONS
 )
 
 # C++17 是硬基线；主目录新增头全部纯 C++17 实现。
@@ -231,11 +257,18 @@ install(
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY include/yy DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-# json.h 为纯头文件适配层，安装时需连带第三方单头文件，消费端才能 include
+# json.h / xml.h 为纯头文件适配层，安装时需连带第三方单头文件/声明头，
+# 消费端才能 include
 install(DIRECTORY ../third_party/nlohmann/nlohmann
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-# 第三方许可文本随包分发：MIT（nlohmann/json）与 Apache-2.0（yypack/ 移植自 xpack）
+install(FILES ../third_party/pugixml/pugixml.hpp
+        ../third_party/pugixml/pugiconfig.hpp
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+# 第三方许可文本随包分发：MIT（nlohmann/json、toml++、pugixml）与
+# Apache-2.0（yypack/ 移植自 xpack）
 install(FILES ../third_party/nlohmann/LICENSE.MIT
+        ../third_party/tomlplusplus/LICENSE
+        ../third_party/pugixml/LICENSE.md
         ../third_party/xpack/LICENSE
         DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/licenses/yytools)
 install(FILES src/crash_exit.h src/debug_log_save.h

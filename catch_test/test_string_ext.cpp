@@ -47,6 +47,70 @@ TEST_CASE( "string find test" )
     CHECK( lastIndexOf( "banana", "zz" ) == std::string::npos );
 }
 
+TEST_CASE( "StringMatcher horspool test" )
+{
+    using namespace yy;
+
+    // 基本命中与 npos 语义
+    StringMatcher m1( "Content-Length:" );
+    CHECK( m1.indexIn( "Content-Length: 128\r\n" ) == 0 );
+    CHECK( m1.indexIn( "X\r\nContent-Length: 64\r\n" ) == 3 );
+    CHECK( m1.indexIn( "Content-" ) == std::string_view::npos );
+    CHECK( m1.indexIn( "content-length: 1" ) == std::string_view::npos );  // 大小写敏感
+
+    // from 偏移与 std::string::find 逐位置一致
+    const std::string body = "abXabYabZab";
+    StringMatcher m2( "ab" );
+    for ( size_t from = 0; from <= body.size(); ++from )
+    {
+        CHECK( m2.indexIn( body, from ) == body.find( "ab", from ) );
+    }
+    // body: a b X a b Y a b Z a b
+    //  idx: 0 1 2 3 4 5 6 7 8 9 10
+    CHECK( m2.indexIn( body, 2 ) == 3 );   // 跳过首处 (0)，命中 3
+    CHECK( m2.indexIn( body, 3 ) == 3 );   // from 落在命中点上
+    CHECK( m2.indexIn( body, 5 ) == 6 );   // 跳过 3，命中 6
+
+    // 边界：空模式、模式长于文本
+    StringMatcher empty( "" );
+    CHECK( empty.indexIn( "abc" ) == 0 );
+    CHECK( empty.indexIn( "abc", 2 ) == 2 );
+    CHECK( empty.indexIn( "abc", 5 ) == std::string_view::npos );
+    StringMatcher longer( "abcd" );
+    CHECK( longer.indexIn( "ab" ) == std::string_view::npos );
+    CHECK( longer.indexIn( "" ) == std::string_view::npos );
+    CHECK( longer.indexIn( "abcd" ) == 0 );
+
+    // 重叠出现（"aa" 在 "aaa" 中首现于 0）
+    StringMatcher aa( "aa" );
+    CHECK( aa.indexIn( "aaa" ) == 0 );
+    CHECK( aa.indexIn( "aaa", 1 ) == 1 );
+
+    // 模式含 '\0'：按 string_view 长度语义（构造侧需显式给长度）
+    const std::string pat_with_nul( "a\0b", 3 );
+    StringMatcher m3( pat_with_nul );
+    const std::string text_with_nul( "xay" );
+    CHECK( m3.indexIn( text_with_nul ) == std::string_view::npos );
+    const std::string text2( "xa\0b", 4 );
+    CHECK( m3.indexIn( text2 ) == 1 );
+
+    // 随机大文本全位置对比：与 std::string::find 逐位置完全一致
+    std::string big;
+    big.reserve( 5000 );
+    for ( size_t i = 0; i < 5000; ++i )
+    {
+        big.push_back( "abracadabra Content-Length: xyz"[ i % 30 ] );
+    }
+    StringMatcher big_matcher( "Content-Length:" );
+    for ( size_t from = 0; from < big.size(); from += 37 )
+    {
+        CHECK( big_matcher.indexIn( big, from ) == big.find( "Content-Length:", from ) );
+    }
+    // 模式不在文本中时返回 npos
+    StringMatcher nope( "ZZZZZZZZZZZZ" );
+    CHECK( nope.indexIn( big ) == std::string_view::npos );
+}
+
 TEST_CASE( "string join replace test" )
 {
     using namespace yy;

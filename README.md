@@ -14,7 +14,7 @@
 
 - **跨平台**：同一套 API，Windows 与 Linux/Android 自动切换底层实现（共享内存、FIFO、线程 ID、进程路径、文件监听等）。
 - **C++17 基线**：全工程统一 C++17（QNX 7.1 libc++8 / Android NDK / MSVC 均可编译）；主目录新增的 `yypack_*` 头全部为纯 C++17 实现，`standalone/` 下保存可独立拷贝使用的多标准兼容单文件头。
-- **第三方依赖仅 2 个**：nlohmann/json（MIT，单头文件，内置）+ xpack（Apache-2.0，单头文件，移植改名为 `yypack/`）；加密（AES）、哈希、CSV、缓存、限流等全部自研实现。
+- **第三方依赖仅 3 个**：nlohmann/json（MIT，单头文件，内置）+ toml++（MIT，单头文件，`third_party/tomlplusplus/`，`toml_settings.h` 非抛式适配）+ xpack（Apache-2.0，单头文件，移植改名为 `yypack/`）；加密（AES）、哈希、CSV、缓存、限流等全部自研实现。
 - **不依赖 std::filesystem**：文件系统能力基于 POSIX / WinAPI 原生 API 实现，以兼容 QNX libc++8。
 - **Pimpl 风格**：头文件稳定、二进制兼容；对外接口与实现解耦。
 - **异步日志 + 文件轮转**：独立的日志线程，支持按大小/日期/序号轮转，支持控制台彩色输出。
@@ -49,8 +49,10 @@ yytools/
 │   │   ├── cache.h             # LRU 缓存 + TTL 缓存（纯头模板）
 │   │   ├── checksum.h          # 校验和算法（CRC 等）
 │   │   ├── cmd_line.h          # 命令行参数解析
+│   │   ├── cbor.h              # CBOR 编解码（nlohmann 内置 to_cbor/from_cbor 非抛式封装）
 │   │   ├── csv.h               # CSV 读写（引号/转义/字段内换行）
 │   │   ├── daemon.h            # 守护进程化（double-fork + pidfile）
+│   │   ├── dtoa.h              # 快速浮点转字符串（std::to_chars 最短往返 / snprintf 回退）
 │   │   ├── yypack_fields.h     # 序列化宏族共享底层（字段描述符 / 遍历 / 宏展开基础设施）
 │   │   ├── yypack_reflect.h    # 结构体成员反射（YY_PACK_REFLECT → YYReflectTraits，兼容层）
 │   │   ├── yypack_data_stream.h # 流式二进制序列化（类 QDataStream：读写 + 字节序 + 版本）
@@ -107,6 +109,7 @@ yytools/
 │   │   ├── sync.h              # 读写锁 ReadWriteLock / 计数信号量 Semaphore
 │   │   ├── sys_info.h          # 内存信息 / 磁盘空间 / 标准路径定位 / 平台标识 SysInfo
 │   │   ├── task_thread_pool.h  # 任务线程池（固定大小，有界队列 + 饱和策略 + 统计）
+│   │   ├── toml_settings.h     # TOML 配置读写（toml++ 非抛式适配，接口对齐 IniSettings）
 │   │   ├── dynamic_thread_pool.h # 动态线程池（core/max + 空闲回收）
 │   │   ├── timer.h             # 队列定时器（单次 / 周期）
 │   │   ├── tree.h              # 多叉树（迭代器遍历）
@@ -162,6 +165,9 @@ yytools/
 │   ├── nlohmann/               # nlohmann/json（MIT）
 │   │   ├── LICENSE.MIT
 │   │   └── nlohmann/json.hpp
+│   ├── tomlplusplus/           # toml++（MIT，v3.4.0）
+│   │   ├── LICENSE
+│   │   └── tomlpp/toml.hpp
 │   └── xpack/                  # xpack（Apache-2.0）：仅许可文本，源码已移植入 include/yy/yypack/
 │       └── LICENSE
 │
@@ -395,21 +401,21 @@ q.close();                // 析构自动调用
 
 **后端选择（编译时 + 运行时自动回退）**：
 
-| 平台 | 后端 | 说明 |
-|---|---|---|
-| Linux glibc | POSIX mqueue 优先 → SysV 回退 | POSIX `msg_max=10` 太严时自动降级 |
-| Android NDK bionic | 仅 SysV | 无 `mqueue.h`；内核 `CONFIG_SYSVIPC` 禁用时 `init()=false` + 清晰日志 |
-| QNX 7.1 | 仅 POSIX mqueue | SysV msg API 在 `__NYI` 守卫下不可编译 |
-| Windows | stub | `init()` 恒 false，不崩链接 |
+| 平台               | 后端                           | 说明                                                                        |
+| ------------------ | ------------------------------ | --------------------------------------------------------------------------- |
+| Linux glibc        | POSIX mqueue 优先 → SysV 回退 | POSIX `msg_max=10` 太严时自动降级                                         |
+| Android NDK bionic | 仅 SysV                        | 无 `mqueue.h`；内核 `CONFIG_SYSVIPC` 禁用时 `init()=false` + 清晰日志 |
+| QNX 7.1            | 仅 POSIX mqueue                | SysV msg API 在 `__NYI` 守卫下不可编译                                    |
+| Windows            | stub                           | `init()` 恒 false，不崩链接                                               |
 
 **对比选型**：
 
-| 方式 | 边界 | 内核缓冲 | 生命周期 | 跨机 |
-|---|---|---|---|---|
-| FIFO | 无（字节流） | ~64KB | 随最后打开者关闭 | ❌ |
-| MsgQueue | 有（报文） | POSIX 每队列 `maxmsg×msgsize` / SysV 全局 `msgmnb` | 创建方清理 | ❌ |
-| ShareMemory | 无（零拷贝） | 无 | 创建方清理 | ❌ |
-| zenoh/UDS | 有 | 内核流控 | — | ✅（UDS 仅本机）|
+| 方式        | 边界         | 内核缓冲                                                | 生命周期         | 跨机             |
+| ----------- | ------------ | ------------------------------------------------------- | ---------------- | ---------------- |
+| FIFO        | 无（字节流） | ~64KB                                                   | 随最后打开者关闭 | ❌               |
+| MsgQueue    | 有（报文）   | POSIX 每队列 `maxmsg×msgsize` / SysV 全局 `msgmnb` | 创建方清理       | ❌               |
+| ShareMemory | 无（零拷贝） | 无                                                      | 创建方清理       | ❌               |
+| zenoh/UDS   | 有           | 内核流控                                                | —               | ✅（UDS 仅本机） |
 
 ### 11. 字符串工具 `yy::string`（`string.h`）
 
@@ -426,13 +432,13 @@ q.close();                // 析构自动调用
 
 结构体序列化能力按**用途**划分成若干族，**每族一个宏，每个宏对结构体定义一次**即满足该用途；各族元数据彼此独立，修饰语义互不外溢。
 
-| 族 | 基础宏 | MEMBER 宏 | 用途 | 头文件 |
-|---|---|---|---|---|
-| JSON | `YY_PACK_JSON` | — | JSON 互转（可衍生 XML / YAML） | `yy/yypack_json.h` |
-| TEXT | `YY_PACK_TEXT` | `YY_PACK_TEXT_MEMBER` | 结构体 → 字符串（供代码生成器） | `yy/yypack_text.h` |
-| PRINT | `YY_PACK_PRINT` | `YY_PACK_PRINT_MEMBER` | 重载 `operator<<`，`std::cout << obj` | `yy/yypack_print.h` |
-| BUFFER | `YY_PACK_BUFFER` | `YY_PACK_BUFFER_MEMBER` | 指定内存区二进制写入 / 读取解析 | `yy/yypack_buffer.h` |
-| STREAM | `YY_PACK_STREAM` | `YY_PACK_STREAM_MEMBER` | 流式二进制序列化（可落文件） | `yy/yypack_stream.h` |
+| 族     | 基础宏             | MEMBER 宏                 | 用途                                      | 头文件                 |
+| ------ | ------------------ | ------------------------- | ----------------------------------------- | ---------------------- |
+| JSON   | `YY_PACK_JSON`   | —                        | JSON 互转（可衍生 XML / YAML）            | `yy/yypack_json.h`   |
+| TEXT   | `YY_PACK_TEXT`   | `YY_PACK_TEXT_MEMBER`   | 结构体 → 字符串（供代码生成器）          | `yy/yypack_text.h`   |
+| PRINT  | `YY_PACK_PRINT`  | `YY_PACK_PRINT_MEMBER`  | 重载 `operator<<`，`std::cout << obj` | `yy/yypack_print.h`  |
+| BUFFER | `YY_PACK_BUFFER` | `YY_PACK_BUFFER_MEMBER` | 指定内存区二进制写入 / 读取解析           | `yy/yypack_buffer.h` |
+| STREAM | `YY_PACK_STREAM` | `YY_PACK_STREAM_MEMBER` | 流式二进制序列化（可落文件）              | `yy/yypack_stream.h` |
 
 非 JSON 族每族提供**两个二选一**的宏，生成完全相同的 traits（同一类型只能用其中一个）：
 
@@ -1194,7 +1200,8 @@ int main( int argc, char** argv ) { return yy::bench::main( argc, argv ); }
 ```
 
 - 自研约 200 行 runner（不引入 Google Benchmark）：`./yy_bench [--list] [--filter=substr]`；
-  每基准输出中位数 / min / max / 波动范围（ns/op），`DoNotOptimize` 屏障防优化。
+  每基准输出中位数 / 均值 / min / max / p50 / p95 / p99 / 波动范围（ns/op）与吞吐量（ops/s），
+  `DoNotOptimize` 屏障防优化。
 - **结果只用于同一机器、相邻提交间的相对比较**，不得作为跨机器 / 跨编译器的绝对结论。
 
 ---
@@ -1217,14 +1224,14 @@ cmake --build build -j
 
 ### 构建选项
 
-| 选项                      | 默认值 | 说明                                                            |
-| ------------------------- | ------ | --------------------------------------------------------------- |
-| `BUILD_SHARED_LIBS`     | ON     | 构建动态库（OFF 则构建静态库）                                  |
-| `BUILD_DEMO`            | ON     | 构建 demo 示例程序                                              |
-| `BUILD_TESTS`           | ON     | 构建单元测试                                                    |
-| `BUILD_BENCH`           | OFF    | 构建微基准 `yy_bench`（`--list` / `--filter=`，结果仅用于同机相邻提交相对比较）  |
-| `YYTOOLS_BUILD_DOC`     | OFF    | 构建 Doxygen 帮助文档（需要本机安装 Doxygen，未安装时自动跳过） |
-| `YYTOOLS_BUILD_DOC_PDF` | OFF    | 同时生成 PDF 文档（需要本机安装 LaTeX/pdflatex）                |
+| 选项                      | 默认值 | 说明                                                                                  |
+| ------------------------- | ------ | ------------------------------------------------------------------------------------- |
+| `BUILD_SHARED_LIBS`     | ON     | 构建动态库（OFF 则构建静态库）                                                        |
+| `BUILD_DEMO`            | ON     | 构建 demo 示例程序                                                                    |
+| `BUILD_TESTS`           | ON     | 构建单元测试                                                                          |
+| `BUILD_BENCH`           | OFF    | 构建微基准 `yy_bench`（`--list` / `--filter=`，结果仅用于同机相邻提交相对比较） |
+| `YYTOOLS_BUILD_DOC`     | OFF    | 构建 Doxygen 帮助文档（需要本机安装 Doxygen，未安装时自动跳过）                       |
+| `YYTOOLS_BUILD_DOC_PDF` | OFF    | 同时生成 PDF 文档（需要本机安装 LaTeX/pdflatex）                                      |
 
 ### 帮助文档
 
@@ -1297,16 +1304,16 @@ bash temp_scripts/deploy_android.sh <设备序列号>
 
 覆盖的 demo（43 个）：
 
-| 分类        | demo                                                                                                                                                                                           |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 基础工具    | `demo_small_tools` `demo_string` `demo_escape` `demo_enum_str` `demo_datatime` `demo_url` `demo_tree`                                                                            |
-| 编码 / 加密 | `demo_encoding` `demo_hash_base64` `demo_hash_fast` `demo_aes`                                                                                                                         |
-| 配置 / 数据 | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` `demo_data_stream`                                                                                           |
-| 文件系统    | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` `demo_file`                                                                           |
-| 并发        | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
-| IPC / 进程  | `demo_share_memory` `demo_process`                                                                                                                                                         |
-| 平台信息    | `demo_platform_info`                                                                                                                                                                         |
-| 其它        | `demo_cmd_line` `demo_flag` `demo_flag_field` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_standalone_struct_out_str` `demo_standalone_serialize` `demo_struct_str` `demo_yypack_json`                        |
+| 分类        | demo                                                                                                                                                                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 基础工具    | `demo_small_tools` `demo_string` `demo_escape` `demo_enum_str` `demo_datatime` `demo_url` `demo_tree`                                                                                                                    |
+| 编码 / 加密 | `demo_encoding` `demo_hash_base64` `demo_hash_fast` `demo_aes`                                                                                                                                                                 |
+| 配置 / 数据 | `demo_settings` `demo_json` `demo_csv` `demo_cache` `demo_rate_limit` `demo_data_stream`                                                                                                                                   |
+| 文件系统    | `demo_fs` `demo_fs_ext` `demo_fs_watcher` `demo_mapped_file` `demo_daemon` `demo_sys_info` `demo_file`                                                                                                                   |
+| 并发        | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer`                                         |
+| IPC / 进程  | `demo_share_memory` `demo_process`                                                                                                                                                                                                 |
+| 平台信息    | `demo_platform_info`                                                                                                                                                                                                                 |
+| 其它        | `demo_cmd_line` `demo_flag` `demo_flag_field` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_standalone_struct_out_str` `demo_standalone_serialize` `demo_struct_str` `demo_yypack_json` |
 
 ### 跨平台验证状态
 
@@ -1343,10 +1350,11 @@ Copyright (c) 2023, Wang Yongliang (youyuanshanren@163.com)
 
 本库引入以下第三方代码，许可证声明如下：
 
-| 组件          | 版本    | 许可证 | 位置                                                                                            | 用途                                                   |
-| ------------- | ------- | ------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| nlohmann/json | v3.11.3 | MIT    | `third_party/nlohmann/nlohmann/json.hpp`（许可证全文见 `third_party/nlohmann/LICENSE.MIT`） | JSON 解析/生成，`include/yy/json.h` 为其非抛式适配层 |
-| xpack         | v1.0.6  | Apache-2.0 | `include/yy/yypack/`（许可证全文见 `third_party/xpack/LICENSE`） | JSON 编解码内核移植改名为 `yypack/`：宏展开、FLAG/别名、编解码器模板 |
+| 组件          | 版本    | 许可证     | 位置                                                                                            | 用途                                                                   |
+| ------------- | ------- | ---------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| nlohmann/json | v3.11.3 | MIT        | `third_party/nlohmann/nlohmann/json.hpp`（许可证全文见 `third_party/nlohmann/LICENSE.MIT`） | JSON 解析/生成，`include/yy/json.h` 为其非抛式适配层；CBOR 编解码见 `include/yy/cbor.h` |
+| toml++        | v3.4.0  | MIT        | `third_party/tomlplusplus/tomlpp/toml.hpp`（许可证全文见 `third_party/tomlplusplus/LICENSE`） | TOML 配置解析/序列化，`include/yy/toml_settings.h` 为其非抛式适配层（`TOML_EXCEPTIONS=0`） |
+| xpack         | v1.0.6  | Apache-2.0 | `include/yy/yypack/`（许可证全文见 `third_party/xpack/LICENSE`）                            | JSON 编解码内核移植改名为 `yypack/`：宏展开、FLAG/别名、编解码器模板 |
 
 nlohmann/json 版权声明：
 

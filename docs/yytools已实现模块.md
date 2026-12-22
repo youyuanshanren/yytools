@@ -16,11 +16,11 @@
 
 | 项 | 数量 | 说明 |
 |---|---|---|
-| 公开头文件 | 86 | 顶层 `libyytools/include/yy/*.h` 71 个（+`object_pool.h` / `ring_buffer.h` / `lockfree_queue.h` / `msg_queue.h`）+ `yypack/` 12 个 + `standalone/` 3 个 |
-| 实现源文件 | 40 | `libyytools/src/*.cpp`（含内部私有头） |
+| 公开头文件 | 94 | 顶层 `libyytools/include/yy/*.h` 76 个（含 `xml.h`、`yypack_xml.h`）+ `yypack/` 15 个 + `standalone/` 3 个 |
+| 实现源文件 | 42 | `libyytools/src/*.cpp`（含内部私有头；`toml_settings.cpp` / `xml_impl.cpp`——pugixml 实现体唯一编译单元） |
 | demo | 49 | `demo/demo_*.cpp` |
-| Catch2 单测 | 69 | `catch_test/test_*.cpp`（每个独立可执行） |
-| 第三方依赖 | 2 | nlohmann/json v3.11.3（MIT，单头文件）；xpack（Apache-2.0，单头文件，已移植改名为 `yypack/`） |
+| Catch2 单测 | 74 | `catch_test/test_*.cpp`（含 `test_xml` / `test_yypack_xml`） |
+| 第三方依赖 | 4 | nlohmann/json v3.11.3（MIT，单头文件）；toml++ v3.4.0（MIT，单头文件）；pugixml v1.16（MIT，一 h 一 cpp，实现体经 `src/xml_impl.cpp` 编入库）；xpack（Apache-2.0，单头文件，已移植改名为 `yypack/`） |
 
 ---
 
@@ -48,7 +48,7 @@
 
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
-| 字符串工具 | `string.h` | 查找（contains / startsWith / endsWith / indexOf / lastIndexOf）、`replaceAll`、`join`、`split`（多分隔符 / limit）、`trim*`、`padLeft/Right`、`toLower/Upper`、`toInt/toDouble`、`stringSplit`、`getFileBaseName`、`getSelfProcessName`；**转义**：`htmlEscape/Unescape`、`xmlEscape/Unescape`（控符过滤）、`shellQuote`、`shellEscape(ShellFlavor)` | demo_string / demo_escape | test_string_ext |
+| 字符串工具 | `string.h` | 查找（contains / startsWith / endsWith / indexOf / lastIndexOf）、`replaceAll`、`join`、`split`（多分隔符 / limit）、`trim*`、`padLeft/Right`、`toLower/Upper`、`toInt/toDouble`、`stringSplit`、`getFileBaseName`、`getSelfProcessName`；**转义**：`htmlEscape/Unescape`、`xmlEscape/Unescape`（控符过滤）、`shellQuote`、`shellEscape(ShellFlavor)`；**快速匹配**：`yy::StringMatcher`（Boyer-Moore-Horspool 预编译跳表，与 `std::string::find` 逐位置一致） | demo_string / demo_escape | test_string_ext |
 | 编码检测与转换 | `encoding.h` | BOM 嗅探 + UTF-8 严格校验 + GBK 启发式；UTF8↔GBK、UTF8↔UTF16LE/BE、Latin1↔UTF8 | demo_encoding | test_encoding |
 
 ### 3. 加密与编码
@@ -66,7 +66,10 @@
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
 | INI 配置 | `settings.h` | `yy::IniSettings`：section 分组、默认值、int/bool/string 类型读写 | demo_settings | test_settings |
+| TOML 配置 | `toml_settings.h` | `yy::TomlSettings`：toml++ v3.4.0（MIT，vendored）非抛式适配，接口对齐 `IniSettings`（section.key / get/set / save 原子写）；语法错误带行号；`TOML_EXCEPTIONS=0` 编译期关异常 | — | test_toml_settings |
 | JSON | `json.h` | nlohmann 非抛式适配：`jsonParse` / `jsonDump` / `jsonFind`（路径取值）/ `jsonGet` / `jsonValue` | demo_json | test_json |
+| CBOR | `cbor.h` | `yy::cborEncode` / `yy::cborDecode`：nlohmann 内置 `to_cbor/from_cbor` 非抛式封装（严格模式，尾随多余字节判失败）；与 Python `cbor2` 互通；**float16 / 超 2^53 大整数策略**：JSON 载体下不做特殊处理，超大整数调用方需自行字符串化 | — | test_cbor |
+| 浮点转字符串 | `dtoa.h` | `yy::dtoa(double/float)`：现代平台转发 `std::to_chars`（最短往返），QNX GCC 8.3 回退 `snprintf("%.17g")`；inf/nan 不抛异常 | — | test_dtoa |
 | CSV | `csv.h` | `csvRead` / `csvWrite` / `csvParseLine`：引号、双引号转义、字段内换行、CRLF/LF | demo_csv | test_csv |
 | 独立序列化 | `standalone/serialize.h` | 独立单文件，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | demo_standalone_serialize | test_serialize_standalone |
 | 独立结构体打印 | `standalone/struct_out_str.h` | 独立单文件，`XPACK_EXT_STR` + `STR_STRU`（C++20 输出，C++17 fallback） | demo_standalone_struct_out_str | test_struct_out_str（C++17 下验证 no-op 退化行为） |
@@ -75,6 +78,7 @@
 | 二进制数据流 | `yypack_data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖全套 STL 容器、`YY_PACK_REFLECT` 声明的自定义结构体及任意嵌套 | demo_data_stream | test_data_stream |
 | 结构体打印 | `yypack_struct_str.h` | 纯 C++17：`YY_STRUCT_STR` / `yy::structToStr`，支持嵌套、数组、第三方结构体 | demo_struct_str | test_struct_str |
 | JSON 编解码 | `yypack_json.h`（+ `yypack/`） | 基于 nlohmann/json 的 `YY_PACK_JSON`：O/X/M/A/AF/I/B/C/E 分组，OE/M/EN/SL FLAG，别名/继承/位域/自定义编解码，非抛式 `yypack::json_pack` | demo_yypack_json | test_yypack_json |
+| XML 编解码 | `yypack_xml.h`（+ `yypack/`） | 基于 pugixml 的 `YY_PACK_JSON` XML 后端（与 JSON 共用宏声明）：ATTR/XML_CONTENT FLAG，`xml:vl@elem` 数组元素标签、`sbs` 平铺、`cdata` 别名；`encode(val, root)` 单根，非抛式 `yypack::xml_pack` | — | test_yypack_xml |
 | TEXT 族 | `yypack_text.h` | `YY_PACK_TEXT`（裸成员）/ `YY_PACK_TEXT_MEMBER`（O+C 分组）；`yy::text::toString` 可读值、`yy::text::toDeclaration` 代码声明；成员级自定义格式化 `C(func, member)` | demo_yypack_text | test_yypack_text |
 | PRINT 族 | `yypack_print.h` | `YY_PACK_PRINT`（裸成员）/ `YY_PACK_PRINT_MEMBER`（O+C 分组）；生成 `operator<<` 单行紧凑打印 | demo_yypack_text | test_yypack_text |
 | BUFFER 族 | `yypack_buffer.h` | `YY_PACK_BUFFER` / `YY_PACK_BUFFER_MEMBER`；指定内存区二进制读写 `yy::buffer::write/read`、`yy::BufferWriter/BufferReader` | demo_yypack_binary | test_yypack_binary |
@@ -145,7 +149,7 @@
 | 命令行解析 | `cmd_line.h` | `yy::CmdLineParser`：`-k=v` / `--k=v` / `-k v` / `--k v` 四种写法；布尔裸开关与显式值；`--` 后全部为位置参数；值内允许 `=`；`has/find/size/str/cmdLine/getArg/args/flags`；`operator[]` 查询无副作用；`getSysCmdline()` | demo_cmd_line | test_yy_cmd_line |
 | 启动参数 flag | `flag.h` | coost 风格声明式宏：`DEF_bool / DEF_int32 / DEF_int64 / DEF_uint32 / DEF_uint64 / DEF_double / DEF_string` 展开出 `FLG_xxx`，默认值与说明写在声明处；**模板版 `DEF_FIELD`**：绑定结构体成员（类型自动推导 bool/8~64 位整数含 char/float/double/std::string），默认值取自结构体初始化，**支持不限个数的别名**；`flag::parse`（失败返回 false + err，不退出）、`flag::helpText()`、`flag::args()`；不做配置文件/子命令/环境变量/单位后缀 | demo_flag / demo_flag_field | test_flag / test_flag_field |
 | 日期时间 | `datatime.h` | `getTimestamp/getCurrentTimestamp`、毫秒/分钟计数、`setSystemTime`、`getWriteReadTimeSecondCount` | demo_datatime | test_datatime |
-| 微基准设施 | `bench/yy_bench.h` | `yy::bench::run(name, iterations, fn)` + `YY_BENCH` 注册宏：多次采样取中位数 / min / max / 波动范围，`DoNotOptimize` 防优化屏障；`--list` / `--filter=`；自研约 200 行 runner，不引入 Google Benchmark（结果仅用于同机相邻提交相对比较） | bench/bench_main.cpp（BUILD_BENCH=ON） | — |
+| 微基准设施 | `bench/yy_bench.h` | `yy::bench::run(name, iterations, fn)` + `YY_BENCH` 注册宏：多次采样取中位数 / 均值 / min / max / p50 / p95 / p99 / 波动范围与吞吐量（ops/s），`DoNotOptimize` 防优化屏障；`--list` / `--filter=`；自研约 200 行 runner，不引入 Google Benchmark（结果仅用于同机相邻提交相对比较） | bench/bench_main.cpp（BUILD_BENCH=ON） | — |
 
 ---
 
@@ -249,6 +253,8 @@
 | 2026-12-21 | **线程池升级批次**（`task_thread_pool.h` 有界队列+5 种饱和策略+`getStats()` 统计+两层关闭语义；新增 `dynamic_thread_pool.h` DynamicThreadPool：core/max 扩缩容+keep_alive 空闲回收） | PC（GCC 13.3）：库全量构建 0 error；`test_yy_task_thread_pool` 扩至 11 用例（含 10 万并发 commit 计数断言）全绿，新增 `test_dynamic_thread_pool` 8 用例（5000 并发任务不丢不重、扩容/缩容、shutdownNow future 报错）全绿；**全量回归 56/56 单测通过**（含依赖线程池的 timer / message_bus / signal_slot，无回归）。修正旧 worker 循环停止后不排空队列的竞态语义 | 本文件 §五 |
 | 2026-12-21 | **P0 批次**（T-20 日志 pattern / T-06 SPSC 无锁环形队列 / T-21 无锁队列+无锁池 / T-18 FramePool 去业务化+ObjectPool / T-17 微基准设施 / P-02 文件监听 Windows+QNX 分支 / P-01 单测补齐（daemon / mapped_file / serialize / struct_out_str / exception / fifo / library_guard / sys_info） / P-05 台账同步） | PC（GCC 13.3）：库全量构建 0 error；新增单测 `test_ring_buffer` / `test_object_pool` / `test_lockfree_queue` / `test_yy_log_pattern` / `test_fs_watcher` / `test_daemon` / `test_mapped_file` / `test_serialize_standalone` / `test_struct_out_str` / `test_exception` / `test_fifo` / `test_library_guard` 全绿（`test_sysinfo` 追加 `os::memInfo/diskFree/stdPath` 用例）；**全量回归 68/68 单测通过**，`test_yy_frame_pool` / `test_yy_debug_log` / `test_yy_savelog` **不修改即通过**（重构无回归）；微基准 `yy_bench`（BUILD_BENCH=ON）跑通：SPSC 3.3ns/op vs 加锁队列 26.9ns/op、无锁池 46ns vs 加锁池 65ns、pattern 日志 1964ns vs 默认 3959ns（同机相对比较）；顺带修复 `CFifoWrite::init` 无条件 remove+重建 FIFO 导致读端阻塞旧 inode、写端恒 ENXIO 的功能缺陷（test_fifo 时序用例抓到）。**Android（NDK arm64-v8a / API 28）交叉编译：库 + 全部 68 个测试 0 error / 0 warning**。Windows 分支（ReadDirectoryChangesW）与 QNX 轮询分支为新增代码，PC 上以行为测试覆盖，实机验证待 MSVC / QNX 环境 | 本文件 §五 |
 | 2026-12-21 | **消息队列批次**（新增 `msg_queue.h` / `src/msg_queue.cpp` / `catch_test/test_msg_queue.cpp`） | PC（GCC 13.3）：**全量 ctest 69/69 通过**（新增 test_msg_queue 6 用例 / 444 断言全绿，覆盖：init 失败路径、同进程阻塞回环、trySend/tryRecv 非阻塞语义、多条 FIFO 顺序、fork 跨进程 owner 清理）；Linux 运行时自动走 POSIX mqueue 优先 → SysV 回退（当前 `/proc/sys/fs/mqueue/msg_max=10` 内核上限导致 POSIX 首次 init EINVAL 后自动回退 SysV，**用例逐打印日志验证回退行为**）。Android（NDK r27d arm64-v8a / API 28）：**交叉编译 0 error / 0 warning**；真机运行内核 `CONFIG_SYSVIPC is not set` → `init()` 返回 false + 清晰降级日志，与 SSH 模块缺 libssh2 的降级模式一致。QNX 7.1 aarch64 交叉编译：**构建通过**（POSIX mqueue 后端，SysV 在 `__NYI` 守卫下不可编译；`mq_setflags` / `mq_getflags` 非 POSIX 标准，改用 `mq_timedsend/mq_timedreceive` 零超时实现非阻塞）。Windows stub：编译通过，运行时 init=false | 本文件 §五 |
+| 2026-12-22 | **低成本批次**（T-02 CBOR 适配层 `cbor.h` / T-03 `yy::StringMatcher` 并入 `string.h` / T-05 TOML 配置 `toml_settings.h` + vendored toml++ v3.4.0 / T-06 浮点转字符串 `dtoa.h`） | PC（GCC 13.3）：库全量构建 0 error；**全量 ctest 72/72 通过**（新增 `test_cbor` / `test_dtoa` / `test_toml_settings` 全绿，`test_string_ext` 追加 StringMatcher 用例全绿；StringMatcher 与 `std::string::find` 逐位置对比含空模式 / 模式长于文本 / 重叠出现 / 含 `\0` / 5000 字节大文本 136 个采样点全过）；**Python cbor2 互通双向验证**：C++ 编码 CBOR → Python `cbor2.loads` 解出全部字段（含中文 / 负数 / 布尔 / null / 嵌套数组），Python 编码 → C++ `cborDecode` 解出完全一致。**Android（NDK r27d arm64-v8a / API 28）交叉编译**：库 + 全部 72 个测试 0 error / 0 warning。**QNX 7.1 aarch64 交叉编译**：库 + 全部测试构建通过（仅 toml++ 自身 alignment 警告，无 error）。toml++ 走 `TOML_EXCEPTIONS=0` no-exception 模式（parse 返回 `parse_result` 含错误状态），与本库"bool + err 出参"风格一致；`TomlSettings` 用 pimpl 把 48 万行 toml.hpp 隔离在单个 .cpp，消费端 TU 编译时间不受影响 | 本文件 §五 |
+| 2026-12-22 | **P-03 配套脚本**（`scripts/count.sh` 一键刷新规模统计） | 对比模式：真实计数（公开头 89 / 实现源 41 / demo 49 / Catch2 单测 72 / 第三方依赖 3）与文档当前值全部一致（5/5 OK）；`--write` 模式幂等（数字已一致时改写前后 diff 为空）；计数口径与《已实现》规模统计表逐行对齐，落地模块后跑一遍即可防漂移 | 本文件 §五 |
 
 > 注（2026-12-21 复核）：上表「Qt 风格能力补齐批次」那行记的"42/42 demo"与当时仓库实际
 > 可执行目标数不一致（另有 `serialize_demo.cpp` 等非 `demo_*.cpp` 命名目标）；

@@ -19,7 +19,8 @@
  *   @endcode
  *   或注册后手动调用 yy::bench::run(name, iterations, fn)。
  * - run() 将 iterations 次迭代分成 kSampleCount 个采样批，每批独立计时，
- *   输出每操作耗时（ns/op）的中位数 / min / max / 波动范围；
+ *   输出每操作耗时的中位数 / 均值 / min / max / p50 / p95 / p99 / 波动范围
+ *   与吞吐量（ops/s = 1e9 / median）；
  * - DoNotOptimize 把结果值压入 asm 内存屏障，防止循环体被整体优化掉；
  * - 基准结果只用于同一机器、相邻提交间的相对比较，
  *   不得作为跨机器 / 跨编译器的绝对结论（README 已写明）；
@@ -82,12 +83,39 @@ inline void ClobberMemory()
  ************************************************************************/
 struct SampleResult
 {
-    double median = 0;  ///< 中位数（代表值）
-    double min    = 0;  ///< 最快采样
-    double max    = 0;  ///< 最慢采样
-    double spread = 0;  ///< 波动范围：(max - min) / median
-    int64_t iters = 0;  ///< 总迭代次数
+    double median    = 0;  ///< 中位数（代表值）
+    double mean      = 0;  ///< 算术均值（与中位数对比反映分布偏斜）
+    double min       = 0;  ///< 最快采样
+    double max       = 0;  ///< 最慢采样
+    double p50       = 0;  ///< 第 50 百分位
+    double p95       = 0;  ///< 第 95 百分位（尾部抖动参考）
+    double p99       = 0;  ///< 第 99 百分位（长尾参考）
+    double spread    = 0;  ///< 波动范围：(max - min) / median
+    double opsPerSec = 0;  ///< 吞吐量：1e9 / median（ops/s）
+    int64_t iters    = 0;  ///< 总迭代次数
 };
+
+/************************************************************************
+ * @brief   线性插值分位数（要求 samples 已升序排序）
+ * @param   samples 已排序的采样值序列
+ * @param   q 分位（0.0 ~ 1.0，如 0.95 表示 p95）
+ * @return  分位值；空输入返回 0
+ * **********************************************************************
+ * @remarks
+ * 采用常见线性插值：idx = q * (n - 1)，取相邻样本按小数部分加权。
+ ************************************************************************/
+inline double percentile( const std::vector<double>& samples, double q )
+{
+    if ( samples.empty() )
+    {
+        return 0;
+    }
+    const double idx  = q * static_cast<double>( samples.size() - 1 );
+    const std::size_t lo = static_cast<std::size_t>( idx );
+    const std::size_t hi = ( lo + 1 < samples.size() ) ? ( lo + 1 ) : lo;
+    const double frac   = idx - static_cast<double>( lo );
+    return samples[ lo ] + ( samples[ hi ] - samples[ lo ] ) * frac;
+}
 
 /************************************************************************
  * @brief   基准注册表条目（--list 与 main 分发用）
@@ -135,7 +163,7 @@ inline void add( const char* name, int64_t iterations, void ( *fn )() )
  * **********************************************************************
  * @remarks
  * 采样策略：kSampleCount 个采样批，每批 iterations/kSampleCount 次迭代，
- * 独立计时换算 ns/op 后取中位数。丢弃首批（预热：页缓存 / 分支预测）。
+ * 独立计时换算 ns/op 后统计。丢弃首批（预热：页缓存 / 分支预测）。
  ************************************************************************/
 inline SampleResult run( const char* name, int64_t iterations, void ( *fn )() )
 {
@@ -173,17 +201,38 @@ inline SampleResult run( const char* name, int64_t iterations, void ( *fn )() )
     r.max   = samples.empty() ? 0 : samples.back();
     r.median =
         samples.empty() ? 0 : samples[ samples.size() / 2 ];
+    if ( !samples.empty() )
+    {
+        double sum = 0;
+        for ( double s : samples )
+        {
+            sum += s;
+        }
+        r.mean = sum / static_cast<double>( samples.size() );
+    }
     r.spread =
         ( r.median > 0 ) ? ( ( r.max - r.min ) / r.median ) : 0;
+    r.p50       = percentile( samples, 0.50 );
+    r.p95       = percentile( samples, 0.95 );
+    r.p99       = percentile( samples, 0.99 );
+    r.opsPerSec = ( r.median > 0 ) ? ( 1e9 / r.median ) : 0;
 
-    std::printf( "%-32s  median=%10.1f ns/op  min=%10.1f  max=%10.1f  "
-                 "spread=%5.1f%%  (iters=%lld)\n",
+    std::printf( "%-32s  median=%10.1f ns/op  mean=%10.1f  ops/s=%12.0f  "
+                 "(iters=%lld)\n",
                  name,
                  r.median,
+                 r.mean,
+                 r.opsPerSec,
+                 static_cast<long long>( r.iters ) );
+    std::printf( "%-32s    min=%10.1f  max=%10.1f  spread=%5.1f%%  "
+                 "p50=%10.1f  p95=%10.1f  p99=%10.1f\n",
+                 "",
                  r.min,
                  r.max,
                  r.spread * 100.0,
-                 static_cast<long long>( r.iters ) );
+                 r.p50,
+                 r.p95,
+                 r.p99 );
     std::fflush( stdout );
     return r;
 }
