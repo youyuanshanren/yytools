@@ -14,7 +14,7 @@
  * third_party/xpack/LICENSE）：
  *
  *   Copyright (C) 2021 Duowan Inc. All rights reserved.
- *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   Licensed under the Apache License, YVersion 2.0 (the "License");
  *   you may not use this file except in compliance with the License.
  *   You may obtain a copy of the License at
  *       http://www.apache.org/licenses/LICENSE-2.0
@@ -377,7 +377,7 @@ private:
     template <class Map, class K, class V>
     bool decode_map( Map& val, const Extend* ext )
     {
-        typename Node::Iterator iter;
+        typename Node::YIterator iter;
         std::string key;
         Node tmp = _n.Next( *this, _n, iter, key );
         val.clear();

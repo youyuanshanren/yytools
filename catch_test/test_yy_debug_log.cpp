@@ -12,7 +12,7 @@
  ************************************************************************/
 
 #define DEFINE_MOD_NAME "test"
-#include "yy/debug_log.h"
+#include "yy/YDebugLog.h"
 
 #include "catch.hpp"
 
@@ -35,8 +35,8 @@ inline void testYyDebug()
 
 TEST_CASE( "setGlobalCategory" )
 {
-    MessageLoggerCtrl::setGlobalCategory( "debug" );
-    MessageLoggerCtrl::setLevel( Level_All );
+    YMessageLoggerCtrl::setGlobalCategory( "debug" );
+    YMessageLoggerCtrl::setLevel( Level_All );
     testYyDebug();
     CHECK( 1 == 1 );
 }
@@ -45,7 +45,7 @@ TEST_CASE( "case" )
 {
     SECTION( "print none" )
     {
-        MessageLoggerCtrl::setLevel( Level_None );
+        YMessageLoggerCtrl::setLevel( Level_None );
         testYyDebug();
         CHECK( 1 == 1 );
     }
@@ -59,7 +59,7 @@ TEST_CASE( "case" )
 
 TEST_CASE( "setUserMessageHandler" )
 {
-    MessageLoggerCtrl::setLevel( Level_All );
+    YMessageLoggerCtrl::setLevel( Level_All );
     SECTION( "user print only" )
     {
         auto userfun = []( OutputDataPtr ptr )
@@ -69,7 +69,7 @@ TEST_CASE( "setUserMessageHandler" )
                     ptr->head.c_str() );
         };
 
-        MessageLoggerCtrl::setUserMessageHandler( userfun );
+        YMessageLoggerCtrl::setUserMessageHandler( userfun );
 
         testYyDebug();
         CHECK( 1 == 1 );
@@ -84,7 +84,7 @@ TEST_CASE( "setUserMessageHandler" )
                     ptr->head.c_str() );
         };
 
-        MessageLoggerCtrl::setUserMessageHandler( userfun );
+        YMessageLoggerCtrl::setUserMessageHandler( userfun );
         testYyDebug();
         CHECK( 1 == 1 );
     }

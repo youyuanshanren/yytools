@@ -9,9 +9,9 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * 覆盖（T-21 验收）：MpscQueue 单线程收发 / SPSC / MPSC / MPMC 多线程
- * 百万级压测与有锁版（BlockingQueue）结果一致（无丢失 / 无重复 / 无撕裂）；
- * 满 / 空边界；LockFreePool 的句柄语义、池满回退、ABA 压测
+ * 覆盖（T-21 验收）：YMpscQueue 单线程收发 / SPSC / MPSC / MPMC 多线程
+ * 百万级压测与有锁版（YBlockingQueue）结果一致（无丢失 / 无重复 / 无撕裂）；
+ * 满 / 空边界；YLockFreePool 的句柄语义、池满回退、ABA 压测
  * （Treiber 栈 + 版本计数）。
  ************************************************************************/
 
@@ -20,14 +20,14 @@
 #include <thread>
 #include <vector>
 
-#include "yy/blocking_queue.h"
-#include "yy/lockfree_queue.h"
+#include "yy/YBlockingQueue.h"
+#include "yy/YLockFreeQueue.h"
 
 #include "catch.hpp"
 
 TEST_CASE( "mpsc queue basic order" )
 {
-    yy::MpscQueue<int> q( 8 );
+    yy::YMpscQueue<int> q( 8 );
 
     CHECK( q.capacity() == 8 );
     CHECK( q.empty() );
@@ -49,7 +49,7 @@ TEST_CASE( "mpsc queue basic order" )
 
 TEST_CASE( "mpsc queue full boundary" )
 {
-    yy::MpscQueue<int> q( 4 );
+    yy::YMpscQueue<int> q( 4 );
     for ( int i = 0; i < 4; ++i )
     {
         REQUIRE( q.push( i ) );
@@ -70,7 +70,7 @@ TEST_CASE( "mpsc queue full boundary" )
 TEST_CASE( "mpsc queue spsc stress no loss no dup" )
 {
     constexpr uint64_t kTotal = 500000;
-    yy::MpscQueue<uint64_t> q( 1024 );
+    yy::YMpscQueue<uint64_t> q( 1024 );
 
     std::thread producer(
         [ &q ]
@@ -118,7 +118,7 @@ TEST_CASE( "mpsc queue multi producer stress matches locked" )
 {
     constexpr int kProducers = 4;
     constexpr int kPerThread = 250000;  // 百万级总量
-    yy::MpscQueue<uint64_t> q( 1024 );
+    yy::YMpscQueue<uint64_t> q( 1024 );
 
     std::atomic<uint64_t> sum { 0 };
     std::atomic<uint64_t> count { 0 };
@@ -165,7 +165,7 @@ TEST_CASE( "mpsc queue multi producer stress matches locked" )
     consumer.join();
 
     CHECK( count.load() == kProducers * kPerThread );
-    // 与有锁版（BlockingQueue 同场景）的理论总和一致：
+    // 与有锁版（YBlockingQueue 同场景）的理论总和一致：
     // 各生产者贡献等差数列和
     uint64_t expectSum = 0;
     for ( int p = 0; p < kProducers; ++p )
@@ -184,7 +184,7 @@ TEST_CASE( "mpsc queue mpmc stress" )
     constexpr int kProducers = 3;
     constexpr int kConsumers = 3;
     constexpr int kPerThread = 100000;
-    yy::MpscQueue<uint64_t> q( 512 );
+    yy::YMpscQueue<uint64_t> q( 512 );
 
     std::atomic<uint64_t> count { 0 };
     std::atomic<bool> ok { true };
@@ -245,7 +245,7 @@ TEST_CASE( "mpsc queue mpmc stress" )
 
 TEST_CASE( "lockfree pool acquire release reuse" )
 {
-    auto pool = yy::LockFreePool<int>::create( 4 );
+    auto pool = yy::YLockFreePool<int>::create( 4 );
 
     auto h = pool->acquire();
     REQUIRE( h.valid() );
@@ -263,7 +263,7 @@ TEST_CASE( "lockfree pool acquire release reuse" )
 
 TEST_CASE( "lockfree pool handle copy and move" )
 {
-    auto pool = yy::LockFreePool<std::string>::create( 2 );
+    auto pool = yy::YLockFreePool<std::string>::create( 2 );
 
     auto h1 = pool->acquire();
     h1.writable() = "hello";
@@ -284,7 +284,7 @@ TEST_CASE( "lockfree pool handle copy and move" )
 TEST_CASE( "lockfree pool fallback on exhausted" )
 {
     std::atomic<uint64_t> sink { 0 };
-    auto pool = yy::LockFreePool<int>::create( 1, &sink );
+    auto pool = yy::YLockFreePool<int>::create( 1, &sink );
 
     auto h1 = pool->acquire();
     auto h2 = pool->acquire();
@@ -301,9 +301,9 @@ TEST_CASE( "lockfree pool fallback on exhausted" )
 
 TEST_CASE( "lockfree pool outlives pool destruction" )
 {
-    yy::LockFreePool<int>::Handle kept;
+    yy::YLockFreePool<int>::YHandle kept;
     {
-        auto pool = yy::LockFreePool<int>::create( 1 );
+        auto pool = yy::YLockFreePool<int>::create( 1 );
         kept      = pool->acquire();
         kept.writable() = 7;
     }
@@ -316,7 +316,7 @@ TEST_CASE( "lockfree pool aba stress value integrity" )
 {
     // ABA 压测：多线程高频 acquire/release，同一槽位被反复压栈，
     // 版本计数阻断 ABA；对象清空语义保证无脏值
-    auto pool = yy::LockFreePool<std::vector<int>>::create( 8 );
+    auto pool = yy::YLockFreePool<std::vector<int>>::create( 8 );
     std::atomic<bool> ok { true };
 
     std::vector<std::thread> threads;

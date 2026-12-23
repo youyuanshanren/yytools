@@ -13,9 +13,9 @@
 
 #include <thread>
 
-#include "yy/cmd_line.h"
-#include "yy/debug_log.h"
-#include "yy/share_memory.h"
+#include "yy/YCmdLine.h"
+#include "yy/YDebugLog.h"
+#include "yy/YShareMemory.h"
 
 #ifdef DEFINE_MOD_NAME
 #undef DEFINE_MOD_NAME  // 头文件已给过默认值 "M"，这里覆盖为本模块名
@@ -142,7 +142,7 @@ TEST_CASE( "test crash" )
 
 int main( int argc, const char* argv[] )
 {
-    CmdLineParser cmdline( argc, argv );
+    YCmdLineParser cmdline( argc, argv );
     yyLogLevel( Level_All );
 
     gSingleprocess = cmdline.getArg( true, "--single", "-s" );
@@ -156,7 +156,7 @@ int main( int argc, const char* argv[] )
 
 #if defined( __ANDROID__ ) || defined( __QNX__ ) || defined( __QNXNTO__ )
     // Android bionic 与 QNX 都没有可用的 System V 共享内存（Android 侧
-    // SysvShareMemory::init 是恒定返回 nullptr 的桩），而本文件的全部用例
+    // YSysvShareMemory::init 是恒定返回 nullptr 的桩），而本文件的全部用例
     // 都依赖 main 里预建的共享段。平台不支持时整体跳过，避免把"环境缺失"
     // 报成测试失败（见 docs/yytools已实现模块.md 的平台矩阵）。
     yyInfo( "System V shared memory not available on this platform, skip" );
@@ -164,12 +164,12 @@ int main( int argc, const char* argv[] )
 #endif
 
 #if defined( __ANDROID__ ) || defined( _WIN32 )
-    // Android 上面已提前返回（SysvShareMemory 只是为通过编译而保留的桩）；
-    // Windows 无 shm_open，SysvShareMemory 内部走命名文件映射。
-    SysvShareMemory shareM;
+    // Android 上面已提前返回（YSysvShareMemory 只是为通过编译而保留的桩）；
+    // Windows 无 shm_open，YSysvShareMemory 内部走命名文件映射。
+    YSysvShareMemory shareM;
     shmptr = (char*)shareM.init( std::atoi( MEM_KEY ), SIZE );
 #else
-    PosixShareMemory shareM;
+    YPosixShareMemory shareM;
     shmptr = (char*)shareM.init( MEM_KEY, SIZE );
 #endif
     if ( shmptr == nullptr )

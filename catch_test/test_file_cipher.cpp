@@ -3,7 +3,7 @@
  *            All rights reserved.
  * **********************************************************************
  * @brief   file_cipher 模块单测：加解密往返 / 错误密钥 / SHA 校验 /
- *          进度中止 / 自定义 StreamCipher 注入
+ *          进度中止 / 自定义 YStreamCipher 注入
  * @file    test_file_cipher.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -17,8 +17,8 @@
 #include <string>
 #include <vector>
 
-#include "yy/file_cipher.h"
-#include "yy/hash.h"
+#include "yy/YFileCipher.h"
+#include "yy/YHash.h"
 
 #include "catch.hpp"
 
@@ -101,25 +101,25 @@ TEST_CASE( "file cipher roundtrip with various sizes" )
         opt.segment_size = 4096;
 
         std::string err;
-        REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, opt, &err ) );
+        REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, opt, &err ) );
 
         // 头格式校验
         bool read_ok       = false;
         std::string cipher = readFile( kCipher, &read_ok );
         REQUIRE( read_ok );
-        REQUIRE( cipher.size() == yy::FileCipher::kHeaderSize + size );
-        CHECK( memcmp( cipher.data(), yy::FileCipher::kMagic, 6 ) == 0 );
+        REQUIRE( cipher.size() == yy::YFileCipher::kHeaderSize + size );
+        CHECK( memcmp( cipher.data(), yy::YFileCipher::kMagic, 6 ) == 0 );
         // 密文体 != 明文（非平凡加密）
         if ( size > 0 )
         {
-            CHECK( memcmp( cipher.data() + yy::FileCipher::kHeaderSize,
+            CHECK( memcmp( cipher.data() + yy::YFileCipher::kHeaderSize,
                            content.data(),
                            size )
                    != 0 );
         }
 
         err.clear();
-        REQUIRE( yy::FileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
+        REQUIRE( yy::YFileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
         bool dec_ok           = false;
         std::string decrypted = readFile( kDecrypt, &dec_ok );
         REQUIRE( dec_ok );
@@ -140,19 +140,19 @@ TEST_CASE( "file cipher wrong key fails with sha error" )
     yy::FileCipherOptions enc_opt;
     enc_opt.key = "right-key";
     std::string err;
-    REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, enc_opt, &err ) );
+    REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, enc_opt, &err ) );
 
     yy::FileCipherOptions dec_opt;
     dec_opt.key = "wrong-key";
     err.clear();
-    CHECK_FALSE( yy::FileCipher::decrypt( kCipher, kDecrypt, dec_opt, &err ) );
+    CHECK_FALSE( yy::YFileCipher::decrypt( kCipher, kDecrypt, dec_opt, &err ) );
     CHECK( err.find( "SHA256" ) != std::string::npos );  // sha 校验失败提示
     // 失败后不残留输出文件
     FILE* fp = fopen( kDecrypt, "rb" );
     CHECK( fp == nullptr );
 
     // 正确密钥可解
-    REQUIRE( yy::FileCipher::decrypt( kCipher, kDecrypt, enc_opt, &err ) );
+    REQUIRE( yy::YFileCipher::decrypt( kCipher, kDecrypt, enc_opt, &err ) );
     CHECK( readFile( kDecrypt ) == content );
 
     remove( kPlain );
@@ -168,38 +168,38 @@ TEST_CASE( "file cipher detects corrupted ciphertext" )
     yy::FileCipherOptions opt;
     opt.key = "key";
     std::string err;
-    REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, opt, &err ) );
+    REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, opt, &err ) );
 
     // 篡改密文体中间一个字节
     bool ok            = false;
     std::string cipher = readFile( kCipher, &ok );
     REQUIRE( ok );
-    cipher[ yy::FileCipher::kHeaderSize + 7777 ] = static_cast<char>(
-        cipher[ yy::FileCipher::kHeaderSize + 7777 ] ^ 0xFF );
+    cipher[ yy::YFileCipher::kHeaderSize + 7777 ] = static_cast<char>(
+        cipher[ yy::YFileCipher::kHeaderSize + 7777 ] ^ 0xFF );
     REQUIRE( write_file( kCipher, cipher ) );
 
     err.clear();
-    CHECK_FALSE( yy::FileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
+    CHECK_FALSE( yy::YFileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
     CHECK( err.find( "SHA256" ) != std::string::npos );
 
     // 头部损坏（magic 篡改）
     REQUIRE( write_file( kPlain, content ) );
-    REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, opt, &err ) );
+    REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, opt, &err ) );
     cipher = readFile( kCipher, &ok );
     REQUIRE( ok );
     cipher[ 0 ] = 'X';
     REQUIRE( write_file( kCipher, cipher ) );
     err.clear();
-    CHECK_FALSE( yy::FileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
+    CHECK_FALSE( yy::YFileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
 
     // 截断文件（长度与头不符）
-    REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, opt, &err ) );
+    REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, opt, &err ) );
     cipher = readFile( kCipher, &ok );
     REQUIRE( ok );
-    cipher.resize( yy::FileCipher::kHeaderSize + 100 );  // 截断密文体
+    cipher.resize( yy::YFileCipher::kHeaderSize + 100 );  // 截断密文体
     REQUIRE( write_file( kCipher, cipher ) );
     err.clear();
-    CHECK_FALSE( yy::FileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
+    CHECK_FALSE( yy::YFileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
 
     remove( kPlain );
     remove( kCipher );
@@ -223,7 +223,7 @@ TEST_CASE( "file cipher progress callback and abort" )
         return true;
     };
     std::string err;
-    REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, opt, &err ) );
+    REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, opt, &err ) );
     REQUIRE_FALSE( ticks.empty() );
     CHECK( ticks.back().first == ticks.back().second );
     CHECK( ticks.back().second == content.size() );
@@ -234,17 +234,17 @@ TEST_CASE( "file cipher progress callback and abort" )
     abort_opt.segment_size = 4096;
     abort_opt.progress     = []( size_t done, size_t ) { return done < 4096; };
     err.clear();
-    CHECK_FALSE( yy::FileCipher::encrypt( kPlain, kCipher, abort_opt, &err ) );
+    CHECK_FALSE( yy::YFileCipher::encrypt( kPlain, kCipher, abort_opt, &err ) );
     CHECK( err.find( "中止" ) != std::string::npos );
 
     // 返回 false 中止解密
-    REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, opt, &err ) );
+    REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, opt, &err ) );
     yy::FileCipherOptions dec_abort;
     dec_abort.key      = "key";
     dec_abort.progress = []( size_t done, size_t ) { return done < 4096; };
     err.clear();
     CHECK_FALSE(
-        yy::FileCipher::decrypt( kCipher, kDecrypt, dec_abort, &err ) );
+        yy::YFileCipher::decrypt( kCipher, kDecrypt, dec_abort, &err ) );
 
     remove( kPlain );
     remove( kCipher );
@@ -253,8 +253,8 @@ TEST_CASE( "file cipher progress callback and abort" )
 
 namespace {
 
-/// 测试用自定义流式加密器：固定字节 XOR（体现 StreamCipher 可注入）
-class TestXorCipher : public yy::StreamCipher
+/// 测试用自定义流式加密器：固定字节 XOR（体现 YStreamCipher 可注入）
+class TestXorCipher : public yy::YStreamCipher
 {
 public:
     void transform( uint8_t* buf, size_t len, uint64_t seq ) override
@@ -269,7 +269,7 @@ public:
 
 }  // namespace
 
-TEST_CASE( "file cipher with custom StreamCipher injection" )
+TEST_CASE( "file cipher with custom YStreamCipher injection" )
 {
     std::string content = makePseudoRandom( 1000 );
     REQUIRE( write_file( kPlain, content ) );
@@ -281,7 +281,7 @@ TEST_CASE( "file cipher with custom StreamCipher injection" )
     enc_opt.segment_size = 4096;
     enc_opt.cipher       = &cipher;
     std::string err;
-    REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, enc_opt, &err ) );
+    REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, enc_opt, &err ) );
 
     // 注入的加密器确实生效：密文体 = 明文 XOR 0x5A
     bool ok                 = false;
@@ -294,7 +294,7 @@ TEST_CASE( "file cipher with custom StreamCipher injection" )
         expect_cipher.push_back(
             static_cast<char>( static_cast<uint8_t>( c ) ^ 0x5A ) );
     }
-    CHECK( memcmp( cipher_data.data() + yy::FileCipher::kHeaderSize,
+    CHECK( memcmp( cipher_data.data() + yy::YFileCipher::kHeaderSize,
                    expect_cipher.data(),
                    content.size() )
            == 0 );
@@ -304,7 +304,7 @@ TEST_CASE( "file cipher with custom StreamCipher injection" )
     dec_opt.key    = "ignored";
     dec_opt.cipher = &cipher;
     err.clear();
-    REQUIRE( yy::FileCipher::decrypt( kCipher, kDecrypt, dec_opt, &err ) );
+    REQUIRE( yy::YFileCipher::decrypt( kCipher, kDecrypt, dec_opt, &err ) );
     CHECK( readFile( kDecrypt ) == content );
 
     remove( kPlain );
@@ -319,11 +319,11 @@ TEST_CASE( "file cipher invalid inputs" )
 
     // 输入文件不存在
     std::string err;
-    CHECK_FALSE( yy::FileCipher::encrypt(
+    CHECK_FALSE( yy::YFileCipher::encrypt(
         "yy_test_no_such_file.bin", kCipher, opt, &err ) );
     CHECK_FALSE( err.empty() );
     err.clear();
-    CHECK_FALSE( yy::FileCipher::decrypt(
+    CHECK_FALSE( yy::YFileCipher::decrypt(
         "yy_test_no_such_file.bin", kDecrypt, opt, &err ) );
     CHECK_FALSE( err.empty() );
 
@@ -332,22 +332,22 @@ TEST_CASE( "file cipher invalid inputs" )
     yy::FileCipherOptions bad_opt = opt;
     bad_opt.segment_size          = 0;
     err.clear();
-    CHECK_FALSE( yy::FileCipher::encrypt( kPlain, kCipher, bad_opt, &err ) );
-    bad_opt.segment_size = yy::FileCipher::kMaxSegmentSize + 1;
+    CHECK_FALSE( yy::YFileCipher::encrypt( kPlain, kCipher, bad_opt, &err ) );
+    bad_opt.segment_size = yy::YFileCipher::kMaxSegmentSize + 1;
     err.clear();
-    CHECK_FALSE( yy::FileCipher::encrypt( kPlain, kCipher, bad_opt, &err ) );
+    CHECK_FALSE( yy::YFileCipher::encrypt( kPlain, kCipher, bad_opt, &err ) );
 
     // 随机内容不是合法密文（magic 不匹配）
     REQUIRE( write_file( kCipher, "not a cipher file" ) );
     err.clear();
-    CHECK_FALSE( yy::FileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
+    CHECK_FALSE( yy::YFileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
 
     // 空文件加解密往返
     REQUIRE( write_file( kPlain, "" ) );
     err.clear();
-    REQUIRE( yy::FileCipher::encrypt( kPlain, kCipher, opt, &err ) );
+    REQUIRE( yy::YFileCipher::encrypt( kPlain, kCipher, opt, &err ) );
     err.clear();
-    REQUIRE( yy::FileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
+    REQUIRE( yy::YFileCipher::decrypt( kCipher, kDecrypt, opt, &err ) );
     CHECK( readFile( kDecrypt ).empty() );
 
     remove( kPlain );

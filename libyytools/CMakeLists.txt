@@ -1,45 +1,49 @@
 set(YYTOOLS_SOURCES
-    src/aes.cpp
-    src/backtrace.cpp
-    src/cmd_line.cpp
+    src/YAes.cpp
+    src/YBacktrace.cpp
+    src/YCmdLine.cpp
     src/crash_exit.cpp
-    src/csv.cpp
-    src/daemon.cpp
-    src/datatime.cpp
-    src/debug_log.cpp
-    src/dynamic_thread_pool.cpp
-    src/encoding.cpp
-    src/exception.cpp
-    src/fifo.cpp
-    src/file.cpp
-    src/file_cipher.cpp
-    src/flag.cpp
-    src/frame_pool.cpp
-    src/fs.cpp
-    src/fs_ext.cpp
-    src/fs_watcher.cpp
-    src/hash.cpp
-    src/library_guard.cpp
-    src/lock_file.cpp
-    src/loop_task_queue.cpp
-    src/mapped_file.cpp
-    src/memory.cpp
-    src/message_bus.cpp
-    src/msg_queue.cpp
-    src/os.cpp
-    src/process.cpp
-    src/save_file.cpp
-    src/settings.cpp
-    src/share_memory.cpp
-    src/string.cpp
-    src/sys_info.cpp
-    src/task_thread_pool.cpp
-    src/timer.cpp
-    src/toml_settings.cpp
-    src/url.cpp
-    src/version.cpp
+    src/YCsv.cpp
+    src/YDaemon.cpp
+    src/YDebugLog.cpp
+    src/YDynamicThreadPool.cpp
+    src/YEncoding.cpp
+    src/YException.cpp
+    src/YFifo.cpp
+    src/YFile.cpp
+    src/YFileCipher.cpp
+    src/YFlag.cpp
+    src/YFramePool.cpp
+    src/YFs.cpp
+    src/YFsExt.cpp
+    src/YFileSystemWatcher.cpp
+    src/YHash.cpp
+    src/YLibraryGuard.cpp
+    src/YLockFile.cpp
+    src/YLoopTaskQueue.cpp
+    src/YMappedFile.cpp
+    src/YMemory.cpp
+    src/YMessageBus.cpp
+    src/YMsgQueue.cpp
+    src/YOs.cpp
+    src/YProcess.cpp
+    src/YReadWriteLock.cpp
+    src/YSemaphore.cpp
+    src/YSaveFile.cpp
+    src/YSettings.cpp
+    src/YShareMemory.cpp
+    src/YString.cpp
+    src/YSysInfo.cpp
+    src/YTaskThreadPool.cpp
+    src/YTimer.cpp
+    src/YTomlSettings.cpp
+    src/YUrl.cpp
+    src/YVersion.cpp
+    src/YDateTime.cpp
+    src/YLibrary.cpp
+    src/YThread.cpp
     # pugixml v1.16 实现体：唯一 TU include third_party/pugixml/pugixml.cpp，
-    # 编入 yytools 一次，调用方经 yy/xml.h 只见声明头（编译负担不外泄）
+    # 编入 yytools 一次，调用方经 yy/YXml.h 只见声明头（编译负担不外泄）
     src/xml_impl.cpp)
 
 # debug_log_save.cpp 依赖 std::filesystem，QNX libc++ 8 无 filesystem_error 的
@@ -55,71 +59,80 @@ endif()
 
 set(YYTOOLS_HEADERS
     include/yy/export.h
-    include/yy/frame_pool.h
-    include/yy/object_pool.h
-    include/yy/ring_buffer.h
-    include/yy/lockfree_queue.h
+    include/yy/YFramePool.h
+    include/yy/YObjectPool.h
+    include/yy/YRingBuffer.h
+    include/yy/YLockFreeQueue.h
     include/yy/global_macro.h
-    include/yy/loop_task_queue.h
-    include/yy/message_bus.h
-    include/yy/version.h
-    include/yy/aes.h
-    include/yy/backtrace.h
-    include/yy/base64.h
-    include/yy/bit_array.h
-    include/yy/blocking_queue.h
-    include/yy/cache.h
-    include/yy/checksum.h
-    include/yy/cmd_line.h
-    include/yy/cbor.h
-    include/yy/csv.h
-    include/yy/daemon.h
-    include/yy/datatime.h
-    include/yy/debug_log.h
-    include/yy/dtoa.h
+    include/yy/YLoopTaskQueue.h
+    include/yy/YMessageBus.h
+    include/yy/YVersion.h
+    include/yy/YAes.h
+    include/yy/YBacktrace.h
+    include/yy/YBase64.h
+    include/yy/YBitArray.h
+    include/yy/YBlockingQueue.h
+    include/yy/YCache.h
+    include/yy/YChecksum.h
+    include/yy/YCmdLine.h
+    include/yy/YCbor.h
+    include/yy/YCsv.h
+    include/yy/YDaemon.h
+    include/yy/YDebugLog.h
+    include/yy/YDtoa.h
     include/yy/standalone/debug_simple.h
-    include/yy/encoding.h
-    include/yy/enum_str.h
-    include/yy/exception.h
-    include/yy/fifo.h
-    include/yy/file.h
-    include/yy/file_cipher.h
-    include/yy/flag.h
-    include/yy/fs.h
-    include/yy/fs_ext.h
-    include/yy/fs_watcher.h
-    include/yy/hash.h
-    include/yy/hash_fast.h
-    include/yy/json.h
-    include/yy/library_guard.h
-    include/yy/lock_file.h
-    include/yy/mapped_file.h
-    include/yy/memory.h
-    include/yy/msg_queue.h
-    include/yy/os.h
-    include/yy/process.h
-    include/yy/random.h
-    include/yy/rate_limit.h
-    include/yy/save_file.h
-    include/yy/scope_guard.h
-    include/yy/settings.h
-    include/yy/share_memory.h
-    include/yy/signal_slot.h
-    include/yy/stop_watch.h
-    include/yy/stream_buffer.h
-    include/yy/string.h
-    include/yy/sync.h
-    include/yy/sys_info.h
-    include/yy/task_thread_pool.h
-    include/yy/timer.h
-    include/yy/toml_settings.h
+    include/yy/YEncoding.h
+    include/yy/YEnumStr.h
+    include/yy/YException.h
+    include/yy/YFifo.h
+    include/yy/YFile.h
+    include/yy/YFileCipher.h
+    include/yy/YFlag.h
+    include/yy/YFs.h
+    include/yy/YFsExt.h
+    include/yy/YFileSystemWatcher.h
+    include/yy/YHash.h
+    include/yy/YHashFast.h
+    include/yy/YJson.h
+    include/yy/YLibraryGuard.h
+    include/yy/YLockFile.h
+    include/yy/YMappedFile.h
+    include/yy/YMemory.h
+    include/yy/YMsgQueue.h
+    include/yy/YOs.h
+    include/yy/YProcess.h
+    include/yy/YRandom.h
+    include/yy/YRateLimit.h
+    include/yy/YReadWriteLock.h
+    include/yy/YSaveFile.h
+    include/yy/YScopeGuard.h
+    include/yy/YSemaphore.h
+    include/yy/YSettings.h
+    include/yy/YShareMemory.h
+    include/yy/YSignalSlot.h
+    include/yy/YStopWatch.h
+    include/yy/YStreamBuffer.h
+    include/yy/YString.h
+    include/yy/YSync.h
+    include/yy/YSysInfo.h
+    include/yy/YTaskThreadPool.h
+    include/yy/YTimer.h
+    include/yy/YTomlSettings.h
     include/yy/standalone/serialize.h
     include/yy/standalone/struct_out_str.h
-    include/yy/tree.h
-    include/yy/triple_buffer.h
-    include/yy/url.h
-    include/yy/uuid.h
-    include/yy/xml.h
+    include/yy/YTree.h
+    include/yy/YTripleBuffer.h
+    include/yy/YUrl.h
+    include/yy/YUuid.h
+    include/yy/YBuffer.h
+    include/yy/YByteArray.h
+    include/yy/YDateTime.h
+    include/yy/YEndian.h
+    include/yy/YGeometry.h
+    include/yy/YLibrary.h
+    include/yy/YSharedDataPointer.h
+    include/yy/YThread.h
+    include/yy/YXml.h
     include/yy/yypack_reflect.h
     include/yy/yypack_data_stream.h
     include/yy/yypack_struct_str.h
@@ -140,8 +153,8 @@ set(YYTOOLS_HEADERS
     include/yy/yypack/yypack_xml_encoder.h
     include/yy/yypack/yypack_xml_decoder.h
     include/yy/yypack/yypack_xml_pack.h
-    include/yy/double_buffer.h
-    include/yy/dynamic_thread_pool.h)
+    include/yy/YDoubleBuffer.h
+    include/yy/YDynamicThreadPool.h)
 
 # 动态/静态双模式（YYTOOLS_BUILD_SHARED，默认静态）。两种模式目标名都是
 # yytools，工程内 demo / catch_test 无需区分。
@@ -168,16 +181,16 @@ target_include_directories(
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
            # nlohmann/json（MIT，v3.11.3，第三方许可证见
-           # ../third_party/nlohmann/LICENSE.MIT），供 include/yy/json.h 使用
+           # ../third_party/nlohmann/LICENSE.MIT），供 include/yy/YJson.h 使用
            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/nlohmann>
            # pugixml（MIT，v1.16，许可证见 ../third_party/pugixml/LICENSE.md），
-           # 供 include/yy/xml.h 使用：只包含声明（pugixml.hpp/pugiconfig.hpp），
+           # 供 include/yy/YXml.h 使用：只包含声明（pugixml.hpp/pugiconfig.hpp），
            # 实现（pugixml.cpp）经 src/xml_impl.cpp 唯一编译进 yytools
            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pugixml>
            $<INSTALL_INTERFACE:include>
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
             # toml++（MIT，v3.4.0，第三方许可证见
-            # ../third_party/tomlplusplus/LICENSE），仅 src/toml_settings.cpp
+            # ../third_party/tomlplusplus/LICENSE），仅 src/YTomlSettings.cpp
             # 内部包含，不外露到公共头
             ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/tomlplusplus)
 
@@ -189,7 +202,7 @@ target_compile_definitions(yytools PRIVATE
     # 与本库"bool + err 出参"的非抛式风格一致；异常路径编译期即关闭。
     TOML_EXCEPTIONS=0
     # pugixml 同样走 no-exception 模式：解析失败经 xml_parse_result
-    # 状态码返回（yy/xml.h 的 xmlParse 据此转 bool+err），对齐本库风格。
+    # 状态码返回（yy/YXml.h 的 xmlParse 据此转 bool+err），对齐本库风格。
     PUGIXML_NO_EXCEPTIONS
 )
 
@@ -257,7 +270,7 @@ install(
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY include/yy DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-# json.h / xml.h 为纯头文件适配层，安装时需连带第三方单头文件/声明头，
+# json.h / YXml.h 为纯头文件适配层，安装时需连带第三方单头文件/声明头，
 # 消费端才能 include
 install(DIRECTORY ../third_party/nlohmann/nlohmann
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})

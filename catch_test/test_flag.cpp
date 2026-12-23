@@ -17,7 +17,7 @@
 
 #include "catch.hpp"
 
-#include "yy/flag.h"
+#include "yy/YFlag.h"
 
 DEF_bool( t_verbose, false, "test bool" );
 DEF_int32( t_port, 8080, "test int32" );

@@ -15,13 +15,13 @@
 #include <chrono>
 #include <thread>
 
-#include "yy/rate_limit.h"
+#include "yy/YRateLimit.h"
 
 #include "catch.hpp"
 
 TEST_CASE( "token bucket burst and reject" )
 {
-    yy::TokenBucket bucket( 1000.0, 2.0 );
+    yy::YTokenBucket bucket( 1000.0, 2.0 );
     CHECK( bucket.rate() == Approx( 1000.0 ) );
     CHECK( bucket.capacity() == Approx( 2.0 ) );
 
@@ -39,7 +39,7 @@ TEST_CASE( "token bucket burst and reject" )
 
 TEST_CASE( "token bucket rate disabled" )
 {
-    yy::TokenBucket bucket( 0.0, 1.0 );
+    yy::YTokenBucket bucket( 0.0, 1.0 );
     CHECK_FALSE( bucket.tryAcquire() );
     CHECK_FALSE( bucket.allow() );
     CHECK_FALSE( bucket.acquire( 1 ) );
@@ -48,7 +48,7 @@ TEST_CASE( "token bucket rate disabled" )
 
 TEST_CASE( "token bucket capacity guard" )
 {
-    yy::TokenBucket bucket( 10.0, 2.0 );
+    yy::YTokenBucket bucket( 10.0, 2.0 );
 
     // 单次需求超过桶容量：acquire 立即失败，不会死等
     const auto begin = std::chrono::steady_clock::now();
@@ -59,7 +59,7 @@ TEST_CASE( "token bucket capacity guard" )
 
 TEST_CASE( "token bucket reset" )
 {
-    yy::TokenBucket bucket( 1.0, 1.0 );
+    yy::YTokenBucket bucket( 1.0, 1.0 );
     CHECK( bucket.tryAcquire() );
     CHECK_FALSE( bucket.tryAcquire() );
 
@@ -70,7 +70,7 @@ TEST_CASE( "token bucket reset" )
 TEST_CASE( "token bucket refill by elapsed time" )
 {
     // 1000 个/秒，容量 1：消耗后 10ms 至少补回 1 个（有上限）
-    yy::TokenBucket bucket( 1000.0, 1.0 );
+    yy::YTokenBucket bucket( 1000.0, 1.0 );
     CHECK( bucket.tryAcquire() );
     std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
     CHECK( bucket.tryAcquire() );

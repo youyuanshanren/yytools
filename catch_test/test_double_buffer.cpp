@@ -17,7 +17,7 @@
 #include <thread>
 #include <vector>
 
-#include "yy/double_buffer.h"
+#include "yy/YDoubleBuffer.h"
 
 #include "catch.hpp"
 

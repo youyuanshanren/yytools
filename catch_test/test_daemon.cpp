@@ -9,7 +9,7 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * 覆盖 yy/daemon.h：writePidFile 正常/失败路径（TempDir 隔离）；
+ * 覆盖 yy/YDaemon.h：writePidFile 正常/失败路径（YTempDir 隔离）；
  * daemonize 通过 fork 出子进程间接调用（不能在测试进程直接调，
  * double-fork 会脱离终端），父进程校验 pid 文件内容与守护进程存活，
  * 测试末尾 kill 掉守护进程。POSIX-only，Windows 下跳过。
@@ -18,8 +18,8 @@
 #include <cstdio>
 #include <string>
 
-#include "yy/daemon.h"
-#include "yy/fs.h"
+#include "yy/YDaemon.h"
+#include "yy/YFs.h"
 
 #include "catch.hpp"
 
@@ -63,13 +63,13 @@ bool waitFileExists( const string& path, int timeoutMs )
 
 TEST_CASE( "daemon writePidFile writes valid pid" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_daemon_test_" );
+    yy::YTempDir dir( "/tmp", "yy_daemon_test_" );
     REQUIRE( dir.ok() );
 
     SECTION( "explicit pid" )
     {
         const string path = dir.path() + "/explicit.pid";
-        REQUIRE( writePidFile( path, 12345 ) );
+        REQUIRE( YDaemon::writePidFile( path, 12345 ) );
 
         ifstream in( path );
         REQUIRE( in.is_open() );
@@ -81,7 +81,7 @@ TEST_CASE( "daemon writePidFile writes valid pid" )
     SECTION( "pid zero means current process" )
     {
         const string path = dir.path() + "/self.pid";
-        REQUIRE( writePidFile( path, 0 ) );
+        REQUIRE( YDaemon::writePidFile( path, 0 ) );
 
         ifstream in( path );
         REQUIRE( in.is_open() );
@@ -93,8 +93,8 @@ TEST_CASE( "daemon writePidFile writes valid pid" )
     SECTION( "overwrite keeps file consistent" )
     {
         const string path = dir.path() + "/over.pid";
-        REQUIRE( writePidFile( path, 111 ) );
-        REQUIRE( writePidFile( path, 222 ) );
+        REQUIRE( YDaemon::writePidFile( path, 111 ) );
+        REQUIRE( YDaemon::writePidFile( path, 222 ) );
 
         ifstream in( path );
         REQUIRE( in.is_open() );
@@ -106,24 +106,24 @@ TEST_CASE( "daemon writePidFile writes valid pid" )
 
 TEST_CASE( "daemon writePidFile failure paths" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_daemon_test_" );
+    yy::YTempDir dir( "/tmp", "yy_daemon_test_" );
     REQUIRE( dir.ok() );
 
     SECTION( "empty path" )
     {
-        CHECK_FALSE( writePidFile( "" ) );
+        CHECK_FALSE( YDaemon::writePidFile( "" ) );
     }
 
     SECTION( "directory does not exist" )
     {
         const string path = dir.path() + "/no_such_dir/a.pid";
-        CHECK_FALSE( writePidFile( path, 42 ) );
+        CHECK_FALSE( YDaemon::writePidFile( path, 42 ) );
     }
 }
 
 TEST_CASE( "daemonize forks a daemon and writes pid file" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_daemon_test_" );
+    yy::YTempDir dir( "/tmp", "yy_daemon_test_" );
     REQUIRE( dir.ok() );
 
     const string pidPath = dir.path() + "/daemon.pid";
@@ -137,10 +137,10 @@ TEST_CASE( "daemonize forks a daemon and writes pid file" )
         // 孙进程从 daemonize 返回后常驻（pause 循环），父进程随后校验
         // pid 文件并 kill 掉它；alarm 兜底防止用例失败时进程泄漏。
         ::alarm( 60 );
-        DaemonOptions opts;
+        YDaemonOptions opts;
         opts.workingDir = dir.path();
         opts.pidFile    = pidPath;
-        if ( !daemonize( opts ) )
+        if ( !YDaemon::daemonize( opts ) )
         {
             _exit( 1 );
         }
@@ -187,7 +187,7 @@ using namespace yy;
 TEST_CASE( "daemonize not supported on windows" )
 {
     // Windows 平台 daemonize 约定返回 false（见头文件 remarks）
-    CHECK_FALSE( daemonize( DaemonOptions{} ) );
+    CHECK_FALSE( YDaemon::daemonize( YDaemonOptions{} ) );
 }
 
 #endif  // !_WIN32

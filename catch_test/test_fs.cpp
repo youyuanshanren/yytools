@@ -15,9 +15,9 @@
 #include <string>
 #include <vector>
 
-#include "yy/datatime.h"
-#include "yy/fs.h"
-#include "yy/os.h"
+#include "yy/YDateTime.h"
+#include "yy/YFs.h"
+#include "yy/YOs.h"
 
 #include "catch.hpp"
 
@@ -27,73 +27,73 @@ TEST_CASE( "fs path tools" )
 {
     SECTION( "pathJoin" )
     {
-        CHECK( fs::pathJoin( "a", "b" ) == "a/b" );
-        CHECK( fs::pathJoin( "/x/", "y" ) == "/x/y" );
-        CHECK( fs::pathJoin( "", "a" ) == "a" );
-        CHECK( fs::pathJoin( "a" ) == "a" );
-        CHECK( fs::pathJoin( std::string( "/tmp" ), "sub", "f.txt" )
+        CHECK( yy::pathJoin( "a", "b" ) == "a/b" );
+        CHECK( yy::pathJoin( "/x/", "y" ) == "/x/y" );
+        CHECK( yy::pathJoin( "", "a" ) == "a" );
+        CHECK( yy::pathJoin( "a" ) == "a" );
+        CHECK( yy::pathJoin( std::string( "/tmp" ), "sub", "f.txt" )
                == "/tmp/sub/f.txt" );
     }
 
     SECTION( "norm" )
     {
-        CHECK( fs::norm( "" ) == "." );
-        CHECK( fs::norm( "." ) == "." );
-        CHECK( fs::norm( "/" ) == "/" );
-        CHECK( fs::norm( "a/./b" ) == "a/b" );
-        CHECK( fs::norm( "a/b/../c" ) == "a/c" );
-        CHECK( fs::norm( "a/b/.." ) == "a" );
-        CHECK( fs::norm( "a/../../b" ) == "../b" );
-        CHECK( fs::norm( "/a/.." ) == "/" );
-        CHECK( fs::norm( "/../a" ) == "/a" );
-        CHECK( fs::norm( "a//b" ) == "a/b" );
+        CHECK( yy::norm( "" ) == "." );
+        CHECK( yy::norm( "." ) == "." );
+        CHECK( yy::norm( "/" ) == "/" );
+        CHECK( yy::norm( "a/./b" ) == "a/b" );
+        CHECK( yy::norm( "a/b/../c" ) == "a/c" );
+        CHECK( yy::norm( "a/b/.." ) == "a" );
+        CHECK( yy::norm( "a/../../b" ) == "../b" );
+        CHECK( yy::norm( "/a/.." ) == "/" );
+        CHECK( yy::norm( "/../a" ) == "/a" );
+        CHECK( yy::norm( "a//b" ) == "a/b" );
     }
 
     SECTION( "basename" )
     {
-        CHECK( fs::basename( "/a/b.txt" ) == "b.txt" );
-        CHECK( fs::basename( "a/" ) == "a" );
-        CHECK( fs::basename( "/" ) == "/" );
-        CHECK( fs::basename( "plain" ) == "plain" );
-        CHECK( fs::basename( fs::pathJoin( "/data", "log", "app.log" ) )
+        CHECK( yy::basename( "/a/b.txt" ) == "b.txt" );
+        CHECK( yy::basename( "a/" ) == "a" );
+        CHECK( yy::basename( "/" ) == "/" );
+        CHECK( yy::basename( "plain" ) == "plain" );
+        CHECK( yy::basename( yy::pathJoin( "/data", "log", "app.log" ) )
                == "app.log" );
     }
 
     SECTION( "dirname" )
     {
-        CHECK( fs::dirname( "/a/b.txt" ) == "/a" );
-        CHECK( fs::dirname( "b.txt" ) == "." );
-        CHECK( fs::dirname( "/" ) == "/" );
-        CHECK( fs::dirname( "/a/" ) == "/" );
-        CHECK( fs::dirname( "dir/f" ) == "dir" );
+        CHECK( yy::dirname( "/a/b.txt" ) == "/a" );
+        CHECK( yy::dirname( "b.txt" ) == "." );
+        CHECK( yy::dirname( "/" ) == "/" );
+        CHECK( yy::dirname( "/a/" ) == "/" );
+        CHECK( yy::dirname( "dir/f" ) == "dir" );
     }
 
     SECTION( "extname" )
     {
-        CHECK( fs::extname( "a.txt" ) == "txt" );
-        CHECK( fs::extname( "a.tar.gz" ) == "gz" );
-        CHECK( fs::extname( ".gitignore" ) == "" );
-        CHECK( fs::extname( "noext" ) == "" );
-        CHECK( fs::extname( "/d/a.TXT" ) == "TXT" );  // 不做大小写转换
+        CHECK( yy::extname( "a.txt" ) == "txt" );
+        CHECK( yy::extname( "a.tar.gz" ) == "gz" );
+        CHECK( yy::extname( ".gitignore" ) == "" );
+        CHECK( yy::extname( "noext" ) == "" );
+        CHECK( yy::extname( "/d/a.TXT" ) == "TXT" );  // 不做大小写转换
     }
 }
 
 TEST_CASE( "fs file five modes" )
 {
-    fs::TempDir td( ".", "yy_test_fs_file_" );
+    yy::YTempDir td( ".", "yy_test_fs_file_" );
     REQUIRE( td.ok() );
-    const std::string p = fs::pathJoin( td.path(), "f.txt" );
+    const std::string p = yy::pathJoin( td.path(), "f.txt" );
 
     SECTION( "w create and r readAll" )
     {
-        fs::file fw;
+        YFile fw;
         CHECK( fw.open( p, 'w' ) == true );
         CHECK( fw.write( "hello" ) == 5 );
         CHECK( fw.write( std::string( " world" ) ) == 6 );
         fw.close();
         CHECK( static_cast<bool>( fw ) == false );
 
-        fs::file fr;
+        YFile fr;
         REQUIRE( fr.open( p, 'r' ) == true );
         CHECK( fr.readAll() == "hello world" );
         CHECK( fr.size() == 11 );
@@ -101,38 +101,38 @@ TEST_CASE( "fs file five modes" )
 
     SECTION( "a append" )
     {
-        fs::file( p, 'w' ).write( "line1\n" );
+        YFile( p, 'w' ).write( "line1\n" );
         {
-            fs::file fa;
+            YFile fa;
             REQUIRE( fa.open( p, 'a' ) == true );
             fa.write( "line2\n" );
         }
-        CHECK( fs::file( p, 'r' ).readAll() == "line1\nline2\n" );
+        CHECK( YFile( p, 'r' ).readAll() == "line1\nline2\n" );
     }
 
     SECTION( "m modify without create" )
     {
-        fs::file( p, 'w' ).write( "abcdef" );
+        YFile( p, 'w' ).write( "abcdef" );
         {
-            fs::file fm;
+            YFile fm;
             REQUIRE( fm.open( p, 'm' ) == true );  // 保留内容
             fm.seek( 2, 'b' );
             fm.write( "XY" );
         }
-        CHECK( fs::file( p, 'r' ).readAll() == "abXYef" );
+        CHECK( YFile( p, 'r' ).readAll() == "abXYef" );
 
-        fs::file fm2;
-        CHECK( fm2.open( fs::pathJoin( td.path(), "missing.bin" ), 'm' )
+        YFile fm2;
+        CHECK( fm2.open( yy::pathJoin( td.path(), "missing.bin" ), 'm' )
                == false );
-        CHECK( fs::exists( fs::pathJoin( td.path(), "missing.bin" ) )
+        CHECK( yy::exists( yy::pathJoin( td.path(), "missing.bin" ) )
                == false );
     }
 
     SECTION( "+ read write truncate create" )
     {
-        fs::file( p, 'w' ).write( "old-content" );
+        YFile( p, 'w' ).write( "old-content" );
         {
-            fs::file fp;
+            YFile fp;
             REQUIRE( fp.open( p, '+' ) == true );  // 截断重建
             fp.write( "new" );
             fp.seek( 0, 'b' );
@@ -140,12 +140,12 @@ TEST_CASE( "fs file five modes" )
             CHECK( fp.read( buf, sizeof( buf ) - 1 ) == 3 );
             CHECK( std::string( buf ) == "new" );
         }
-        CHECK( fs::file( p, 'r' ).readAll() == "new" );
+        CHECK( YFile( p, 'r' ).readAll() == "new" );
     }
 
     SECTION( "seek from end" )
     {
-        fs::file fw;
+        YFile fw;
         REQUIRE( fw.open( p, '+' )
                  == true );  // 'w' 是只写流，写后读需 '+' 模式
         fw.write( "0123456789" );
@@ -158,7 +158,7 @@ TEST_CASE( "fs file five modes" )
 
     SECTION( "invalid mode and empty path" )
     {
-        fs::file f;
+        YFile f;
         CHECK( f.open( p, 'x' ) == false );
         CHECK( f.open( "", 'w' ) == false );
         CHECK( f.readAll().empty() );
@@ -168,16 +168,16 @@ TEST_CASE( "fs file five modes" )
 
 TEST_CASE( "fs dir iteration" )
 {
-    fs::TempDir td( ".", "yy_test_fs_dir_" );
+    yy::YTempDir td( ".", "yy_test_fs_dir_" );
     REQUIRE( td.ok() );
 
-    const std::string sub = fs::pathJoin( td.path(), "sub" );
-    REQUIRE( fs::mkdir( sub ) == true );
-    fs::file( fs::pathJoin( sub, "a.txt" ), 'w' ).write( "a" );
-    fs::file( fs::pathJoin( sub, "b.log" ), 'w' ).write( "b" );
-    REQUIRE( fs::mkdir( fs::pathJoin( sub, "inner" ) ) == true );
+    const std::string sub = yy::pathJoin( td.path(), "sub" );
+    REQUIRE( yy::mkdir( sub ) == true );
+    YFile( yy::pathJoin( sub, "a.txt" ), 'w' ).write( "a" );
+    YFile( yy::pathJoin( sub, "b.log" ), 'w' ).write( "b" );
+    REQUIRE( yy::mkdir( yy::pathJoin( sub, "inner" ) ) == true );
 
-    fs::dir d;
+    YDir d;
     REQUIRE( d.open( sub ) == true );
 
     std::vector<std::string> names;
@@ -209,160 +209,160 @@ TEST_CASE( "fs dir iteration" )
     CHECK( it->name.empty() == false );
     CHECK( ( ++it ) != d.end() );
 
-    fs::dir bad;
-    CHECK( bad.open( fs::pathJoin( sub, "a.txt" ) )
+    YDir bad;
+    CHECK( bad.open( yy::pathJoin( sub, "a.txt" ) )
            == false );  // 是文件不是目录
 }
 
 TEST_CASE( "fs stat functions" )
 {
-    fs::TempDir td( ".", "yy_test_fs_stat_" );
+    yy::YTempDir td( ".", "yy_test_fs_stat_" );
     REQUIRE( td.ok() );
 
-    const std::string f = fs::pathJoin( td.path(), "x.bin" );
-    const std::string d = fs::pathJoin( td.path(), "d" );
-    REQUIRE( fs::mkdir( d ) == true );
+    const std::string f = yy::pathJoin( td.path(), "x.bin" );
+    const std::string d = yy::pathJoin( td.path(), "d" );
+    REQUIRE( yy::mkdir( d ) == true );
     {
-        fs::file fw;
+        YFile fw;
         REQUIRE( fw.open( f, 'w' ) == true );
         fw.write( std::string( 128, 'z' ) );
     }
 
-    CHECK( fs::exists( f ) == true );
-    CHECK( fs::isFile( f ) == true );
-    CHECK( fs::isDir( f ) == false );
-    CHECK( fs::isDir( d ) == true );
-    CHECK( fs::isFile( d ) == false );
-    CHECK( fs::fsize( f ) == 128 );
-    CHECK( fs::mtime( f ) > 0 );
+    CHECK( yy::exists( f ) == true );
+    CHECK( yy::isFile( f ) == true );
+    CHECK( yy::isDir( f ) == false );
+    CHECK( yy::isDir( d ) == true );
+    CHECK( yy::isFile( d ) == false );
+    CHECK( yy::fsize( f ) == 128 );
+    CHECK( yy::mtime( f ) > 0 );
 
-    const fs::StatInfo info = fs::getInfo( f );
+    const fs::StatInfo info = yy::getInfo( f );
     CHECK( info.exist == true );
     CHECK( info.isFile == true );
     CHECK( info.isDir == false );
     CHECK( info.size == 128 );
-    CHECK( info.mtime_sec == fs::mtime( f ) );
+    CHECK( info.mtime_sec == yy::mtime( f ) );
 
-    const std::string missing = fs::pathJoin( td.path(), "none.xyz" );
-    CHECK( fs::exists( missing ) == false );
-    CHECK( fs::isFile( missing ) == false );
-    CHECK( fs::fsize( missing ) == -1 );
-    CHECK( fs::mtime( missing ) == 0 );
-    const fs::StatInfo mi = fs::getInfo( missing );
+    const std::string missing = yy::pathJoin( td.path(), "none.xyz" );
+    CHECK( yy::exists( missing ) == false );
+    CHECK( yy::isFile( missing ) == false );
+    CHECK( yy::fsize( missing ) == -1 );
+    CHECK( yy::mtime( missing ) == 0 );
+    const fs::StatInfo mi = yy::getInfo( missing );
     CHECK( mi.exist == false );
     CHECK( mi.size == 0 );
 }
 
 TEST_CASE( "fs mkdir rmdir removeFile" )
 {
-    fs::TempDir td( ".", "yy_test_fs_mkdir_" );
+    yy::YTempDir td( ".", "yy_test_fs_mkdir_" );
     REQUIRE( td.ok() );
 
-    const std::string d = fs::pathJoin( td.path(), "d1" );
-    CHECK( fs::mkdir( d ) == true );
-    CHECK( fs::mkdir( d ) == true );  // 已存在视为成功
-    CHECK( fs::isDir( d ) == true );
+    const std::string d = yy::pathJoin( td.path(), "d1" );
+    CHECK( yy::mkdir( d ) == true );
+    CHECK( yy::mkdir( d ) == true );  // 已存在视为成功
+    CHECK( yy::isDir( d ) == true );
 
-    CHECK( fs::rmdir( d ) == true );
-    CHECK( fs::exists( d ) == false );
+    CHECK( yy::rmdir( d ) == true );
+    CHECK( yy::exists( d ) == false );
 
     // 非空目录 rmdir 失败
-    const std::string d2 = fs::pathJoin( td.path(), "d2" );
-    fs::mkdir( d2 );
-    fs::file( fs::pathJoin( d2, "x" ), 'w' ).write( "x" );
-    CHECK( fs::rmdir( d2 ) == false );
+    const std::string d2 = yy::pathJoin( td.path(), "d2" );
+    yy::mkdir( d2 );
+    YFile( yy::pathJoin( d2, "x" ), 'w' ).write( "x" );
+    CHECK( yy::rmdir( d2 ) == false );
 
-    CHECK( fs::removeFile( fs::pathJoin( d2, "x" ) ) == true );
-    CHECK( fs::exists( fs::pathJoin( d2, "x" ) ) == false );
+    CHECK( yy::removeFile( yy::pathJoin( d2, "x" ) ) == true );
+    CHECK( yy::exists( yy::pathJoin( d2, "x" ) ) == false );
 }
 
 TEST_CASE( "fs makeDirs and removeTree" )
 {
-    fs::TempDir td( ".", "yy_test_fs_tree_" );
+    yy::YTempDir td( ".", "yy_test_fs_tree_" );
     REQUIRE( td.ok() );
 
-    const std::string deep = fs::pathJoin( td.path(), "l1", "l2", "l3" );
-    CHECK( fs::makeDirs( deep ) == true );
-    CHECK( fs::isDir( deep ) == true );
-    CHECK( fs::makeDirs( deep ) == true );  // 幂等
+    const std::string deep = yy::pathJoin( td.path(), "l1", "l2", "l3" );
+    CHECK( yy::makeDirs( deep ) == true );
+    CHECK( yy::isDir( deep ) == true );
+    CHECK( yy::makeDirs( deep ) == true );  // 幂等
 
     // 嵌套文件与目录
-    fs::file( fs::pathJoin( deep, "f1" ), 'w' ).write( "1" );
-    const std::string sub = fs::pathJoin( td.path(), "l1", "l2", "other" );
-    CHECK( fs::makeDirs( sub ) == true );
-    fs::file( fs::pathJoin( sub, "f2" ), 'w' ).write( "2" );
+    YFile( yy::pathJoin( deep, "f1" ), 'w' ).write( "1" );
+    const std::string sub = yy::pathJoin( td.path(), "l1", "l2", "other" );
+    CHECK( yy::makeDirs( sub ) == true );
+    YFile( yy::pathJoin( sub, "f2" ), 'w' ).write( "2" );
 
-    CHECK( fs::removeTree( fs::pathJoin( td.path(), "l1" ) ) == true );
-    CHECK( fs::exists( fs::pathJoin( td.path(), "l1" ) ) == false );
-    CHECK( fs::removeTree( fs::pathJoin( td.path(), "nothing" ) ) == false );
+    CHECK( yy::removeTree( yy::pathJoin( td.path(), "l1" ) ) == true );
+    CHECK( yy::exists( yy::pathJoin( td.path(), "l1" ) ) == false );
+    CHECK( yy::removeTree( yy::pathJoin( td.path(), "nothing" ) ) == false );
 }
 
 TEST_CASE( "fs mv and copyFile" )
 {
-    fs::TempDir td( ".", "yy_test_fs_mv_" );
+    yy::YTempDir td( ".", "yy_test_fs_mv_" );
     REQUIRE( td.ok() );
 
     SECTION( "mv file rename and overwrite" )
     {
-        const std::string a = fs::pathJoin( td.path(), "a.txt" );
-        const std::string b = fs::pathJoin( td.path(), "b.txt" );
-        fs::file( a, 'w' ).write( "AAA" );
-        fs::file( b, 'w' ).write( "BBB" );
+        const std::string a = yy::pathJoin( td.path(), "a.txt" );
+        const std::string b = yy::pathJoin( td.path(), "b.txt" );
+        YFile( a, 'w' ).write( "AAA" );
+        YFile( b, 'w' ).write( "BBB" );
 
-        CHECK( fs::mv( a, b ) == true );  // rename 覆盖已有目标
-        CHECK( fs::exists( a ) == false );
-        CHECK( fs::file( b, 'r' ).readAll() == "AAA" );
+        CHECK( yy::mv( a, b ) == true );  // rename 覆盖已有目标
+        CHECK( yy::exists( a ) == false );
+        CHECK( YFile( b, 'r' ).readAll() == "AAA" );
     }
 
     SECTION( "mv dir" )
     {
-        const std::string d1 = fs::pathJoin( td.path(), "d1" );
-        const std::string d2 = fs::pathJoin( td.path(), "d2" );
-        REQUIRE( fs::makeDirs( fs::pathJoin( d1, "inner" ) ) == true );
-        fs::file( fs::pathJoin( d1, "inner", "x" ), 'w' ).write( "x" );
-        CHECK( fs::mv( d1, d2 ) == true );
-        CHECK( fs::file( fs::pathJoin( d2, "inner", "x" ), 'r' ).readAll()
+        const std::string d1 = yy::pathJoin( td.path(), "d1" );
+        const std::string d2 = yy::pathJoin( td.path(), "d2" );
+        REQUIRE( yy::makeDirs( yy::pathJoin( d1, "inner" ) ) == true );
+        YFile( yy::pathJoin( d1, "inner", "x" ), 'w' ).write( "x" );
+        CHECK( yy::mv( d1, d2 ) == true );
+        CHECK( YFile( yy::pathJoin( d2, "inner", "x" ), 'r' ).readAll()
                == "x" );
     }
 
     SECTION( "copyFile" )
     {
-        const std::string s = fs::pathJoin( td.path(), "s.bin" );
-        const std::string t = fs::pathJoin( td.path(), "t.bin" );
+        const std::string s = yy::pathJoin( td.path(), "s.bin" );
+        const std::string t = yy::pathJoin( td.path(), "t.bin" );
         std::string big( 300 * 1024, 'k' );  // 大于缓冲区，测多轮拷贝
         {
-            fs::file fw;
+            YFile fw;
             REQUIRE( fw.open( s, 'w' ) == true );
             fw.write( big );
         }
-        CHECK( fs::copyFile( s, t ) == true );
-        CHECK( fs::fsize( t ) == TO_LLONG( big.size() ) );
-        CHECK( fs::copyFile( fs::pathJoin( td.path(), "no_src" ), t )
+        CHECK( yy::copyFile( s, t ) == true );
+        CHECK( yy::fsize( t ) == TO_LLONG( big.size() ) );
+        CHECK( yy::copyFile( yy::pathJoin( td.path(), "no_src" ), t )
                == false );
     }
 }
 
 TEST_CASE( "fs symlink" )
 {
-    fs::TempDir td( ".", "yy_test_fs_link_" );
+    yy::YTempDir td( ".", "yy_test_fs_link_" );
     REQUIRE( td.ok() );
 
     // 相对 target 以链接所在目录为基准解析（POSIX 语义），
-    // 测试与 TempDir 同目录，需用绝对路径避免悬空链接
-    const std::string base   = fs::pathJoin( os::cwd(), td.path() );
-    const std::string target = fs::pathJoin( base, "real.txt" );
-    const std::string link   = fs::pathJoin( base, "link.txt" );
-    fs::file( target, 'w' ).write( "target-content" );
+    // 测试与 YTempDir 同目录，需用绝对路径避免悬空链接
+    const std::string base   = yy::pathJoin( YOs::cwd(), td.path() );
+    const std::string target = yy::pathJoin( base, "real.txt" );
+    const std::string link   = yy::pathJoin( base, "link.txt" );
+    YFile( target, 'w' ).write( "target-content" );
 
     // Windows 无管理员/开发者模式权限时创建失败，动态跳过断言
-    if ( fs::symlink( target, link ) )
+    if ( yy::symlink( target, link ) )
     {
-        CHECK( fs::exists( link ) == true );
-        CHECK( fs::file( link, 'r' ).readAll() == "target-content" );
+        CHECK( yy::exists( link ) == true );
+        CHECK( YFile( link, 'r' ).readAll() == "target-content" );
         // 删除链接不影响目标
-        CHECK( fs::removeFile( link ) == true );
-        CHECK( fs::exists( link ) == false );
-        CHECK( fs::exists( target ) == true );
+        CHECK( yy::removeFile( link ) == true );
+        CHECK( yy::exists( link ) == false );
+        CHECK( yy::exists( target ) == true );
     }
     else
     {
@@ -372,89 +372,89 @@ TEST_CASE( "fs symlink" )
 
 TEST_CASE( "fs temp file and dir" )
 {
-    fs::TempDir base( ".", "yy_test_fs_tmp_" );
+    yy::YTempDir base( ".", "yy_test_fs_tmp_" );
     REQUIRE( base.ok() );
 
     SECTION( "tempFile unique" )
     {
-        const std::string t1 = fs::tempFile( base.path(), "tf_" );
-        const std::string t2 = fs::tempFile( base.path(), "tf_" );
+        const std::string t1 = yy::tempFile( base.path(), "tf_" );
+        const std::string t2 = yy::tempFile( base.path(), "tf_" );
         CHECK( t1.empty() == false );
         CHECK( t2.empty() == false );
         CHECK( t1 != t2 );
-        CHECK( fs::isFile( t1 ) == true );  // 已创建且句柄已关闭
-        CHECK( fs::isFile( t2 ) == true );
-        CHECK( fs::basename( t1 ).find( "tf_" ) == 0 );
-        fs::removeFile( t1 );
-        fs::removeFile( t2 );
+        CHECK( yy::isFile( t1 ) == true );  // 已创建且句柄已关闭
+        CHECK( yy::isFile( t2 ) == true );
+        CHECK( yy::basename( t1 ).find( "tf_" ) == 0 );
+        yy::removeFile( t1 );
+        yy::removeFile( t2 );
     }
 
     SECTION( "tempDir unique" )
     {
-        const std::string d1 = fs::tempDir( base.path(), "td_" );
-        const std::string d2 = fs::tempDir( base.path(), "td_" );
+        const std::string d1 = yy::tempDir( base.path(), "td_" );
+        const std::string d2 = yy::tempDir( base.path(), "td_" );
         CHECK( d1.empty() == false );
         CHECK( d2.empty() == false );
         CHECK( d1 != d2 );
-        CHECK( fs::isDir( d1 ) == true );
-        CHECK( fs::isDir( d2 ) == true );
-        fs::removeTree( d1 );
-        fs::removeTree( d2 );
+        CHECK( yy::isDir( d1 ) == true );
+        CHECK( yy::isDir( d2 ) == true );
+        yy::removeTree( d1 );
+        yy::removeTree( d2 );
     }
 
-    SECTION( "TempDir RAII recursive cleanup" )
+    SECTION( "YTempDir RAII recursive cleanup" )
     {
         std::string inner;
         {
-            fs::TempDir td( base.path(), "raii_" );
+            yy::YTempDir td( base.path(), "raii_" );
             REQUIRE( td.ok() );
             inner = td.path();
-            REQUIRE( fs::makeDirs( fs::pathJoin( inner, "a", "b" ) ) == true );
-            fs::file( fs::pathJoin( inner, "a", "b", "keep" ), 'w' )
+            REQUIRE( yy::makeDirs( yy::pathJoin( inner, "a", "b" ) ) == true );
+            YFile( yy::pathJoin( inner, "a", "b", "keep" ), 'w' )
                 .write( "k" );
         }  // 析构 removeTree
-        CHECK( fs::exists( inner ) == false );
+        CHECK( yy::exists( inner ) == false );
     }
 
-    SECTION( "TempFile RAII cleanup" )
+    SECTION( "YTempFile RAII cleanup" )
     {
         std::string f;
         {
-            fs::TempFile tf( base.path(), "raii_" );
+            yy::YTempFile tf( base.path(), "raii_" );
             REQUIRE( tf.ok() );
             f = tf.path();
-            CHECK( fs::isFile( f ) == true );
+            CHECK( yy::isFile( f ) == true );
         }  // 析构删除
-        CHECK( fs::exists( f ) == false );
+        CHECK( yy::exists( f ) == false );
     }
 }
 
 TEST_CASE( "os module" )
 {
-    CHECK( os::pid() > 0 );
-    CHECK( os::cpunum() > 0 );
-    CHECK( os::pagesize() > 0 );
-    CHECK( os::cwd().empty() == false );
-    CHECK( os::homedir().empty() == false );
-    CHECK( os::exename().empty() == false );
-    CHECK( os::exepath().find( os::exename() ) != std::string::npos );
-    CHECK( os::exedir().empty() == false );
+    CHECK( YOs::pid() > 0 );
+    CHECK( YOs::cpunum() > 0 );
+    CHECK( YOs::pagesize() > 0 );
+    CHECK( YOs::cwd().empty() == false );
+    CHECK( YOs::homedir().empty() == false );
+    CHECK( YOs::exename().empty() == false );
+    CHECK( YOs::exepath().find( YOs::exename() ) != std::string::npos );
+    CHECK( YOs::exedir().empty() == false );
 
     SECTION( "env" )
     {
-        CHECK( os::envSet( "YY_TEST_ENV", "hello42" ) == true );
-        CHECK( os::envGet( "YY_TEST_ENV" ) == "hello42" );
-        CHECK( os::envDel( "YY_TEST_ENV" ) == true );
-        CHECK( os::envGet( "YY_TEST_ENV" ).empty() == true );
-        CHECK( os::envGet( "" ).empty() == true );
+        CHECK( YOs::envSet( "YY_TEST_ENV", "hello42" ) == true );
+        CHECK( YOs::envGet( "YY_TEST_ENV" ) == "hello42" );
+        CHECK( YOs::envDel( "YY_TEST_ENV" ) == true );
+        CHECK( YOs::envGet( "YY_TEST_ENV" ).empty() == true );
+        CHECK( YOs::envGet( "" ).empty() == true );
     }
 
     SECTION( "sleepMs" )
     {
-        const int64_t t0 = yy::getMilliSecondsCount();
-        os::sleepMs( 30 );
-        CHECK( yy::getMilliSecondsCount() - t0 >= 25 );
-        os::sleepMs( 0 );
-        os::sleepMs( -1 );  // 无副作用
+        const int64_t t0 = YDateTime::getMilliSecondsCount();
+        YOs::sleepMs( 30 );
+        CHECK( YDateTime::getMilliSecondsCount() - t0 >= 25 );
+        YOs::sleepMs( 0 );
+        YOs::sleepMs( -1 );  // 无副作用
     }
 }

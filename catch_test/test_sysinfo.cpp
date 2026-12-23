@@ -14,8 +14,8 @@
 #include <string>
 #include <sys/stat.h>
 
-#include "yy/fs.h"
-#include "yy/sys_info.h"
+#include "yy/YFs.h"
+#include "yy/YSysInfo.h"
 
 #include "catch.hpp"
 
@@ -24,8 +24,8 @@ using namespace yy;
 
 TEST_CASE( "sysinfo kernel and product type" )
 {
-    const string kernelType  = SysInfo::kernelType();
-    const string productType = SysInfo::productType();
+    const string kernelType  = YSysInfo::kernelType();
+    const string productType = YSysInfo::productType();
 
     SECTION( "kernel type is valid" )
     {
@@ -58,19 +58,19 @@ TEST_CASE( "sysinfo version strings" )
 {
     SECTION( "kernel version is a non empty string" )
     {
-        const string v = SysInfo::kernelVersion();
+        const string v = YSysInfo::kernelVersion();
         CHECK( v.empty() == false );
     }
 
     SECTION( "product version is a non empty string" )
     {
-        const string v = SysInfo::productVersion();
+        const string v = YSysInfo::productVersion();
         CHECK( v.empty() == false );
     }
 
     SECTION( "pretty product name is a non empty string" )
     {
-        const string v = SysInfo::prettyProductName();
+        const string v = YSysInfo::prettyProductName();
         CHECK( v.empty() == false );
     }
 }
@@ -79,14 +79,14 @@ TEST_CASE( "sysinfo machine identity" )
 {
     SECTION( "host name is available" )
     {
-        const string v = SysInfo::hostName();
+        const string v = YSysInfo::hostName();
         CHECK( v.empty() == false );
     }
 
     SECTION( "machine unique id is stable across calls" )
     {
-        const string a = SysInfo::machineUniqueId();
-        const string b = SysInfo::machineUniqueId();
+        const string a = YSysInfo::machineUniqueId();
+        const string b = YSysInfo::machineUniqueId();
         CHECK( a == b );
         // 受限环境（容器 / Android）可能取不到，此时不做硬性要求
         if ( !a.empty() )
@@ -100,22 +100,22 @@ TEST_CASE( "sysinfo architecture and abi" )
 {
     SECTION( "cpu architecture is recognised" )
     {
-        const string arch = SysInfo::currentCpuArchitecture();
+        const string arch = YSysInfo::currentCpuArchitecture();
         CHECK( arch.empty() == false );
         CHECK( arch != "unknown" );
     }
 
     SECTION( "build abi is recognised" )
     {
-        const string abi = SysInfo::buildAbi();
+        const string abi = YSysInfo::buildAbi();
         CHECK( abi.empty() == false );
         CHECK( abi != "unknown" );
     }
 
     SECTION( "architecture is consistent with the abi" )
     {
-        const string arch = SysInfo::currentCpuArchitecture();
-        const string abi  = SysInfo::buildAbi();
+        const string arch = YSysInfo::currentCpuArchitecture();
+        const string abi  = YSysInfo::buildAbi();
         if ( arch == "arm64" )
         {
             CHECK( ( abi == "linux-gnu" || abi == "linux-android" || abi == "qnx-nto" ) );
@@ -125,8 +125,7 @@ TEST_CASE( "sysinfo architecture and abi" )
 
 TEST_CASE( "sysinfo memory info" )
 {
-    using namespace yy::os;
-    const MemInfo mem = os::memInfo();
+    const YSysInfo::MemInfo mem = YSysInfo::memInfo();
 
     SECTION( "total bytes is positive" )
     {
@@ -146,10 +145,9 @@ TEST_CASE( "sysinfo memory info" )
 
 TEST_CASE( "sysinfo disk free" )
 {
-    using namespace yy::os;
     SECTION( "current working directory" )
     {
-        const DiskSpace disk = os::diskFree( "." );
+        const YSysInfo::DiskSpace disk = YSysInfo::diskFree( "." );
         CHECK( disk.totalBytes > 0 );
         CHECK( disk.freeBytes > 0 );
         CHECK( disk.totalBytes >= disk.freeBytes );
@@ -159,9 +157,9 @@ TEST_CASE( "sysinfo disk free" )
 
     SECTION( "temp directory" )
     {
-        yy::fs::TempDir dir( "/tmp", "yy_sysinfo_test_" );
+        yy::YTempDir dir( "/tmp", "yy_sysinfo_test_" );
         REQUIRE( dir.ok() );
-        const DiskSpace disk = os::diskFree( dir.path() );
+        const YSysInfo::DiskSpace disk = YSysInfo::diskFree( dir.path() );
         CHECK( disk.totalBytes > 0 );
         CHECK( disk.freeBytes > 0 );
         CHECK( disk.totalBytes >= disk.freeBytes );
@@ -170,14 +168,14 @@ TEST_CASE( "sysinfo disk free" )
 
 TEST_CASE( "sysinfo standard paths" )
 {
-    // StdPath 枚举：ConfigDir / DataDir / CacheDir / RuntimeDir / HomeDir。
+    // YStdPath 枚举：ConfigDir / DataDir / CacheDir / RuntimeDir / HomeDir。
     // Linux 下各目录来自 XDG 环境变量或家目录回退，均应返回非空路径；
     // HomeDir 指向用户主目录，目录应真实存在。
-    const string config  = os::stdPath( os::StdPath::ConfigDir );
-    const string data    = os::stdPath( os::StdPath::DataDir );
-    const string cache   = os::stdPath( os::StdPath::CacheDir );
-    const string runtime = os::stdPath( os::StdPath::RuntimeDir );
-    const string home    = os::stdPath( os::StdPath::HomeDir );
+    const string config  = YSysInfo::stdPath( YSysInfo::YStdPath::ConfigDir );
+    const string data    = YSysInfo::stdPath( YSysInfo::YStdPath::DataDir );
+    const string cache   = YSysInfo::stdPath( YSysInfo::YStdPath::CacheDir );
+    const string runtime = YSysInfo::stdPath( YSysInfo::YStdPath::RuntimeDir );
+    const string home    = YSysInfo::stdPath( YSysInfo::YStdPath::HomeDir );
 
     CHECK( config.empty() == false );
     CHECK( data.empty() == false );
@@ -196,6 +194,12 @@ TEST_CASE( "sysinfo standard paths" )
 
     SECTION( "home dir exists" )
     {
+#ifdef __ANDROID__
+        // Android：HomeDir = /data/local/tmp/yytools_<exename>，adb push
+        // 的二进制在 test/ 子目录，该基准目录默认不存在——先补建
+        // 再验证 stat语义
+        REQUIRE( yy::makeDirs( home ) );
+#endif
         struct stat st;
         CHECK( ::stat( home.c_str(), &st ) == 0 );
         CHECK( S_ISDIR( st.st_mode ) );

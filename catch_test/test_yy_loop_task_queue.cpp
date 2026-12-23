@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::LoopTaskQueue 循环任务队列测试
+ * @brief   yy::YLoopTaskQueue 循环任务队列测试
  * @file    test_yy_loop_task_queue.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -19,7 +19,7 @@
 #include <thread>
 #include <vector>
 
-#include "yy/loop_task_queue.h"
+#include "yy/YLoopTaskQueue.h"
 
 #define DEFINE_MOD_NAME "test_loop_task_queue"
 #include "catch.hpp"
@@ -46,7 +46,7 @@ static bool waitUntil( Pred pred, std::chrono::milliseconds timeout = 5000ms )
 // 1. 基本周期执行：intervalms=0 每圈执行；stop 后计数不再增长
 TEST_CASE( "loop_task_queue basic periodic" )
 {
-    LoopTaskQueue queue;
+    YLoopTaskQueue queue;
     std::atomic<int> count { 0 };
     auto id = queue.addTask( [ & ] { count.fetch_add( 1 ); } );
     REQUIRE( id != 0 );
@@ -66,7 +66,7 @@ TEST_CASE( "loop_task_queue basic periodic" )
 // 2. 每任务独立间隔：快任务执行次数显著多于慢任务
 TEST_CASE( "loop_task_queue per task interval" )
 {
-    LoopTaskQueue queue;
+    YLoopTaskQueue queue;
     std::atomic<int> fast { 0 };
     std::atomic<int> slow { 0 };
     queue.addTask( [ & ] { fast.fetch_add( 1 ); }, 20 );
@@ -84,7 +84,7 @@ TEST_CASE( "loop_task_queue per task interval" )
 // 3. 动态移除：removeTask / taskCount / 不存在的 id
 TEST_CASE( "loop_task_queue remove task" )
 {
-    LoopTaskQueue queue;
+    YLoopTaskQueue queue;
     std::atomic<int> c1 { 0 };
     std::atomic<int> c2 { 0 };
     auto id1 = queue.addTask( [ & ] { c1.fetch_add( 1 ); } );
@@ -110,7 +110,7 @@ TEST_CASE( "loop_task_queue remove task" )
 // 4. 异常隔离：抛异常任务不影响其他任务，errors 计数
 TEST_CASE( "loop_task_queue exception isolation" )
 {
-    LoopTaskQueue queue;
+    YLoopTaskQueue queue;
     std::atomic<int> good { 0 };
     queue.addTask( [] { throw std::runtime_error( "boom" ); } );
     queue.addTask( [ & ] { good.fetch_add( 1 ); } );
@@ -125,7 +125,7 @@ TEST_CASE( "loop_task_queue exception isolation" )
 // 5. 运行中多线程并发增删：无崩溃、最终状态一致
 TEST_CASE( "loop_task_queue concurrent add remove" )
 {
-    LoopTaskQueue queue;
+    YLoopTaskQueue queue;
     std::atomic<int> executed { 0 };
     queue.start();
 
@@ -169,7 +169,7 @@ TEST_CASE( "loop_task_queue concurrent add remove" )
 // 6. 回调内自删除：恰好执行一次
 TEST_CASE( "loop_task_queue self remove" )
 {
-    LoopTaskQueue queue;
+    YLoopTaskQueue queue;
     std::atomic<int> count { 0 };
     std::uint64_t id = 0;
     id               = queue.addTask(
@@ -189,7 +189,7 @@ TEST_CASE( "loop_task_queue self remove" )
 // 7. stop 等待当前任务完成、幂等、stop 后可重启
 TEST_CASE( "loop_task_queue stop and restart" )
 {
-    LoopTaskQueue queue;
+    YLoopTaskQueue queue;
     std::atomic<bool> started { false };
     std::atomic<bool> finished { false };
     std::atomic<int> count { 0 };
@@ -219,7 +219,7 @@ TEST_CASE( "loop_task_queue pre register and auto stop" )
 {
     std::atomic<int> count { 0 };
     {
-        LoopTaskQueue queue;
+        YLoopTaskQueue queue;
         queue.addTask( [ & ] { count.fetch_add( 1 ); }, 5 );
         REQUIRE( !queue.isRunning() );
         std::this_thread::sleep_for( 20ms );

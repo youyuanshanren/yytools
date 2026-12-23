@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::detail::FramePool / yy::Frame 核心语义测试
+ * @brief   yy::detail::YFramePool / yy::Frame 核心语义测试
  * @file    test_yy_frame_pool.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -25,7 +25,7 @@
 #include <thread>
 #include <vector>
 
-#include "yy/frame_pool.h"
+#include "yy/YFramePool.h"
 
 #define DEFINE_MOD_NAME "test_frame_pool"
 #include "catch.hpp"
@@ -111,7 +111,7 @@ struct Locked
 
 TEST_CASE( "frame pool slot reuse" )
 {
-    auto pool = std::make_shared<detail::FramePool<Image>>( 4 );
+    auto pool = std::make_shared<detail::YFramePool<Image>>( 4 );
 
     std::vector<std::shared_ptr<Image>> keep;
     std::vector<Image*> first;
@@ -145,7 +145,7 @@ TEST_CASE( "frame pool slot reuse" )
 
 TEST_CASE( "frame pool keeps inner buffer" )
 {
-    auto pool        = std::make_shared<detail::FramePool<Image>>( 2 );
+    auto pool        = std::make_shared<detail::YFramePool<Image>>( 2 );
     const int* data0 = nullptr;
     {
         auto f = pool->acquire();
@@ -166,7 +166,7 @@ TEST_CASE( "frame pool keeps inner buffer" )
 
 TEST_CASE( "frame pool falls back to heap when exhausted" )
 {
-    auto pool = std::make_shared<detail::FramePool<Image>>( 2 );
+    auto pool = std::make_shared<detail::YFramePool<Image>>( 2 );
     std::vector<std::shared_ptr<Image>> keep;
     for ( int i = 0; i < 5; ++i )
     {
@@ -190,7 +190,7 @@ TEST_CASE( "frame pool falls back to heap when exhausted" )
 
 TEST_CASE( "frame pool reconstructs non-assignable type" )
 {
-    auto pool = std::make_shared<detail::FramePool<Locked>>( 2 );
+    auto pool = std::make_shared<detail::YFramePool<Locked>>( 2 );
     // PoolPolicy 走「析构 + 重建」路径：kReuse=false
     REQUIRE_FALSE( detail::PoolPolicy<Locked>::kReuse );
     std::vector<std::shared_ptr<Locked>> keep;
@@ -205,7 +205,7 @@ TEST_CASE( "frame pool reconstructs non-assignable type" )
 
 TEST_CASE( "frame pool threaded acquire release" )
 {
-    auto pool = std::make_shared<detail::FramePool<Image>>( 16 );
+    auto pool = std::make_shared<detail::YFramePool<Image>>( 16 );
     std::vector<std::thread> ts;
     for ( int t = 0; t < 8; ++t )
     {
@@ -236,7 +236,7 @@ TEST_CASE( "frame pool threaded acquire release" )
 // 以下两个用例依赖替换全局 operator new 来计数，sanitizer 构建下不参与编译
 TEST_CASE( "frame handle is allocation free at steady state" )
 {
-    auto pool = std::make_shared<detail::FramePool<Image>>( 8 );
+    auto pool = std::make_shared<detail::YFramePool<Image>>( 8 );
     // 预热：把槽位建出来
     {
         std::vector<Frame<Image>> warm;
@@ -272,7 +272,7 @@ TEST_CASE( "frame handle is allocation free at steady state" )
 
 TEST_CASE( "shared frame only allocates control block" )
 {
-    auto pool = std::make_shared<detail::FramePool<Image>>( 8 );
+    auto pool = std::make_shared<detail::YFramePool<Image>>( 8 );
     {
         auto warm = pool->acquire();
     }
@@ -301,7 +301,7 @@ TEST_CASE( "frame outlives pool owner" )
 {
     Frame<Image> held;
     {
-        auto pool           = std::make_shared<detail::FramePool<Image>>( 2 );
+        auto pool           = std::make_shared<detail::YFramePool<Image>>( 2 );
         held                = pool->acquireFrame();
         held.writable().tag = 7;
         held.writable().buf.resize( 16 );
@@ -316,7 +316,7 @@ TEST_CASE( "frame outlives pool owner" )
 
 TEST_CASE( "frame toShared keeps slot alive" )
 {
-    auto pool         = std::make_shared<detail::FramePool<Image>>( 2 );
+    auto pool         = std::make_shared<detail::YFramePool<Image>>( 2 );
     const Image* seen = nullptr;
     {
         auto f           = pool->acquireFrame();
@@ -333,7 +333,7 @@ TEST_CASE( "frame toShared keeps slot alive" )
 
 TEST_CASE( "frame handle grows pool beyond capacity" )
 {
-    auto pool = std::make_shared<detail::FramePool<Image>>( 2 );
+    auto pool = std::make_shared<detail::YFramePool<Image>>( 2 );
     std::vector<Frame<Image>> held;
     for ( int i = 0; i < 5; ++i )
     {

@@ -15,7 +15,7 @@
 #include <map>
 #include <string>
 
-#include "yy/debug_log.h"
+#include "yy/YDebugLog.h"
 #include "yy/global_macro.h"
 
 using LogFileList = std::multimap<int64_t, std::string>;

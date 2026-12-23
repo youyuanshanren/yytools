@@ -17,7 +17,7 @@
 
 #include "catch.hpp"
 
-#include "yy/flag.h"
+#include "yy/YFlag.h"
 
 namespace {
 

@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::LruCache / yy::TtlCache 使用演示
+ * @brief   yy::YLruCache / yy::YTtlCache 使用演示
  * @file    demo_cache.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -21,7 +21,7 @@
 #include <thread>
 #include <vector>
 
-#include "yy/cache.h"
+#include "yy/YCache.h"
 
 int yyDemoCacheMain();
 
@@ -61,7 +61,7 @@ int yyDemoCacheMain()
     bool ok = true;
 
     // ---------------- LRU ----------------
-    yy::LruCache<std::string, int> cache( 3 );
+    yy::YLruCache<std::string, int> cache( 3 );
     cache.put( "A", 1 );
     cache.put( "B", 2 );
     cache.put( "C", 3 );
@@ -110,7 +110,7 @@ int yyDemoCacheMain()
     }
 
     // ---------------- TTL ----------------
-    yy::TtlCache<std::string, int> ttl( std::chrono::milliseconds( 150 ) );
+    yy::YTtlCache<std::string, int> ttl( std::chrono::milliseconds( 150 ) );
     ttl.put( "k1", 10 );
     ttl.put( "k2", 20 );
 

@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::TomlSettings 单测：读写、类型、语法错误带行号、save/load 往返
+ * @brief   yy::YTomlSettings 单测：读写、类型、语法错误带行号、save/load 往返
  * @file    test_toml_settings.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -14,8 +14,8 @@
 #include <cstdio>
 #include <string>
 
-#include "yy/fs.h"
-#include "yy/toml_settings.h"
+#include "yy/YFs.h"
+#include "yy/YTomlSettings.h"
 
 #include "catch.hpp"
 
@@ -23,7 +23,7 @@ using namespace yy;
 
 TEST_CASE( "toml settings basic test" )
 {
-    TomlSettings s;
+    YTomlSettings s;
 
     // 类型化写入
     s.setString( "network.addr", "0.0.0.0" );
@@ -73,7 +73,7 @@ ratio = 0.5
 )toml";
 
     // 用 RAII 临时目录隔离
-    fs::TempDir dir( "", "yy_toml_test_" );
+    yy::YTempDir dir( "", "yy_toml_test_" );
     REQUIRE_FALSE( dir.path().empty() );
     const std::string path = dir.path() + "/test.toml";
     {
@@ -83,7 +83,7 @@ ratio = 0.5
         std::fclose( f );
     }
 
-    TomlSettings s( path );
+    YTomlSettings s( path );
     CHECK( s.path() == path );
     CHECK( s.getInt( "top" ) == 123 );
     CHECK( s.getString( "network.addr" ) == "127.0.0.1" );
@@ -101,24 +101,24 @@ ratio = 0.5
         std::fclose( f );
     }
     std::string err;
-    TomlSettings s2;
+    YTomlSettings s2;
     REQUIRE_FALSE( s2.load( bad_path, &err ) );
     CHECK_FALSE( err.empty() );
     CHECK( err.find( "line" ) != std::string::npos );
 
     // 文件不存在
-    TomlSettings s3;
+    YTomlSettings s3;
     REQUIRE_FALSE( s3.load( dir.path() + "/nope.toml", &err ) );
     CHECK_FALSE( err.empty() );
 }
 
 TEST_CASE( "toml settings save load roundtrip" )
 {
-    fs::TempDir dir( "", "yy_toml_save_" );
+    yy::YTempDir dir( "", "yy_toml_save_" );
     const std::string path = dir.path() + "/save.toml";
     {
-        // 构造时即绑定 path（与 IniSettings 语义一致）
-        TomlSettings s( path );
+        // 构造时即绑定 path（与 YIniSettings 语义一致）
+        YTomlSettings s( path );
         s.setString( "user.name", "wang" );
         s.setInt( "user.age", 42 );
         s.setBool( "user.admin", true );
@@ -126,7 +126,7 @@ TEST_CASE( "toml settings save load roundtrip" )
         std::string err;
         REQUIRE( s.save( &err ) );
     }
-    TomlSettings s;
+    YTomlSettings s;
     std::string err;
     REQUIRE( s.load( path, &err ) );
     CHECK( s.getString( "user.name" ) == "wang" );

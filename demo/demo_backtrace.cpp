@@ -2,9 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::backtrace 使用演示：在嵌套调用中手动打印调用栈
- *          （崩溃时自动打印调用栈的能力由 CrashExit 内部集成，见
- *          libyytools/src/crash_exit.cpp，此处仅演示公开 API）
+ * @brief   调用栈采集与打印演示
  * @file    demo_backtrace.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -13,33 +11,45 @@
  * @remarks
  ************************************************************************/
 #include <cstdio>
+#include <iostream>
 #include <string>
 
-#include "yy/backtrace.h"
+#include "yy/YBacktrace.h"
 
-static void levelC()
+using namespace yy;
+
+namespace {
+
+std::string level3()
 {
-    std::printf( "---- 手动调用 yy::printBacktrace(stdout, 1) ----\n" );
-    // skip=1 去掉 printBacktrace 自身这一帧
-    yy::printBacktrace( stdout, 1 );
+    return YBacktrace::backtraceString( 1, 32 );
 }
 
-static void levelB()
+std::string level2()
 {
-    levelC();
+    return level3();
 }
 
-static void levelA()
-{
-    levelB();
-}
+}  // namespace
 
 int main()
 {
-    levelA();
+    std::cout << "=== YBacktrace demo ===" << std::endl;
 
-    std::printf( "\n---- 也可以拿到字符串自行处理（取前 4 帧）----\n" );
-    std::string trace = yy::backtraceString( 1, 4 );
-    std::fputs( trace.c_str(), stdout );
+    // 手动打印调用栈
+    std::cout << "  backtraceString(skip=1):" << std::endl;
+    std::string trace = YBacktrace::backtraceString( 1, 32 );
+    std::cout << trace << std::endl;
+
+    // 通过嵌套调用打印
+    std::cout << "  backtraceString via nested call:" << std::endl;
+    std::string trace2 = level2();
+    std::cout << trace2 << std::endl;
+
+    // 打印到 stderr
+    std::cout << "  printBacktrace(stderr):" << std::endl;
+    YBacktrace::printBacktrace( stderr, 1, 16 );
+
+    std::cout << "=== demo completed ===" << std::endl;
     return 0;
 }

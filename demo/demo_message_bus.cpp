@@ -13,7 +13,7 @@
  ************************************************************************/
 
 /************************************************************************
- * @brief   yy::MessageBus 进程内消息总线示例
+ * @brief   yy::YMessageBus 进程内消息总线示例
  * **********************************************************************
  * @remarks
  * 演示：基本发布/订阅、零拷贝扇出、回调内重入发布（ping-pong）、
@@ -34,8 +34,8 @@
 #include <thread>
 #include <vector>
 
-#include "yy/library_guard.h"
-#include "yy/message_bus.h"
+#include "yy/YLibraryGuard.h"
+#include "yy/YMessageBus.h"
 
 // 定长算法帧：每帧大小固定，带 reset() -> 回收时就地清空，内部容器 capacity
 // 保留
@@ -53,7 +53,7 @@ struct FrameData
     }
 };
 
-static void printPoolStats( yy::MessageBus& bus, const char* tag )
+static void printPoolStats( yy::YMessageBus& bus, const char* tag )
 {
     auto ps = bus.poolStats<FrameData>();
     std::cout << "  [" << tag << "] FrameData pool: capacity=" << ps.capacity
@@ -142,12 +142,12 @@ void operator delete[]( void* p, std::size_t ) noexcept
 int main()
 {
     yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
-    std::cout << "=== MessageBus Demo ===\n" << std::endl;
+    std::cout << "=== YMessageBus Demo ===\n" << std::endl;
 
     // 创建总线主对象：2 个工作线程，每订阅队列上限 1024
-    yy::MessageBus::Options opts;
+    yy::YMessageBus::Options opts;
     opts.workers = 2;
-    yy::MessageBus bus( opts );
+    yy::YMessageBus bus( opts );
 
     // 测试1: 基本发布/订阅 + 零拷贝扇出
     std::cout << "[Test 1] Publish / subscribe, zero-copy fanout" << std::endl;
@@ -229,13 +229,13 @@ int main()
     // 测试5: 帧池算法流水线 —— 每个模块只管自己的订阅与发布，帧内存自动复用
     std::cout << "[Test 5] Pooled frame pipeline (camera -> detect -> track)"
               << std::endl;
-    yy::MessageBus::Options po;
+    yy::YMessageBus::Options po;
     po.workers = 3;
     po.queue_capacity =
         128;  // 演示用：保证 100 帧级联不丢帧（实时链路建议 1~2 配 DropOldest）
     po.pool_capacity =
         32;  // 三级流水线同时有帧在途，取大于自动值的容量以避免回退堆分配
-    yy::MessageBus pipe( po );
+    yy::YMessageBus pipe( po );
 
     std::atomic<int> tracked { 0 };
     std::atomic<int> exposed { 0 };
@@ -360,10 +360,10 @@ int main()
     // 两组载荷：0 = 纯帧申请/释放（把填充成本剥离），640 = 贴近真实帧
     std::cout << "[Test 6] Frame lifecycle: allocations & time per frame"
               << std::endl;
-    yy::MessageBus::Options bo;
+    yy::YMessageBus::Options bo;
     bo.workers       = 1;
     bo.pool_capacity = 16;
-    yy::MessageBus bench( bo );
+    yy::YMessageBus bench( bo );
     constexpr int kFrames = 20000;
     long sink             = 0;
 

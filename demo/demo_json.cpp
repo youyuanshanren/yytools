@@ -13,8 +13,8 @@
 
 #include <iostream>
 
-#include "yy/json.h"
-#include "yy/library_guard.h"
+#include "yy/YJson.h"
+#include "yy/YLibraryGuard.h"
 
 int main()
 {

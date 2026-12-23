@@ -32,7 +32,7 @@
 #include "yypack_numeric.h"
 #include "yypack_traits.h"
 
-#include "yy/json.h"
+#include "yy/YJson.h"
 
 namespace yypack {
 

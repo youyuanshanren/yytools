@@ -21,7 +21,7 @@
 #include <thread>
 #include <vector>
 
-#include "yy/object_pool.h"
+#include "yy/YObjectPool.h"
 
 #include "catch.hpp"
 
@@ -85,7 +85,7 @@ struct RebuildOnly
 
 TEST_CASE( "object pool basic acquire release" )
 {
-    auto pool = std::make_shared<yy::ObjectPool<AllocCounted>>( 4 );
+    auto pool = std::make_shared<yy::YObjectPool<AllocCounted>>( 4 );
 
     auto h = pool->acquire();
     REQUIRE( h.valid() );
@@ -114,7 +114,7 @@ TEST_CASE( "object pool steady state zero allocations" )
 {
     const int before = AllocCounted::heapAllocs.load();
 
-    auto pool = std::make_shared<yy::ObjectPool<AllocCounted>>( 2 );
+    auto pool = std::make_shared<yy::YObjectPool<AllocCounted>>( 2 );
     const int afterCreate = AllocCounted::heapAllocs.load();
 
     // 稳态循环：acquire / release 反复，不再触发堆分配
@@ -135,7 +135,7 @@ TEST_CASE( "object pool steady state zero allocations" )
 TEST_CASE( "object pool fallback on pool full" )
 {
     std::atomic<uint64_t> sink { 0 };
-    auto pool = std::make_shared<yy::ObjectPool<AllocCounted>>(
+    auto pool = std::make_shared<yy::YObjectPool<AllocCounted>>(
         1, &sink );
 
     auto h1 = pool->acquire();
@@ -148,7 +148,7 @@ TEST_CASE( "object pool fallback on pool full" )
     CHECK( h2->v == 7 );
     CHECK( pool->fallback() == 1 );
     CHECK( sink.load() == 1 );
-    // inUse 只计槽位在途；回退堆对象不计（与 FramePool 形态 A 一致）
+    // inUse 只计槽位在途；回退堆对象不计（与 YFramePool 形态 A 一致）
     CHECK( pool->inUse() == 1 );
 
     h1.release();
@@ -161,14 +161,14 @@ TEST_CASE( "object pool reset customization priority" )
 {
     // 第一档：T::reset()
     {
-        auto pool = std::make_shared<yy::ObjectPool<WithReset>>( 1 );
+        auto pool = std::make_shared<yy::YObjectPool<WithReset>>( 1 );
         auto h    = pool->acquire();
         h->resetCalls = 1;
         h->v          = 5;
         h.release();
 
         auto h2 = pool->acquire();
-        // 归还时 + 复用取用时各走一次 T::reset()（与 FramePool 语义一致）
+        // 归还时 + 复用取用时各走一次 T::reset()（与 YFramePool 语义一致）
         CHECK( h2->resetCalls >= 2 );
         CHECK( h2->v == 0 );
         h2.release();
@@ -176,7 +176,7 @@ TEST_CASE( "object pool reset customization priority" )
 
     // 第二档：*p = T{}
     {
-        auto pool = std::make_shared<yy::ObjectPool<AssignableOnly>>( 1 );
+        auto pool = std::make_shared<yy::YObjectPool<AssignableOnly>>( 1 );
         auto h    = pool->acquire();
         h->v      = 9;
         h.release();
@@ -188,7 +188,7 @@ TEST_CASE( "object pool reset customization priority" )
 
     // 第三档：析构重建（无 reset / 无赋值）
     {
-        auto pool = std::make_shared<yy::ObjectPool<RebuildOnly>>( 1 );
+        auto pool = std::make_shared<yy::YObjectPool<RebuildOnly>>( 1 );
         auto h    = pool->acquire( 3 );
         CHECK( h->tag == 3 );
         h.release();
@@ -201,10 +201,10 @@ TEST_CASE( "object pool reset customization priority" )
 
 TEST_CASE( "object pool handle copy shares refcount" )
 {
-    auto pool = std::make_shared<yy::ObjectPool<AllocCounted>>( 1 );
+    auto pool = std::make_shared<yy::YObjectPool<AllocCounted>>( 1 );
 
     auto h1 = pool->acquire();
-    yy::ObjectPool<AllocCounted>::Handle h2 = h1;
+    yy::YObjectPool<AllocCounted>::YHandle h2 = h1;
     CHECK( h1.useCount() == 2 );
     CHECK( h2.useCount() == 2 );
     CHECK( pool->inUse() == 1 );  // 同一槽位只计一次
@@ -219,7 +219,7 @@ TEST_CASE( "object pool handle copy shares refcount" )
 
 TEST_CASE( "object pool cross thread acquire release" )
 {
-    auto pool = std::make_shared<yy::ObjectPool<AllocCounted>>( 4 );
+    auto pool = std::make_shared<yy::YObjectPool<AllocCounted>>( 4 );
     constexpr int kIters = 5000;
 
     std::thread producer(
@@ -254,9 +254,9 @@ TEST_CASE( "object pool cross thread acquire release" )
 
 TEST_CASE( "object pool outlives pool destruction" )
 {
-    yy::ObjectPool<AllocCounted>::Handle kept;
+    yy::YObjectPool<AllocCounted>::YHandle kept;
     {
-        auto pool = std::make_shared<yy::ObjectPool<AllocCounted>>( 1 );
+        auto pool = std::make_shared<yy::YObjectPool<AllocCounted>>( 1 );
         kept      = pool->acquire();
         kept->v   = 11;
         // pool 指针在此作用域销毁：句柄持有 shared_ptr 兜底
@@ -270,7 +270,7 @@ TEST_CASE( "object pool outlives pool destruction" )
 
 TEST_CASE( "object pool acquire with args rebuilds" )
 {
-    auto pool = std::make_shared<yy::ObjectPool<AllocCounted>>( 1 );
+    auto pool = std::make_shared<yy::YObjectPool<AllocCounted>>( 1 );
 
     auto h1 = pool->acquire( 5 );
     CHECK( h1->v == 5 );

@@ -34,8 +34,8 @@
 #define YY_YYPACK_XML_ENCODER_H
 
 #include <cstddef>
-#include <stdexcept>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -47,7 +47,7 @@
 #include "yypack_traits.h"
 #include "yypack_util.h"
 
-#include "yy/xml.h"
+#include "yy/YXml.h"
 
 namespace yypack {
 
@@ -66,8 +66,7 @@ public:
         , _indentChar( indentChar )
         , _decimalPlaces( decimalPlaces )
     {
-        if ( _indentCount > 0 && _indentChar != ' ' &&
-             _indentChar != '\t' )
+        if ( _indentCount > 0 && _indentChar != ' ' && _indentChar != '\t' )
         {
             throw std::runtime_error(
                 "XmlWriter: indentChar must be space or tab" );
@@ -105,8 +104,7 @@ public:
         std::string indent;
         if ( _indentCount > 0 )
         {
-            indent.assign( static_cast<size_t>( _indentCount ),
-                           _indentChar );
+            indent.assign( static_cast<size_t>( _indentCount ), _indentChar );
         }
         _doc.save( oss, indent.c_str(), flags );
         return oss.str();
@@ -119,23 +117,22 @@ public:
     void ArrayBegin( const char* key, const Extend* ext )
     {
         std::string elem_tag;
-        bool sbs = ext != nullptr && ext->alias != nullptr &&
-                   ext->alias->Flag( "xml", "sbs" );
+        bool sbs = ext != nullptr && ext->alias != nullptr
+                   && ext->alias->Flag( "xml", "sbs" );
         if ( !_stack.empty() && !_stack.back().vec_key.empty() )
         {
             // vector<vector<T>>：嵌套数组沿用外层元素标签
             elem_tag = key != nullptr ? std::string( key )
                                       : _stack.back().vec_key;
         }
-        else if ( ext != nullptr && ext->alias != nullptr &&
-                  ext->alias->Flag( "xml", "vl", &elem_tag ) )
+        else if ( ext != nullptr && ext->alias != nullptr
+                  && ext->alias->Flag( "xml", "vl", &elem_tag ) )
         {
             // 别名 "xml:key,vl@elem"：指定数组元素标签
         }
         else
         {
-            elem_tag = key != nullptr ? std::string( key )
-                                      : std::string();
+            elem_tag = key != nullptr ? std::string( key ) : std::string();
         }
 
         if ( sbs )
@@ -145,8 +142,7 @@ public:
             return;
         }
         _stack.push_back(
-            Frame { elem_tag.empty() ? _curNode()
-                                     : appendNamedChild( key ),
+            Frame { elem_tag.empty() ? _curNode() : appendNamedChild( key ),
                     elem_tag,
                     true } );
     }
@@ -167,12 +163,11 @@ public:
     void ObjectBegin( const char* key, const Extend* ext )
     {
         (void)ext;
-        _stack.push_back(
-            Frame { key != nullptr && key[ 0 ] != '\0'
-                        ? appendNamedChild( key )
-                        : _curNode(),
-                    std::string(),
-                    false } );
+        _stack.push_back( Frame { key != nullptr && key[ 0 ] != '\0'
+                                      ? appendNamedChild( key )
+                                      : _curNode(),
+                                  std::string(),
+                                  false } );
     }
 
     void ObjectEnd( const char* key, const Extend* ext )
@@ -220,13 +215,12 @@ public:
             _curNode().text().set( val.c_str() );
             return true;
         }
-        if ( ext != nullptr && ext->alias != nullptr &&
-             ext->alias->Flag( "xml", "cdata" ) )
+        if ( ext != nullptr && ext->alias != nullptr
+             && ext->alias->Flag( "xml", "cdata" ) )
         {
             // CDATA 包在 key 元素内，解码侧 Find(key) 才能命中
             pugi::xml_node child = _curNode().append_child( key );
-            child.append_child( pugi::node_cdata ).text().set(
-                val.c_str() );
+            child.append_child( pugi::node_cdata ).text().set( val.c_str() );
             return true;
         }
         return encode_scalar( key, val, ext );
@@ -286,8 +280,7 @@ private:
         if ( key == nullptr || key[ 0 ] == '\0' )
         {
             // 匿名数组元素：值平铺为当前节点的文本子节点（同 xpack）
-            parent.append_child( pugi::node_pcdata ).text().set(
-                val.c_str() );
+            parent.append_child( pugi::node_pcdata ).text().set( val.c_str() );
             return true;
         }
         parent.append_child( key ).text().set( val.c_str() );
@@ -312,8 +305,7 @@ private:
     pugi::xml_node _curNode() const
     {
         // 空栈（顶层编码）：容器即文档本身，子节点直接挂文档级
-        return _stack.empty() ? pugi::xml_node( _doc )
-                              : _stack.back().node;
+        return _stack.empty() ? pugi::xml_node( _doc ) : _stack.back().node;
     }
 
     pugi::xml_document _doc;

@@ -9,8 +9,8 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * 覆盖 yy/exception.h：TRY_CATCH 宏包裹各类标准异常（在 catch(...)
- * 中调用 yy::processCatchException()）不崩溃；TRY_CATCH 正常路径
+ * 覆盖 yy/YException.h：TRY_CATCH 宏包裹各类标准异常（在 catch(...)
+ * 中调用 YException::processCatchException()）不崩溃；TRY_CATCH 正常路径
  * 不影响返回值与执行顺序。processCatchException 内部依赖 throw; 重抛，
  * 只能验证「不崩溃」，输出内容依赖日志模块，不做断言。
  ************************************************************************/
@@ -18,7 +18,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "yy/exception.h"
+#include "yy/YException.h"
 
 #include "catch.hpp"
 

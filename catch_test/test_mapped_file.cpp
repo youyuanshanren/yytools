@@ -9,18 +9,18 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * 覆盖 yy/mapped_file.h：只读映射已有文件、读写映射创建并扩展文件、
+ * 覆盖 yy/YMappedFile.h：只读映射已有文件、读写映射创建并扩展文件、
  * 写入 + flush + 重读校验、open 失败路径（不存在 / 空文件 / 空 size）、
  * close 可重复调用、移动语义（移动后原对象失效）、重复 open 先关旧映射。
- * 用 yy::fs::TempDir 隔离临时目录。
+ * 用 yy::YTempDir 隔离临时目录。
  ************************************************************************/
 
 #include <cstdint>
 #include <cstring>
 #include <string>
 
-#include "yy/fs.h"
-#include "yy/mapped_file.h"
+#include "yy/YFs.h"
+#include "yy/YMappedFile.h"
 
 #include "catch.hpp"
 
@@ -29,7 +29,7 @@ using namespace yy;
 
 TEST_CASE( "mapped file read only open" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_mapped_file_test_" );
+    yy::YTempDir dir( "/tmp", "yy_mapped_file_test_" );
     REQUIRE( dir.ok() );
 
     const string path = dir.path() + "/read_only.bin";
@@ -43,7 +43,7 @@ TEST_CASE( "mapped file read only open" )
         fclose( f );
     }
 
-    MappedFile file;
+    YMappedFile file;
     CHECK( file.data() == nullptr );
     CHECK( file.size() == 0 );
     CHECK_FALSE( static_cast< bool >( file ) );
@@ -60,12 +60,12 @@ TEST_CASE( "mapped file read only open" )
 
 TEST_CASE( "mapped file read write open creates and extends file" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_mapped_file_test_" );
+    yy::YTempDir dir( "/tmp", "yy_mapped_file_test_" );
     REQUIRE( dir.ok() );
 
     const string path = dir.path() + "/rw_created.bin";
 
-    MappedFile file;
+    YMappedFile file;
     // 文件不存在时写映射应创建并扩展到 size 长度
     REQUIRE( file.open( path, 64 ) );
     CHECK( static_cast< bool >( file ) );
@@ -84,7 +84,7 @@ TEST_CASE( "mapped file read write open creates and extends file" )
     CHECK_FALSE( static_cast< bool >( file ) );
 
     // 重读校验落盘内容
-    MappedFile again;
+    YMappedFile again;
     REQUIRE( again.open( path ) );
     CHECK( again.size() == 64 );
     const auto* readBack = static_cast< const uint8_t* >( again.data() );
@@ -101,14 +101,14 @@ TEST_CASE( "mapped file read write open creates and extends file" )
 
 TEST_CASE( "mapped file write flush and reread" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_mapped_file_test_" );
+    yy::YTempDir dir( "/tmp", "yy_mapped_file_test_" );
     REQUIRE( dir.ok() );
 
     const string path = dir.path() + "/flush.bin";
     const string payload( "hello mapped file" );
 
     {
-        MappedFile file;
+        YMappedFile file;
         REQUIRE( file.open( path, payload.size() ) );
         std::memcpy( file.data(), payload.data(), payload.size() );
         REQUIRE( file.flush() );
@@ -126,10 +126,10 @@ TEST_CASE( "mapped file write flush and reread" )
 
 TEST_CASE( "mapped file open failure paths" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_mapped_file_test_" );
+    yy::YTempDir dir( "/tmp", "yy_mapped_file_test_" );
     REQUIRE( dir.ok() );
 
-    MappedFile file;
+    YMappedFile file;
 
     SECTION( "not exist" )
     {
@@ -162,7 +162,7 @@ TEST_CASE( "mapped file open failure paths" )
 
 TEST_CASE( "mapped file close is idempotent" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_mapped_file_test_" );
+    yy::YTempDir dir( "/tmp", "yy_mapped_file_test_" );
     REQUIRE( dir.ok() );
 
     const string path = dir.path() + "/close_twice.bin";
@@ -173,7 +173,7 @@ TEST_CASE( "mapped file close is idempotent" )
         fclose( f );
     }
 
-    MappedFile file;
+    YMappedFile file;
     REQUIRE( file.open( path ) );
 
     file.close();
@@ -191,7 +191,7 @@ TEST_CASE( "mapped file close is idempotent" )
 
 TEST_CASE( "mapped file move semantics invalidate source" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_mapped_file_test_" );
+    yy::YTempDir dir( "/tmp", "yy_mapped_file_test_" );
     REQUIRE( dir.ok() );
 
     const string path = dir.path() + "/move.bin";
@@ -202,11 +202,11 @@ TEST_CASE( "mapped file move semantics invalidate source" )
         fclose( f );
     }
 
-    MappedFile source;
+    YMappedFile source;
     REQUIRE( source.open( path ) );
     void* const originalData = source.data();
 
-    MappedFile target( std::move( source ) );
+    YMappedFile target( std::move( source ) );
     CHECK( target.data() == originalData );
     CHECK( target.size() == 6 );
     CHECK( static_cast< bool >( target ) );
@@ -224,7 +224,7 @@ TEST_CASE( "mapped file move semantics invalidate source" )
         fputs( "xyz", f );
         fclose( f );
     }
-    MappedFile other;
+    YMappedFile other;
     REQUIRE( other.open( path2 ) );
     void* const otherData = other.data();
 
@@ -237,7 +237,7 @@ TEST_CASE( "mapped file move semantics invalidate source" )
 
 TEST_CASE( "mapped file reopen closes previous mapping" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_mapped_file_test_" );
+    yy::YTempDir dir( "/tmp", "yy_mapped_file_test_" );
     REQUIRE( dir.ok() );
 
     const string pathA = dir.path() + "/reopen_a.bin";
@@ -253,7 +253,7 @@ TEST_CASE( "mapped file reopen closes previous mapping" )
         fclose( f );
     }
 
-    MappedFile file;
+    YMappedFile file;
     REQUIRE( file.open( pathA ) );
     CHECK( file.size() == 4 );
 

@@ -13,8 +13,8 @@
 
 #include <iostream>
 
-#include "yy/debug_log.h"
-#include "yy/library_guard.h"
+#include "yy/YDebugLog.h"
+#include "yy/YLibraryGuard.h"
 
 int main()
 {
@@ -43,14 +43,14 @@ int main()
 
     // 测试3: 设置输出类型
     std::cout << "[Test 3] Set output type" << std::endl;
-    yy::MessageLoggerCtrl::setOutType( yy::Out_Console );
+    yy::YMessageLoggerCtrl::setOutType( yy::Out_Console );
     std::cout << "  Output type set to console only" << std::endl;
     yyInfo( "Message to console only" );
     std::cout << std::endl;
 
     // 测试4: 设置全局分类
     std::cout << "[Test 4] Set global category" << std::endl;
-    yy::MessageLoggerCtrl::setGlobalCategory( "Demo" );
+    yy::YMessageLoggerCtrl::setGlobalCategory( "Demo" );
     yyInfo( "Message with category" );
     std::cout << std::endl;
 
@@ -62,14 +62,14 @@ int main()
     cfg.name_type        = yy::Name_DateTime;
     cfg.max_file_size    = 1024 * 1024;
     cfg.max_files_num    = 5;
-    yy::MessageLoggerCtrl::setMsgLogCfg( cfg );
-    yy::MessageLoggerCtrl::setOutType( yy::Out_ConsoleAndFile );
+    yy::YMessageLoggerCtrl::setMsgLogCfg( cfg );
+    yy::YMessageLoggerCtrl::setOutType( yy::Out_ConsoleAndFile );
     yyInfo( "This message goes to both console and file" );
     std::cout << std::endl;
 
     // 测试6: 刷新日志
     std::cout << "[Test 6] Flush logs" << std::endl;
-    yy::MessageLoggerCtrl::flush();
+    yy::YMessageLoggerCtrl::flush();
     std::cout << "  Logs flushed" << std::endl;
     std::cout << std::endl;
 

@@ -13,8 +13,8 @@
 
 #include <string>
 
-#include "yy/file.h"
-#include "yy/fs.h"
+#include "yy/YFile.h"
+#include "yy/YFs.h"
 
 #include "catch.hpp"
 
@@ -28,10 +28,10 @@ namespace {
  */
 struct TempFileFixture
 {
-    fs::TempDir dir { "", "yytools_test_file_" };
+    yy::YTempDir dir { "", "yytools_test_file_" };
     string       path;
 
-    TempFileFixture() : path( fs::pathJoin( dir.path(), "sample.txt" ) ) {}
+    TempFileFixture() : path( yy::pathJoin( dir.path(), "sample.txt" ) ) {}
 
     bool ok() const { return dir.ok(); }
 };
@@ -117,7 +117,7 @@ TEST_CASE( "file write and read" )
             REQUIRE( f.open( fx.path ) );
             CHECK( f.seek( 5 ) );
             CHECK( f.pos() == 5 );
-            char buf[ 5 ] = { 0 };
+            char buf[ 6 ] = { 0 };  // +1 留 NUL 终止符，string(buf) 才不越界
             CHECK( f.read( buf, 5 ) == 5 );
             CHECK( string( buf ) == "56789" );
             CHECK( f.atEnd() == true );
@@ -177,7 +177,7 @@ TEST_CASE( "file info" )
 
     SECTION( "existence and type" )
     {
-        FileInfo info( fx.path );
+        YFileInfo info( fx.path );
         CHECK( info.exists() == true );
         CHECK( info.isFile() == true );
         CHECK( info.isDir() == false );
@@ -187,7 +187,7 @@ TEST_CASE( "file info" )
 
     SECTION( "name derivation" )
     {
-        FileInfo info( fx.path );
+        YFileInfo info( fx.path );
         CHECK( info.fileName() == "sample.txt" );
         CHECK( info.baseName() == "sample" );
         CHECK( info.completeBaseName() == "sample" );
@@ -197,7 +197,7 @@ TEST_CASE( "file info" )
 
     SECTION( "multi suffix derivation" )
     {
-        FileInfo info( "/tmp/archive.tar.gz" );
+        YFileInfo info( "/tmp/archive.tar.gz" );
         CHECK( info.fileName() == "archive.tar.gz" );
         CHECK( info.baseName() == "archive" );
         CHECK( info.completeBaseName() == "archive.tar" );
@@ -207,7 +207,7 @@ TEST_CASE( "file info" )
 
     SECTION( "hidden file has no suffix" )
     {
-        FileInfo info( "/tmp/.gitignore" );
+        YFileInfo info( "/tmp/.gitignore" );
         CHECK( info.fileName() == ".gitignore" );
         CHECK( info.baseName() == ".gitignore" );
         CHECK( info.suffix().empty() );
@@ -216,7 +216,7 @@ TEST_CASE( "file info" )
 
     SECTION( "absolute path" )
     {
-        FileInfo info( fx.path );
+        YFileInfo info( fx.path );
         CHECK( info.absolutePath().empty() == false );
         CHECK( info.absoluteFilePath().empty() == false );
         CHECK( info.canonicalPath().empty() == false );
@@ -224,7 +224,7 @@ TEST_CASE( "file info" )
 
     SECTION( "nonexistent path" )
     {
-        FileInfo info( "/definitely/not/exist" );
+        YFileInfo info( "/definitely/not/exist" );
         CHECK( info.exists() == false );
         CHECK( info.isFile() == false );
         CHECK( info.size() == -1 );
@@ -233,7 +233,7 @@ TEST_CASE( "file info" )
 
     SECTION( "set file rebinds" )
     {
-        FileInfo info;
+        YFileInfo info;
         CHECK( info.exists() == false );
         info.setFile( fx.path );
         CHECK( info.exists() == true );

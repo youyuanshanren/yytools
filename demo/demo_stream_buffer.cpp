@@ -24,9 +24,9 @@
 #include <thread>
 #include <vector>
 
-#include "yy/file.h"
-#include "yy/fs.h"
-#include "yy/stream_buffer.h"
+#include "yy/YFile.h"
+#include "yy/YFs.h"
+#include "yy/YStreamBuffer.h"
 
 int yyDemoStreamBufferMain();
 
@@ -48,13 +48,13 @@ int yyDemoStreamBufferMain()
     // -----------------------------------------------------------------
     // 准备一个 2MB 的测试文件
     // -----------------------------------------------------------------
-    yy::fs::TempDir tmp( "", "yytools_demo_" );
+    yy::YTempDir tmp( "", "yytools_demo_" );
     if ( !tmp.ok() )
     {
         std::printf( "[FAIL] 创建临时目录失败\n" );
         return 1;
     }
-    const std::string path = yy::fs::pathJoin( tmp.path(), "big.bin" );
+    const std::string path = yy::pathJoin( tmp.path(), "big.bin" );
     const size_t      kFileSize = 2 * 1024 * 1024;
     const size_t      kChunk    = 64 * 1024;
 
@@ -69,7 +69,7 @@ int yyDemoStreamBufferMain()
         f.close();
     }
 
-    const int64_t realSize = yy::fs::fsize( path );
+    const int64_t realSize = yy::fsize( path );
 
     // -----------------------------------------------------------------
     // 1 & 2. 生产者-消费者：分块读 + 消费

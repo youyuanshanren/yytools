@@ -16,8 +16,8 @@
 #include <cmath>
 #include <string>
 
-#include "yy/cbor.h"
-#include "yy/json.h"
+#include "yy/YCbor.h"
+#include "yy/YJson.h"
 
 #include "catch.hpp"
 

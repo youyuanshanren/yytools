@@ -23,10 +23,10 @@
 #include <thread>
 #include <vector>
 
-#include "yy/blocking_queue.h"
-#include "yy/lockfree_queue.h"
-#include "yy/object_pool.h"
-#include "yy/ring_buffer.h"
+#include "yy/YBlockingQueue.h"
+#include "yy/YLockFreeQueue.h"
+#include "yy/YObjectPool.h"
+#include "yy/YRingBuffer.h"
 
 #include "yy_bench.h"
 
@@ -34,13 +34,13 @@ using namespace yy::bench;
 
 // ---- T-20：日志提交路径（异步缓冲，Out_File 不打控制台，只测格式化+入队）----
 #define DEFINE_MOD_NAME "bench"
-#include "yy/debug_log.h"
+#include "yy/YDebugLog.h"
 
 static void initLogBench()
 {
-    yy::MessageLoggerCtrl::setLevel( yy::Level_All );
-    yy::MessageLoggerCtrl::setOutType( yy::Out_File );
-    yy::MessageLoggerCtrl::setSyncType();
+    yy::YMessageLoggerCtrl::setLevel( yy::Level_All );
+    yy::YMessageLoggerCtrl::setOutType( yy::Out_File );
+    yy::YMessageLoggerCtrl::setSyncType();
 }
 
 YY_BENCH( "log.default.submit", 200000, {
@@ -57,7 +57,7 @@ YY_BENCH( "log.pattern.submit", 200000, {
     static bool init = []()
     {
         initLogBench();
-        yy::MessageLoggerCtrl::setPattern(
+        yy::YMessageLoggerCtrl::setPattern(
             " [%Y-%m-%d %H:%M:%S.%e][%l][%t][%n][%s:%#] %v" );
         return true;
     }();
@@ -65,9 +65,9 @@ YY_BENCH( "log.pattern.submit", 200000, {
     yyInfo( "bench log message 1234567890" );
 } );
 
-// ---- T-06：SPSC 无锁环形队列 vs 加锁 BlockingQueue（try 语义）----
+// ---- T-06：SPSC 无锁环形队列 vs 加锁 YBlockingQueue（try 语义）----
 static yy::SpscRingBuffer<int64_t> g_spsc( 1024 );
-static yy::BlockingQueue<int64_t> g_locked( 1024 );
+static yy::YBlockingQueue<int64_t> g_locked( 1024 );
 
 YY_BENCH( "spsc_ring_buffer.push+pop", 2000000, {
     g_spsc.push( 1 );
@@ -82,7 +82,7 @@ YY_BENCH( "blocking_queue.try_push+try_pop", 2000000, {
 } );
 
 // ---- T-21：Vyukov MPMC 队列（MPSC 用法）单线程往返 ----
-static yy::MpscQueue<int64_t> g_mpsc( 1024 );
+static yy::YMpscQueue<int64_t> g_mpsc( 1024 );
 
 YY_BENCH( "mpsc_queue.push+pop", 2000000, {
     (void) g_mpsc.push( 1 );
@@ -94,7 +94,7 @@ YY_BENCH( "mpsc_queue.push+pop", 2000000, {
 static void mpscMultiThreadBody()
 {
     constexpr int kMsgs = 200000;
-    yy::MpscQueue<int64_t> q( 1024 );
+    yy::YMpscQueue<int64_t> q( 1024 );
     std::atomic<bool> done { false };
     std::thread consumer(
         [ &q, &done ]
@@ -141,9 +141,9 @@ static void mpscMultiThreadBody()
 // 多线程基准：iterations 语义为"重复整个场景的次数"，此处固定 1 次大场景
 YY_BENCH( "mpsc_queue.2p1c.total", 1, { mpscMultiThreadBody(); } );
 
-// ---- T-18 / T-21：加锁 ObjectPool vs 无锁 LockFreePool ----
-static auto g_objPool  = std::make_shared<yy::ObjectPool<int64_t>>( 16 );
-static auto g_lfPool   = yy::LockFreePool<int64_t>::create( 16 );
+// ---- T-18 / T-21：加锁 YObjectPool vs 无锁 YLockFreePool ----
+static auto g_objPool  = std::make_shared<yy::YObjectPool<int64_t>>( 16 );
+static auto g_lfPool   = yy::YLockFreePool<int64_t>::create( 16 );
 
 YY_BENCH( "object_pool.acquire+release", 2000000, {
     auto h = g_objPool->acquire();

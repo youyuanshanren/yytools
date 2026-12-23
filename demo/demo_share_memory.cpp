@@ -22,11 +22,11 @@
 #include <unistd.h>
 #endif
 
-#include "yy/library_guard.h"
-#include "yy/share_memory.h"
+#include "yy/YLibraryGuard.h"
+#include "yy/YShareMemory.h"
 
 /************************************************************************
- * @brief   命名共享内存测试（PosixShareMemory，Linux/QNX 可用）
+ * @brief   命名共享内存测试（YPosixShareMemory，Linux/QNX 可用）
  * **********************************************************************
  * @remarks
  * 演示跨进程共享指定名称的共享内存：
@@ -43,7 +43,7 @@ void demoNamedPosixShm()
     const char* kName = "yy_demo_named";
 
     // ---- 创建方：写入数据 ----
-    yy::PosixShareMemory creator;
+    yy::YPosixShareMemory creator;
     auto* pwriter = static_cast<char*>( creator.init( kName, 256 ) );
     if ( pwriter == nullptr )
     {
@@ -56,7 +56,7 @@ void demoNamedPosixShm()
 
     // ---- attach 方：读取数据 ----
     {
-        yy::PosixShareMemory attacher;
+        yy::YPosixShareMemory attacher;
         auto* preader = static_cast<char*>( attacher.init( kName, 256 ) );
         if ( preader == nullptr )
         {
@@ -80,7 +80,7 @@ void demoNamedPosixShm()
 }
 
 /************************************************************************
- * @brief   匿名共享内存测试（AnonymousShareMemory）
+ * @brief   匿名共享内存测试（YAnonymousShareMemory）
  * **********************************************************************
  * @remarks
  * 匿名段没有全局名字：Linux 用 memfd_create、Android 用
@@ -91,7 +91,7 @@ void demoAnonymousShm()
 {
     std::cout << "=== ShareMemory Demo (Anonymous) ===\n" << std::endl;
 
-    yy::AnonymousShareMemory owner;
+    yy::YAnonymousShareMemory owner;
     auto* powner = static_cast<char*>( owner.init( 256, "yy_demo_anon" ) );
     if ( powner == nullptr )
     {
@@ -103,7 +103,7 @@ void demoAnonymousShm()
 
     // 模拟对端：接管 fd 后映射同一块内存（Windows 无 fd 传递，跳过）
 #if !defined( _WIN32 )
-    yy::AnonymousShareMemory peer;
+    yy::YAnonymousShareMemory peer;
     auto* ppeer = static_cast<char*>( peer.initFromFd( owner.getFd() ) );
     if ( ppeer == nullptr )
     {
@@ -121,7 +121,7 @@ void demoAnonymousShm()
 }
 
 /************************************************************************
- * @brief   跨进程 fd 传递测试（ShmFdTransfer，非 Windows）
+ * @brief   跨进程 fd 传递测试（YShmFdTransfer，非 Windows）
  * **********************************************************************
  * @remarks
  * 匿名段/DMA 段没有全局名字，跨进程必须传递 fd：
@@ -134,7 +134,7 @@ void demoFdTransfer()
 #if !defined( _WIN32 )
     std::cout << "=== ShareMemory Demo (Fd Transfer) ===\n" << std::endl;
 
-    yy::AnonymousShareMemory shm;
+    yy::YAnonymousShareMemory shm;
     auto* pdata = static_cast<char*>( shm.init( 256, "yy_demo_fdpass" ) );
     if ( pdata == nullptr )
     {
@@ -143,7 +143,7 @@ void demoFdTransfer()
     }
     std::snprintf( pdata, 256, "data passed by SCM_RIGHTS" );
 
-    const int listen_fd = yy::ShmFdTransfer::createServer( "@yy_demo_fdpass" );
+    const int listen_fd = yy::YShmFdTransfer::createServer( "@yy_demo_fdpass" );
     if ( listen_fd < 0 )
     {
         std::cout << "[Server] createServer failed!" << std::endl;
@@ -154,15 +154,15 @@ void demoFdTransfer()
     if ( pid == 0 )
     {
         // ---- 子进程（客户端）----
-        int conn = yy::ShmFdTransfer::connect( "@yy_demo_fdpass" );
-        int fd   = yy::ShmFdTransfer::recvFd( conn );
+        int conn = yy::YShmFdTransfer::connect( "@yy_demo_fdpass" );
+        int fd   = yy::YShmFdTransfer::recvFd( conn );
         if ( fd < 0 )
         {
             std::cout << "[Client] recvFd failed!" << std::endl;
             _exit( 1 );
         }
 
-        yy::AnonymousShareMemory client;
+        yy::YAnonymousShareMemory client;
         auto* pclient =
             static_cast<char*>( client.initFromFd( fd, shm.getSize() ) );
         std::cout << "[Client] got fd=" << fd
@@ -176,8 +176,8 @@ void demoFdTransfer()
     }
 
     // ---- 父进程（服务端）----
-    const int conn_fd = yy::ShmFdTransfer::accept( listen_fd );
-    if ( !yy::ShmFdTransfer::sendFd( conn_fd, shm.getFd() ) )
+    const int conn_fd = yy::YShmFdTransfer::accept( listen_fd );
+    if ( !yy::YShmFdTransfer::sendFd( conn_fd, shm.getFd() ) )
     {
         std::cout << "[Server] sendFd failed!" << std::endl;
         return;
@@ -194,7 +194,7 @@ void demoFdTransfer()
 }
 
 /************************************************************************
- * @brief   DMA 共享内存测试（DmaShareMemory）
+ * @brief   DMA 共享内存测试（YDmaShareMemory）
  * **********************************************************************
  * @remarks
  * Linux/Android 从 dma-heap 分配 dmabuf（需要权限/硬件支持，
@@ -205,7 +205,7 @@ void demoDmaShm()
 {
     std::cout << "=== ShareMemory Demo (DMA) ===\n" << std::endl;
 
-    yy::DmaShareMemory dma;
+    yy::YDmaShareMemory dma;
     auto* pdma = dma.init( 4096 );  // 默认 /dev/dma_heap/system
     if ( pdma != nullptr )
     {
@@ -222,10 +222,10 @@ void demoDmaShm()
 
         // 回退演示：接管外部 fd（此处用匿名段的 memfd 冒充 dmabuf）
 #if !defined( _WIN32 )
-        yy::AnonymousShareMemory ext;
+        yy::YAnonymousShareMemory ext;
         if ( ext.init( 128, "yy_demo_dma_ext" ) != nullptr )
         {
-            yy::DmaShareMemory take_over;
+            yy::YDmaShareMemory take_over;
             auto* p = take_over.initFromFd( ext.getFd() );
             std::cout << "[Dma] initFromFd(external fd): "
                       << ( p != nullptr ? "ok" : "failed" ) << std::endl;
@@ -240,7 +240,7 @@ void demoDmaShm()
 }
 
 /************************************************************************
- * @brief   SystemV 共享内存测试（SysvShareMemory，Linux/Android/Windows）
+ * @brief   SystemV 共享内存测试（YSysvShareMemory，Linux/Android/Windows）
  * **********************************************************************
  * @remarks
  * 以整型 key 标识，跨进程共享；Windows 下内部走命名文件映射
@@ -259,7 +259,7 @@ void demoSysvShm()
 #else
     const int kKey = 0x5944544D;  // "YDTM"
 
-    yy::SysvShareMemory writer;
+    yy::YSysvShareMemory writer;
     auto* pwriter = static_cast<char*>( writer.init( kKey, 128 ) );
     if ( pwriter == nullptr )
     {
@@ -270,7 +270,7 @@ void demoSysvShm()
     std::cout << "[Writer] wrote: " << pwriter
               << " (shmid=" << writer.getShmid() << ")" << std::endl;
 
-    yy::SysvShareMemory reader;
+    yy::YSysvShareMemory reader;
     auto* preader = static_cast<char*>( reader.init( kKey, 128 ) );
     if ( preader != nullptr )
     {

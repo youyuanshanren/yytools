@@ -17,9 +17,9 @@
 #include <thread>
 #include <vector>
 
-#include "yy/file.h"
-#include "yy/fs.h"
-#include "yy/stream_buffer.h"
+#include "yy/YFile.h"
+#include "yy/YFs.h"
+#include "yy/YStreamBuffer.h"
 
 #include "catch.hpp"
 
@@ -189,9 +189,9 @@ TEST_CASE( "stream buffer producer consumer" )
 
 TEST_CASE( "stream buffer file chunk producer" )
 {
-    fs::TempDir tmp( "", "yytools_test_sb_" );
+    yy::YTempDir tmp( "", "yytools_test_sb_" );
     REQUIRE( tmp.ok() );
-    const string path = fs::pathJoin( tmp.path(), "big.bin" );
+    const string path = yy::pathJoin( tmp.path(), "big.bin" );
     const size_t kChunk = 16 * 1024;
     const size_t kTotal = 512 * 1024;
 

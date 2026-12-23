@@ -16,8 +16,8 @@
 #include <iostream>
 #include <string>
 
-#include "yy/flag.h"
-#include "yy/library_guard.h"
+#include "yy/YFlag.h"
+#include "yy/YLibraryGuard.h"
 
 DEF_bool( verbose, false, "输出调试日志" );
 DEF_int32( port, 8080, "监听端口" );

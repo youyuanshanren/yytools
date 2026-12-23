@@ -5,7 +5,7 @@
  *  This file has been merged from multiple headers. Please don't edit it directly
  *  Copyright (c) 2022 Two Blue Cubes Ltd. All rights reserved.
  *
- *  Distributed under the Boost Software License, Version 1.0. (See accompanying
+ *  Distributed under the Boost Software License, YVersion 1.0. (See accompanying
  *  file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
  */
 #ifndef TWOBLUECUBES_SINGLE_INCLUDE_CATCH_HPP_INCLUDED
@@ -4712,9 +4712,9 @@ public:
     }
 };
 
-using StringMatcher = Matchers::Impl::MatcherBase<std::string>;
+using YStringMatcher = Matchers::Impl::MatcherBase<std::string>;
 
-void handleExceptionMatchExpr(AssertionHandler& handler, StringMatcher const& matcher,
+void handleExceptionMatchExpr(AssertionHandler& handler, YStringMatcher const& matcher,
                               StringRef const& matcherString);
 
 template <typename ArgT, typename MatcherT>
@@ -5588,7 +5588,7 @@ using IConfigPtr = std::shared_ptr<IConfig const>;
 
 namespace Catch {
 
-// This is a simple implementation of C++11 Uniform Random Number
+// This is a simple implementation of C++11 Uniform YRandom Number
 // Generator. It does not provide all operators, because Catch2
 // does not use it, but it should behave as expected inside stdlib's
 // distributions.
@@ -8255,8 +8255,8 @@ using sample = std::vector<double>;
 double weighted_average_quantile(int k, int q, std::vector<double>::iterator first,
                                  std::vector<double>::iterator last);
 
-template <typename Iterator>
-OutlierClassification classify_outliers(Iterator first, Iterator last)
+template <typename YIterator>
+OutlierClassification classify_outliers(YIterator first, YIterator last)
 {
     std::vector<double> copy(first, last);
 
@@ -8285,16 +8285,16 @@ OutlierClassification classify_outliers(Iterator first, Iterator last)
     return o;
 }
 
-template <typename Iterator>
-double mean(Iterator first, Iterator last)
+template <typename YIterator>
+double mean(YIterator first, YIterator last)
 {
     auto count = last - first;
     double sum = std::accumulate(first, last, 0.);
     return sum / count;
 }
 
-template <typename URng, typename Iterator, typename Estimator>
-sample resample(URng& rng, int resamples, Iterator first, Iterator last, Estimator& estimator)
+template <typename URng, typename YIterator, typename Estimator>
+sample resample(URng& rng, int resamples, YIterator first, YIterator last, Estimator& estimator)
 {
     auto n = last - first;
     std::uniform_int_distribution<decltype(n)> dist(0, n - 1);
@@ -8312,8 +8312,8 @@ sample resample(URng& rng, int resamples, Iterator first, Iterator last, Estimat
     return out;
 }
 
-template <typename Estimator, typename Iterator>
-sample jackknife(Estimator&& estimator, Iterator first, Iterator last)
+template <typename Estimator, typename YIterator>
+sample jackknife(Estimator&& estimator, YIterator first, YIterator last)
 {
     auto n = last - first;
     auto second = std::next(first);
@@ -8337,8 +8337,8 @@ double erfc_inv(double x);
 
 double normal_quantile(double p);
 
-template <typename Iterator, typename Estimator>
-Estimate<double> bootstrap(double confidence_level, Iterator first, Iterator last,
+template <typename YIterator, typename Estimator>
+Estimate<double> bootstrap(double confidence_level, YIterator first, YIterator last,
                            sample const& resample, Estimator&& estimator)
 {
     auto n_samples = last - first;
@@ -8558,9 +8558,9 @@ struct SampleAnalysis
 namespace Catch {
 namespace Benchmark {
 namespace Detail {
-template <typename Duration, typename Iterator>
-SampleAnalysis<Duration> analyse(const IConfig& cfg, Environment<Duration>, Iterator first,
-                                 Iterator last)
+template <typename Duration, typename YIterator>
+SampleAnalysis<Duration> analyse(const IConfig& cfg, Environment<Duration>, YIterator first,
+                                 YIterator last)
 {
     if (!cfg.benchmarkNoAnalysis()) {
         std::vector<double> samples;
@@ -9811,16 +9811,16 @@ StringRef AssertionResult::getTestMacroName() const
 
 namespace Catch {
 
-using StringMatcher = Matchers::Impl::MatcherBase<std::string>;
+using YStringMatcher = Matchers::Impl::MatcherBase<std::string>;
 
 // This is the general overload that takes a any string matcher
 // There is another overload, in catch_assertionhandler.h/.cpp, that only takes a string and infers
 // the Equals matcher (so the header does not mention matchers)
-void handleExceptionMatchExpr(AssertionHandler& handler, StringMatcher const& matcher,
+void handleExceptionMatchExpr(AssertionHandler& handler, YStringMatcher const& matcher,
                               StringRef const& matcherString)
 {
     std::string exceptionMessage = Catch::translateActiveException();
-    MatchExpr<std::string, StringMatcher const&> expr(exceptionMessage, matcher, matcherString);
+    MatchExpr<std::string, YStringMatcher const&> expr(exceptionMessage, matcher, matcherString);
     handler.handleExpr(expr);
 }
 
@@ -9850,7 +9850,7 @@ void handleExceptionMatchExpr(AssertionHandler& handler, StringMatcher const& ma
 // start clara.hpp
 // Copyright 2017 Two Blue Cubes Ltd. All rights reserved.
 //
-// Distributed under the Boost Software License, Version 1.0. (See accompanying
+// Distributed under the Boost Software License, YVersion 1.0. (See accompanying
 // file LICENSE_1_0.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 //
 // See https://github.com/philsquared/Clara for more details
@@ -9880,7 +9880,7 @@ void handleExceptionMatchExpr(AssertionHandler& handler, StringMatcher const& ma
 //
 // A single-header library for wrapping and laying out basic text, by Phil Nash
 //
-// Distributed under the Boost Software License, Version 1.0. (See accompanying
+// Distributed under the Boost Software License, YVersion 1.0. (See accompanying
 // file LICENSE.txt or copy at http://www.boost.org/LICENSE_1_0.txt)
 //
 // This project is hosted at https://github.com/philsquared/textflowcpp
@@ -10366,9 +10366,9 @@ inline auto isOptPrefix(char c) -> bool
 // Abstracts iterators into args as a stream of tokens, with option arguments uniformly handled
 class TokenStream
 {
-    using Iterator = std::vector<std::string>::const_iterator;
-    Iterator it;
-    Iterator itEnd;
+    using YIterator = std::vector<std::string>::const_iterator;
+    YIterator it;
+    YIterator itEnd;
     std::vector<Token> m_tokenBuffer;
 
     void loadBuffer()
@@ -10410,7 +10410,7 @@ public:
     {
     }
 
-    TokenStream(Iterator it, Iterator itEnd)
+    TokenStream(YIterator it, YIterator itEnd)
         : it(it)
         , itEnd(itEnd)
     {
@@ -14118,16 +14118,16 @@ private:
 // to create a file inside system folder, thus requiring elevated
 // privileges for the binary), so we have to use tmpnam(_s) and
 // create the file ourselves there.
-class TempFile
+class YTempFile
 {
 public:
-    TempFile(TempFile const&) = delete;
-    TempFile& operator=(TempFile const&) = delete;
-    TempFile(TempFile&&) = delete;
-    TempFile& operator=(TempFile&&) = delete;
+    YTempFile(YTempFile const&) = delete;
+    YTempFile& operator=(YTempFile const&) = delete;
+    YTempFile(YTempFile&&) = delete;
+    YTempFile& operator=(YTempFile&&) = delete;
 
-    TempFile();
-    ~TempFile();
+    YTempFile();
+    ~YTempFile();
 
     std::FILE* getFile();
     std::string getContents();
@@ -14153,8 +14153,8 @@ public:
 private:
     int m_originalStdout = -1;
     int m_originalStderr = -1;
-    TempFile m_stdoutFile;
-    TempFile m_stderrFile;
+    YTempFile m_stdoutFile;
+    YTempFile m_stderrFile;
     std::string& m_stdoutDest;
     std::string& m_stderrDest;
 };
@@ -14233,7 +14233,7 @@ RedirectedStreams::~RedirectedStreams()
 #    if defined(CATCH_CONFIG_NEW_CAPTURE)
 
 #        if defined(_MSC_VER)
-TempFile::TempFile()
+YTempFile::YTempFile()
 {
     if (tmpnam_s(m_buffer)) {
         CATCH_RUNTIME_ERROR("Could not get a temp filename");
@@ -14248,7 +14248,7 @@ TempFile::TempFile()
     }
 }
 #        else
-TempFile::TempFile()
+YTempFile::YTempFile()
 {
     m_file = std::tmpfile();
     if (!m_file) {
@@ -14258,7 +14258,7 @@ TempFile::TempFile()
 
 #        endif
 
-TempFile::~TempFile()
+YTempFile::~YTempFile()
 {
     // TBD: What to do about errors here?
     std::fclose(m_file);
@@ -14269,12 +14269,12 @@ TempFile::~TempFile()
 #        endif
 }
 
-FILE* TempFile::getFile()
+FILE* YTempFile::getFile()
 {
     return m_file;
 }
 
-std::string TempFile::getContents()
+std::string YTempFile::getContents()
 {
     std::stringstream sstr;
     char buffer[100] = {};
@@ -15538,11 +15538,11 @@ private:
 namespace Catch {
 
 // Versioning information
-struct Version
+struct YVersion
 {
-    Version(Version const&) = delete;
-    Version& operator=(Version const&) = delete;
-    Version(unsigned int _majorVersion, unsigned int _minorVersion, unsigned int _patchNumber,
+    YVersion(YVersion const&) = delete;
+    YVersion& operator=(YVersion const&) = delete;
+    YVersion(unsigned int _majorVersion, unsigned int _minorVersion, unsigned int _patchNumber,
             char const* const _branchName, unsigned int _buildNumber);
 
     unsigned int const majorVersion;
@@ -15553,10 +15553,10 @@ struct Version
     char const* const branchName;
     unsigned int const buildNumber;
 
-    friend std::ostream& operator<<(std::ostream& os, Version const& version);
+    friend std::ostream& operator<<(std::ostream& os, YVersion const& version);
 };
 
-Version const& libraryVersion();
+YVersion const& libraryVersion();
 }  // namespace Catch
 
 // end catch_version.h
@@ -17997,7 +17997,7 @@ Totals Totals::delta(Totals const& prevTotals) const
 // start catch_config_uncaught_exceptions.hpp
 
 //              Copyright Catch2 Authors
-// Distributed under the Boost Software License, Version 1.0.
+// Distributed under the Boost Software License, YVersion 1.0.
 //   (See accompanying file LICENSE_1_0.txt or copy at
 //        https://www.boost.org/LICENSE_1_0.txt)
 
@@ -18051,7 +18051,7 @@ bool uncaught_exceptions()
 
 namespace Catch {
 
-Version::Version(unsigned int _majorVersion, unsigned int _minorVersion, unsigned int _patchNumber,
+YVersion::YVersion(unsigned int _majorVersion, unsigned int _minorVersion, unsigned int _patchNumber,
                  char const* const _branchName, unsigned int _buildNumber)
     : majorVersion(_majorVersion)
     , minorVersion(_minorVersion)
@@ -18061,7 +18061,7 @@ Version::Version(unsigned int _majorVersion, unsigned int _minorVersion, unsigne
 {
 }
 
-std::ostream& operator<<(std::ostream& os, Version const& version)
+std::ostream& operator<<(std::ostream& os, YVersion const& version)
 {
     os << version.majorVersion << '.' << version.minorVersion << '.' << version.patchNumber;
     // branchName is never null -> 0th char is \0 if it is empty
@@ -18071,9 +18071,9 @@ std::ostream& operator<<(std::ostream& os, Version const& version)
     return os;
 }
 
-Version const& libraryVersion()
+YVersion const& libraryVersion()
 {
-    static Version version(2, 13, 9, "", 0);
+    static YVersion version(2, 13, 9, "", 0);
     return version;
 }
 

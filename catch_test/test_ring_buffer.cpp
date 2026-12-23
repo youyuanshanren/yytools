@@ -20,7 +20,7 @@
 #include <thread>
 #include <vector>
 
-#include "yy/ring_buffer.h"
+#include "yy/YRingBuffer.h"
 
 #include "catch.hpp"
 

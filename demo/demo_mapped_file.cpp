@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::MappedFile 内存映射文件使用演示
+ * @brief   yy::YMappedFile 内存映射文件使用演示
  * @file    demo_mapped_file.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -14,12 +14,12 @@
 #include <cstring>
 #include <string>
 
-#include "yy/fs.h"
-#include "yy/mapped_file.h"
+#include "yy/YFs.h"
+#include "yy/YMappedFile.h"
 
 int main()
 {
-    yy::fs::TempDir tmp( "", "yytools_mmap_" );
+    yy::YTempDir tmp( "", "yytools_mmap_" );
     if ( !tmp.ok() )
     {
         std::printf( "临时目录创建失败\n" );
@@ -30,7 +30,7 @@ int main()
     std::printf( "==== 写映射 ====\n" );
     const size_t size = 64 * 1024;
     {
-        yy::MappedFile mf;
+        yy::YMappedFile mf;
         if ( !mf.open( path, size, true ) )
         {
             std::printf( "写映射打开失败\n" );
@@ -58,7 +58,7 @@ int main()
 
     std::printf( "\n==== 只读映射读回 ====\n" );
     {
-        yy::MappedFile mf;
+        yy::YMappedFile mf;
         if ( !mf.open( path ) )
         {
             std::printf( "只读映射打开失败\n" );
@@ -86,17 +86,17 @@ int main()
 
     std::printf( "\n==== 移动语义 ====\n" );
     {
-        yy::MappedFile a;
+        yy::YMappedFile a;
         if ( !a.open( path ) )
         {
             std::printf( "只读映射打开失败\n" );
             return 1;
         }
-        yy::MappedFile b( std::move( a ) );
+        yy::YMappedFile b( std::move( a ) );
         std::printf( "移动构造后 : b 有效=%d, a 有效=%d, b 大小=%zu\n",
                      b ? 1 : 0, a ? 1 : 0, b.size() );
 
-        yy::MappedFile c;
+        yy::YMappedFile c;
         c = std::move( b );
         std::printf( "移动赋值后 : c 有效=%d, b 有效=%d, c 大小=%zu\n",
                      c ? 1 : 0, b ? 1 : 0, c.size() );
@@ -105,7 +105,7 @@ int main()
     }
 
     std::printf( "\n文件大小（磁盘上）: %lld 字节\n",
-                 static_cast<long long>( yy::fs::fsize( path ) ) );
+                 static_cast<long long>( yy::fsize( path ) ) );
 
     return 0;
 }

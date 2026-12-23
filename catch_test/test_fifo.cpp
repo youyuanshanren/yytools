@@ -9,9 +9,9 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * 覆盖 yy/fifo.h：同进程内 CFifoRead + CFifoWrite 收发字节一致性、
+ * 覆盖 yy/YFifo.h：同进程内 CFifoRead + CFifoWrite 收发字节一致性、
  * waitForConnect/isConnected、init/send 失败路径、写端析构自动发送
- * "@exit" 标记。管道名用 TempDir 下唯一路径；读端回调在读线程执行、
+ * "@exit" 标记。管道名用 YTempDir 下唯一路径；读端回调在读线程执行、
  * 写端 send 为同步调用，测试用轮询 + 超时，不做死等。
  * 实测行为备注（Linux）：
  * - 写端 O_WRONLY|O_NONBLOCK open 要求读端已阻塞在同一 inode 的 open
@@ -31,8 +31,8 @@
 #include <thread>
 #include <vector>
 
-#include "yy/fifo.h"
-#include "yy/fs.h"
+#include "yy/YFifo.h"
+#include "yy/YFs.h"
 
 #include "catch.hpp"
 
@@ -137,7 +137,7 @@ struct RxBuffer
 
 TEST_CASE( "fifo init failure paths" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_fifo_test_" );
+    yy::YTempDir dir( "/tmp", "yy_fifo_test_" );
     REQUIRE( dir.ok() );
 
     SECTION( "write init with empty name" )
@@ -179,7 +179,7 @@ TEST_CASE( "fifo init failure paths" )
 
 TEST_CASE( "fifo byte stream roundtrip with connect states" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_fifo_test_" );
+    yy::YTempDir dir( "/tmp", "yy_fifo_test_" );
     REQUIRE( dir.ok() );
 
     const string pipeName = dir.path() + "/roundtrip.pipe";
@@ -226,7 +226,7 @@ TEST_CASE( "fifo byte stream roundtrip with connect states" )
 
 TEST_CASE( "fifo send empty payload fails after init" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_fifo_test_" );
+    yy::YTempDir dir( "/tmp", "yy_fifo_test_" );
     REQUIRE( dir.ok() );
 
     const string pipeName = dir.path() + "/empty_send.pipe";
@@ -251,7 +251,7 @@ TEST_CASE( "fifo send empty payload fails after init" )
 
 TEST_CASE( "fifo chunks larger than maxLen are reassembled" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_fifo_test_" );
+    yy::YTempDir dir( "/tmp", "yy_fifo_test_" );
     REQUIRE( dir.ok() );
 
     const string pipeName = dir.path() + "/maxlen.pipe";
@@ -288,7 +288,7 @@ TEST_CASE( "fifo chunks larger than maxLen are reassembled" )
 
 TEST_CASE( "fifo destructor of writer delivers exit marker" )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_fifo_test_" );
+    yy::YTempDir dir( "/tmp", "yy_fifo_test_" );
     REQUIRE( dir.ok() );
 
     const string pipeName = dir.path() + "/exit_marker.pipe";

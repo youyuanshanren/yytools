@@ -15,8 +15,8 @@
 #include <limits>
 #include <string>
 
-#include "yy/dtoa.h"
-#include "yy/string.h"
+#include "yy/YDtoa.h"
+#include "yy/YString.h"
 
 #include "catch.hpp"
 
@@ -42,7 +42,7 @@ TEST_CASE( "dtoa roundtrip test" )
     {
         const std::string s = dtoa( v );
         CHECK_FALSE( s.empty() );
-        const double back = toDouble( s, 0.0 );
+        const double back = YString::toDouble( s, 0.0 );
         CHECK( back == v );
     }
 
@@ -51,7 +51,7 @@ TEST_CASE( "dtoa roundtrip test" )
     for ( const float v : fcases )
     {
         const std::string s = dtoa( v );
-        const float back = static_cast<float>( toDouble( s, 0.0 ) );
+        const float back = static_cast<float>( YString::toDouble( s, 0.0 ) );
         CHECK( back == v );
     }
 }

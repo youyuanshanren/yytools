@@ -15,7 +15,7 @@
 #include <thread>
 
 #include "yy/standalone/debug_simple.h"
-#include "yy/timer.h"
+#include "yy/YTimer.h"
 
 #include "catch.hpp"
 
@@ -27,7 +27,7 @@ TEST_CASE( "timer basic test" )
 {
     SECTION( "timer constructor and start" )
     {
-        QueueTimer t1( 50, false );
+        YQueueTimer t1( 50, false );
         CHECK( t1.isActive() == false );
         t1.start();
         CHECK( t1.isActive() == true );
@@ -38,7 +38,7 @@ TEST_CASE( "timer basic test" )
     SECTION( "timer with callback" )
     {
         atomic<int> count { 0 };
-        QueueTimer t2( 50, [ &count ]() { count++; }, false );
+        YQueueTimer t2( 50, [ &count ]() { count++; }, false );
         t2.start();
         this_thread::sleep_for( chrono::milliseconds( 100 ) );
         CHECK( count == 1 );
@@ -47,7 +47,7 @@ TEST_CASE( "timer basic test" )
     SECTION( "timer repeat" )
     {
         atomic<int> count { 0 };
-        QueueTimer t3( 30, [ &count ]() { count++; }, true );
+        YQueueTimer t3( 30, [ &count ]() { count++; }, true );
         t3.start();
         this_thread::sleep_for( chrono::milliseconds( 100 ) );
         t3.stop();

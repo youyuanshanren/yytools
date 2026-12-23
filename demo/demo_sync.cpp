@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::ReadWriteLock / yy::Semaphore 使用演示
+ * @brief   yy::YReadWriteLock / yy::YSemaphore 使用演示
  * @file    demo_sync.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -23,7 +23,7 @@
 #include <thread>
 #include <vector>
 
-#include "yy/sync.h"
+#include "yy/YSync.h"
 
 int yyDemoSyncMain();
 
@@ -46,7 +46,7 @@ int yyDemoSyncMain()
     // 1. 多读者并发
     // -----------------------------------------------------------------
     {
-        yy::ReadWriteLock lock;
+        yy::YReadWriteLock lock;
         std::atomic<int>    concurrent { 0 };
         std::atomic<int>    maxConcurrent { 0 };
         std::atomic<int>    readers { 0 };
@@ -87,7 +87,7 @@ int yyDemoSyncMain()
     // 2. 写者独占
     // -----------------------------------------------------------------
     {
-        yy::ReadWriteLock lock;
+        yy::YReadWriteLock lock;
         lock.lockWrite();
 
         // 写锁持有期间，读锁与写锁都应拿不到
@@ -114,7 +114,7 @@ int yyDemoSyncMain()
     // POSIX 规定「持有写锁的线程再获取同一读写锁的读锁」是错误用法
     // （EDEADLK），会立即返回 false 而不是等待超时 —— 那是正确行为。
     {
-        yy::ReadWriteLock lock;
+        yy::YReadWriteLock lock;
 
         std::thread holder( [ & ] {
             lock.lockWrite();
@@ -153,7 +153,7 @@ int yyDemoSyncMain()
     // 4. 信号量：固定资源数
     // -----------------------------------------------------------------
     {
-        yy::Semaphore sem( 3 );  // 3 个令牌
+        yy::YSemaphore sem( 3 );  // 3 个令牌
         std::atomic<int> used { 0 };
         std::atomic<int> maxUsed { 0 };
 
@@ -199,7 +199,7 @@ int yyDemoSyncMain()
     // 5. 信号量：非阻塞与超时获取
     // -----------------------------------------------------------------
     {
-        yy::Semaphore sem( 1 );
+        yy::YSemaphore sem( 1 );
         if ( !sem.tryAcquire() )
         {
             std::printf( "[FAIL] 空信号量 tryAcquire 应失败\n" );

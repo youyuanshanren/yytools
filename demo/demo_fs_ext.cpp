@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   文件系统扩展（yy::fs::walkDir / matchPattern / glob /
+ * @brief   文件系统扩展（yy::walkDir / matchPattern / glob /
  *          copyTree / chmod / access）使用演示
  * @file    demo_fs_ext.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
@@ -10,15 +10,15 @@
  * @date    2026-12-09
  * **********************************************************************
  * @remarks
- * - 自包含演示，不联网；全部临时数据建在 yy::fs::TempDir 中，退出时自动清理
+ * - 自包含演示，不联网；全部临时数据建在 yy::YTempDir 中，退出时自动清理
  * ************************************************************************/
 #include <cstdio>
 #include <string>
 #include <vector>
 
-#include "yy/debug_log.h"
-#include "yy/fs.h"
-#include "yy/fs_ext.h"
+#include "yy/YDebugLog.h"
+#include "yy/YFs.h"
+#include "yy/YFsExt.h"
 
 namespace {
 
@@ -30,7 +30,7 @@ namespace {
  ************************************************************************/
 bool writeText( const std::string& path, const std::string& content )
 {
-    yy::fs::file f;
+    yy::YFile f;
     if ( !f.open( path, 'w' ) )
     {
         return false;
@@ -47,7 +47,7 @@ bool writeText( const std::string& path, const std::string& content )
  ************************************************************************/
 std::string readText( const std::string& path )
 {
-    yy::fs::file f;
+    yy::YFile f;
     if ( !f.open( path, 'r' ) )
     {
         return std::string();
@@ -72,12 +72,12 @@ void show( const char* label, bool value )
 int main()
 {
     // 日志同步输出，保证与 printf 的输出顺序一致（不依赖 library_guard）
-    yy::MessageLoggerCtrl::setSyncType();
+    yy::YMessageLoggerCtrl::setSyncType();
 
     std::printf( "=== File System Extension Demo ===\n" );
 
     // 全部演示数据放在临时目录中，析构时自动递归删除
-    yy::fs::TempDir work( ".", "yy_demo_fs_ext_" );
+    yy::YTempDir work( ".", "yy_demo_fs_ext_" );
     if ( !work.ok() )
     {
         std::printf( "create temp dir failed\n" );
@@ -90,16 +90,16 @@ int main()
     //   root/a.txt        root/b.log        root/.hidden
     //   root/sub/c.txt    root/sub/d.dat
     //   root/sub/deep/e.txt
-    const std::string sub     = yy::fs::pathJoin( root, "sub" );
-    const std::string deep    = yy::fs::pathJoin( sub, "deep" );
-    const std::string fileTxt = yy::fs::pathJoin( root, "a.txt" );
-    const std::string fileLog = yy::fs::pathJoin( root, "b.log" );
-    const std::string fileHid = yy::fs::pathJoin( root, ".hidden" );
-    const std::string fileC   = yy::fs::pathJoin( sub, "c.txt" );
-    const std::string fileD   = yy::fs::pathJoin( sub, "d.dat" );
-    const std::string fileE   = yy::fs::pathJoin( deep, "e.txt" );
+    const std::string sub     = yy::pathJoin( root, "sub" );
+    const std::string deep    = yy::pathJoin( sub, "deep" );
+    const std::string fileTxt = yy::pathJoin( root, "a.txt" );
+    const std::string fileLog = yy::pathJoin( root, "b.log" );
+    const std::string fileHid = yy::pathJoin( root, ".hidden" );
+    const std::string fileC   = yy::pathJoin( sub, "c.txt" );
+    const std::string fileD   = yy::pathJoin( sub, "d.dat" );
+    const std::string fileE   = yy::pathJoin( deep, "e.txt" );
 
-    yy::fs::makeDirs( deep );
+    yy::makeDirs( deep );
     writeText( fileTxt, "content-A" );
     writeText( fileLog, "content-B" );
     writeText( fileHid, "hidden" );
@@ -114,7 +114,7 @@ int main()
     {
         int files = 0;
         int dirs  = 0;
-        const int total = yy::fs::walkDir(
+        const int total = yy::walkDir(
             root,
             [&]( const std::string& /*path*/,
                  const std::string& name,
@@ -143,26 +143,26 @@ int main()
     {
         // 返回值 = 遍历到的条目总数；cb = 实际回调出去的条目数
         int cb    = 0;
-        int total = yy::fs::walkDir(
+        int total = yy::walkDir(
             root,
             [&]( const std::string&, const std::string&, bool, int ) { ++cb; },
-            yy::fs::WalkOptions{ false, true, true, 0, false } );
+            yy::WalkOptions{ false, true, true, 0, false } );
         std::printf( "  maxDepth=0 total=%d cb=%d\n", total, cb );
         show( "maxDepth=0 -> only direct children (4)", total == 4 && cb == 4 );
 
         cb    = 0;
-        total = yy::fs::walkDir(
+        total = yy::walkDir(
             root,
             [&]( const std::string&, const std::string&, bool, int ) { ++cb; },
-            yy::fs::WalkOptions{ false, false, true, -1, false } );
+            yy::WalkOptions{ false, false, true, -1, false } );
         std::printf( "  includeDirs=false total=%d cb=%d\n", total, cb );
         show( "includeDirs=false -> cb files only (6)", total == 8 && cb == 6 );
 
         cb    = 0;
-        total = yy::fs::walkDir(
+        total = yy::walkDir(
             root,
             [&]( const std::string&, const std::string&, bool, int ) { ++cb; },
-            yy::fs::WalkOptions{ false, true, true, -1, true } );
+            yy::WalkOptions{ false, true, true, -1, true } );
         std::printf( "  skipHidden=true total=%d cb=%d\n", total, cb );
         show( "skipHidden=true -> hidden excluded (7)", total == 7 && cb == 7 );
     }
@@ -172,12 +172,12 @@ int main()
     // ----------------------------------------------------------------
     std::printf( "\n[Test 3] matchPattern\n" );
     {
-        show( "\"a.txt\"  vs \"*.txt\"", yy::fs::matchPattern( "a.txt", "*.txt" ) );
-        show( "\"a.txt\"  vs \"?.txt\"", yy::fs::matchPattern( "a.txt", "?.txt" ) );
-        show( "\"a.txt\"  vs \"[ab].txt\"", yy::fs::matchPattern( "a.txt", "[ab].txt" ) );
-        show( "\"a.txt\"  vs \"[!ab].txt\"", yy::fs::matchPattern( "a.txt", "[!ab].txt" ) );
-        show( "\"a.txt\"  vs \"*.log\"", yy::fs::matchPattern( "a.txt", "*.log" ) );
-        show( "\"abc\"    vs \"a?c\"", yy::fs::matchPattern( "abc", "a?c" ) );
+        show( "\"a.txt\"  vs \"*.txt\"", yy::matchPattern( "a.txt", "*.txt" ) );
+        show( "\"a.txt\"  vs \"?.txt\"", yy::matchPattern( "a.txt", "?.txt" ) );
+        show( "\"a.txt\"  vs \"[ab].txt\"", yy::matchPattern( "a.txt", "[ab].txt" ) );
+        show( "\"a.txt\"  vs \"[!ab].txt\"", yy::matchPattern( "a.txt", "[!ab].txt" ) );
+        show( "\"a.txt\"  vs \"*.log\"", yy::matchPattern( "a.txt", "*.log" ) );
+        show( "\"abc\"    vs \"a?c\"", yy::matchPattern( "abc", "a?c" ) );
     }
 
     // ----------------------------------------------------------------
@@ -185,7 +185,7 @@ int main()
     // ----------------------------------------------------------------
     std::printf( "\n[Test 4] glob\n" );
     {
-        const std::vector<std::string> g1 = yy::fs::glob( root + "/*.txt" );
+        const std::vector<std::string> g1 = yy::glob( root + "/*.txt" );
         std::printf( "  pattern %s/*.txt -> %zu\n", root.c_str(), g1.size() );
         for ( const auto& p : g1 )
         {
@@ -193,7 +193,7 @@ int main()
         }
         show( "root/*.txt -> 1 entry (a.txt)", g1.size() == 1 );
 
-        const std::vector<std::string> g2 = yy::fs::glob( root + "/**/*.txt" );
+        const std::vector<std::string> g2 = yy::glob( root + "/**/*.txt" );
         std::printf( "  pattern %s/**/*.txt -> %zu\n", root.c_str(), g2.size() );
         for ( const auto& p : g2 )
         {
@@ -202,7 +202,7 @@ int main()
         // a.txt + sub/c.txt + sub/deep/e.txt
         show( "root/**/*.txt -> 3 entries", g2.size() == 3 );
 
-        const std::vector<std::string> g3 = yy::fs::glob( root + "/sub/*" );
+        const std::vector<std::string> g3 = yy::glob( root + "/sub/*" );
         std::printf( "  pattern %s/sub/* -> %zu\n", root.c_str(), g3.size() );
         for ( const auto& p : g3 )
         {
@@ -217,14 +217,14 @@ int main()
     // ----------------------------------------------------------------
     std::printf( "\n[Test 5] copyTree\n" );
     {
-        const std::string dst = yy::fs::pathJoin( root, "copy_dst" );
-        show( "copyTree(sub -> copy_dst)", yy::fs::copyTree( sub, dst ) );
+        const std::string dst = yy::pathJoin( root, "copy_dst" );
+        show( "copyTree(sub -> copy_dst)", yy::copyTree( sub, dst ) );
 
-        const std::string dstC = yy::fs::pathJoin( dst, "c.txt" );
-        const std::string dstD = yy::fs::pathJoin( dst, "d.dat" );
-        const std::string dstE = yy::fs::pathJoin( dst, "deep", "e.txt" );
+        const std::string dstC = yy::pathJoin( dst, "c.txt" );
+        const std::string dstD = yy::pathJoin( dst, "d.dat" );
+        const std::string dstE = yy::pathJoin( dst, "deep", "e.txt" );
         std::printf( "  copied files: %zu\n",
-                     yy::fs::glob( dst + "/**/*" ).size() );
+                     yy::glob( dst + "/**/*" ).size() );
         show( "dst/c.txt content == src content",
               readText( dstC ) == readText( fileC ) );
         show( "dst/d.dat content == src content",
@@ -235,11 +235,11 @@ int main()
 
         // overwrite=false：已存在文件不覆盖
         writeText( dstC, "OVERWRITTEN" );
-        yy::fs::copyTree( sub, dst, false );
+        yy::copyTree( sub, dst, false );
         show( "overwrite=false keeps old content",
               readText( dstC ) == "OVERWRITTEN" );
         // overwrite=true：覆盖
-        yy::fs::copyTree( sub, dst, true );
+        yy::copyTree( sub, dst, true );
         show( "overwrite=true restores content",
               readText( dstC ) == readText( fileC ) );
     }
@@ -250,27 +250,27 @@ int main()
     std::printf( "\n[Test 6] chmod / access\n" );
     {
         show( "access(a.txt, Read) before chmod",
-              yy::fs::access( fileTxt, yy::fs::AccessMode::Read ) );
+              yy::access( fileTxt, yy::YAccessMode::Read ) );
         show( "access(a.txt, Write) before chmod",
-              yy::fs::access( fileTxt, yy::fs::AccessMode::Write ) );
+              yy::access( fileTxt, yy::YAccessMode::Write ) );
         show( "access(a.txt, Execute) before chmod",
-              yy::fs::access( fileTxt, yy::fs::AccessMode::Execute ) );
+              yy::access( fileTxt, yy::YAccessMode::Execute ) );
 
-        show( "chmod(a.txt, 0644)", yy::fs::chmod( fileTxt, 0644 ) );
+        show( "chmod(a.txt, 0644)", yy::chmod( fileTxt, 0644 ) );
         show( "access(a.txt, Read) after chmod 0644",
-              yy::fs::access( fileTxt, yy::fs::AccessMode::Read ) );
+              yy::access( fileTxt, yy::YAccessMode::Read ) );
         show( "access(a.txt, Execute) after chmod 0644",
-              yy::fs::access( fileTxt, yy::fs::AccessMode::Execute ) );
+              yy::access( fileTxt, yy::YAccessMode::Execute ) );
 
-        show( "chmod(a.txt, 0755)", yy::fs::chmod( fileTxt, 0755 ) );
+        show( "chmod(a.txt, 0755)", yy::chmod( fileTxt, 0755 ) );
         show( "access(a.txt, Execute) after chmod 0755",
-              yy::fs::access( fileTxt, yy::fs::AccessMode::Execute ) );
+              yy::access( fileTxt, yy::YAccessMode::Execute ) );
 
         show( "access(missing file, Read)",
-              yy::fs::access( yy::fs::pathJoin( root, "nope.txt" ),
-                              yy::fs::AccessMode::Read ) );
+              yy::access( yy::pathJoin( root, "nope.txt" ),
+                              yy::YAccessMode::Read ) );
         show( "chmod(missing file) fails",
-              !yy::fs::chmod( yy::fs::pathJoin( root, "nope.txt" ), 0644 ) );
+              !yy::chmod( yy::pathJoin( root, "nope.txt" ), 0644 ) );
     }
 
     std::printf( "\n=== File System Extension demo completed! ===\n" );

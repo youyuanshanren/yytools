@@ -22,14 +22,15 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 # 不格式化的目录（第三方库、构建产物、工具/文档等）
+# 用前缀匹配：实际目录可能是 build-pc / build-android / build-qnx / build-win32
+# 等带平台后缀的变体，必须全部排除，否则构建产物里成百上千的 CMake
+# 生成文件会被逐个格式化，脚本表现为长时间无输出"卡住"。
 EXCLUDED_DIRS = {
     ".git",
     "third_party",   # nlohmann/json 等第三方源码
-    "build",
-    "build-pkg",
-    "build-shared",
     "output",
     "dist",
     "backup",
@@ -37,6 +38,7 @@ EXCLUDED_DIRS = {
     "docs",
     ".vs",
 }
+EXCLUDED_DIR_PREFIXES = ("build",)
 
 CPP_EXTENSIONS = {".h", ".hpp", ".cpp", ".cc", ".c"}
 CMAKE_EXTENSIONS = {".cmake"}
@@ -75,11 +77,17 @@ def is_cmake_file(path: str) -> bool:
             or name in CMAKE_FILENAMES)
 
 
+def _is_excluded_dir(name: str) -> bool:
+    if name in EXCLUDED_DIRS:
+        return True
+    return any(name.startswith(p) for p in EXCLUDED_DIR_PREFIXES)
+
+
 def collect_files(root: str, kinds: str) -> list:
     """遍历目录收集目标文件。kinds: 'cpp' / 'cmake' / 'all'"""
     files = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in EXCLUDED_DIRS]
+        dirnames[:] = [d for d in dirnames if not _is_excluded_dir(d)]
         for name in filenames:
             ext = os.path.splitext(name)[1]
             if (ext in CPP_EXTENSIONS
@@ -92,11 +100,17 @@ def collect_files(root: str, kinds: str) -> list:
 
 
 def run_tool(exe: str, args: list, path: str) -> bool:
-    result = subprocess.run(
-        [exe] + args + [path],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
+    try:
+        result = subprocess.run(
+            [exe] + args + [path],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=60,
+        )
+    except subprocess.TimeoutExpired:
+        print("TIMEOUT (60s)! {} [{}]".format(
+            os.path.basename(exe), path), flush=True)
+        return False
     if result.returncode != 0:
         print("ERROR! {} [{}]: {}".format(
             os.path.basename(exe),
@@ -122,30 +136,48 @@ def format_file(tools: dict, path: str, repo_root: str) -> bool:
 
 def format_targets(tools: dict, cpp_targets: list, cmake_targets: list,
                    repo_root: str) -> int:
+    started = time.monotonic()
     ok = 0
     failed = 0
+
+    def run_batch(label: str, targets: list, kinds: str):
+        nonlocal ok, failed
+        count = 0
+        for path in targets:
+            if os.path.isdir(path):
+                candidates = collect_files(path, kinds)
+            else:
+                candidates = [path]
+            for f in candidates:
+                rel = os.path.relpath(f, repo_root)
+                i = ok + failed + 1
+                print("[{}/{}] {} ... ".format(i, total, rel), end="", flush=True)
+                t0 = time.monotonic()
+                good = format_file(tools, f, repo_root)
+                dt = time.monotonic() - t0
+                if good:
+                    ok += 1
+                else:
+                    failed += 1
+                count += 1
+                print("{} ({:.1f}s)".format("ok" if good else "FAIL", dt),
+                      flush=True)
+
+    # 先收集完整文件列表，才能在进度里显示总数（避免无输出"卡住"的观感）
+    all_files = []
     for path in cpp_targets:
-        if os.path.isdir(path):
-            candidates = collect_files(path, "cpp")
-        else:
-            candidates = [path]
-        for f in candidates:
-            if format_file(tools, f, repo_root):
-                ok += 1
-            else:
-                failed += 1
+        all_files += collect_files(path, "cpp") if os.path.isdir(path) else [path]
     for path in cmake_targets:
-        if os.path.isdir(path):
-            candidates = collect_files(path, "cmake")
-        else:
-            candidates = [path]
-        for f in candidates:
-            if format_file(tools, f, repo_root):
-                ok += 1
-            else:
-                failed += 1
+        all_files += collect_files(path, "cmake") if os.path.isdir(path) else [path]
+    total = len(all_files)
+    print("待格式化文件数: {}（C/C++ 与 CMake 合计）".format(total), flush=True)
+
+    run_batch("cpp", cpp_targets, "cpp")
+    run_batch("cmake", cmake_targets, "cmake")
+
     print("##################")
-    print("格式化完成: {} 成功, {} 失败".format(ok, failed), flush=True)
+    print("格式化完成: {} 成功, {} 失败, 总耗时 {:.1f}s".format(
+        ok, failed, time.monotonic() - started), flush=True)
     print("##################")
     return failed
 

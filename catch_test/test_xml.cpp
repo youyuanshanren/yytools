@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy/xml.h 适配层测试：解析、序列化、点路径取值、属性访问
+ * @brief   yy/YXml.h 适配层测试：解析、序列化、点路径取值、属性访问
  * @file    test_xml.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -13,7 +13,7 @@
 
 #include <string>
 
-#include "yy/xml.h"
+#include "yy/YXml.h"
 
 #include "catch.hpp"
 

@@ -2,6 +2,11 @@
 
 日期：2026-11-27　｜　宿主：Windows 10/11（x64）　｜　源码：`\\10.75.50.193\shared\05-git\yytools`
 
+> **命名说明**：本报告为历史记录（2026-11-27 / 2026-12-11 / 2026-12-16 三个批次）。文中出现的旧文件名
+> （`cmd_line.h` / `debug_log.h` / `data_stream.h` 等）已于 2026-12-23 命名统一批次改为 Y 前缀
+> （`YCmdLine.h` / `YDebugLog.h` / `yypack_data_stream.h` 等），对照关系见《yytools已实现模块.md》头部
+> 的命名说明与《QtCore类能力评估与Y前缀命名方案.md》。历史正文按当时状态保留，未逐一改写。
+
 ## 1. 结论
 
 源码在 Windows 上从零开始完成了一次完整的 configure → build → ctest：

@@ -1,10 +1,11 @@
 # yytools 待实现模块
 
-> 维护基线：2026-12-22（低成本批次落地：T-02 / T-03 / T-05 / T-06）
+> 维护基线：2026-12-23（命名统一批次 + QtCore 风格批次落地；文中旧文件名/旧类名已按 Y 前缀对照表同步改写，
+> 对照关系见《已实现》头部命名说明；未来新头按命名方案直接用 Y 前缀，如 `YCron.h` / `YCompress.h`）
 > 用途：yytools **尚未实现（或未完整实现）** 的能力池。成对文档：《yytools已实现模块.md》。
 > 本文件 2026-12-21 重写：去掉历史评审长文与多轮叙事（需要时查 git 历史），统一收敛为"总览表 + 紧凑条目"。
 > 2026-12-22 重新编号：待实现条目连续编号 T-01~T-06，配套工作 P-01~P-02，常态纪律 P-03，明确不做 T-07~T-09。历史文档与代码注释中的旧编号（T-08~T-21 / P-03~P-06 等）保留不动，引用已实现项时仍用旧编号。
-> 2026-12-22 低成本批次：T-02（CBOR）/ T-03（StringMatcher）/ T-05（TOML）/ T-06（dtoa）已落地，见《已实现》验证记录。
+> 2026-12-22 低成本批次：T-02（CBOR）/ T-03（YStringMatcher）/ T-05（TOML）/ T-06（dtoa）已落地，见《已实现》验证记录。
 
 ## 维护约定
 
@@ -25,7 +26,7 @@
 | P-01 | QNX 实机回归                                | P1     | 中   | SDP + 目标机              | 外部资源依赖，单独成批                             |
 | T-04 | zlib / gzip 压缩封装                       | P2     | 中   | zlib（系统库）            | 触发式；届时评估 zstd                              |
 
-> 需求方 2026-12-21 点名的「**信号量**」**已实现**（`yy::Semaphore`，`sync.h`，`demo_sync` / `test_sync`），不进本清单。
+> 需求方 2026-12-21 点名的「**信号量**」**已实现**（`yy::YSemaphore`，`YSync.h`，`demo_sync` / `test_sync`），不进本清单。
 > 本轮（2026-12-21）需求方点名 P0 已全部落地：T-20 / T-06 / T-21 / T-18 / T-17 / P-02（连同配套 P-01 单测补齐与 P-05 台账同步），见《已实现》验证记录。
 > 本轮（2026-12-22）低成本批次：T-02 / T-03 / T-05 / T-06 已落地，见《已实现》验证记录；P-03 配套脚本 `scripts/count.sh` 已落地，P-03 从总览表移除（纪律本身保留在 §四）。
 >
@@ -37,11 +38,11 @@
 
 ### T-01 Cron 表达式定时调度（P1，中）
 
-- **目标**：现有 `QueueTimer` / `LoopTaskQueue` 只能固定间隔，缺"每天 03:00""每周一 08:30"日历调度。
-- **建议接口**（新头 `cron.h`，可挂 `LoopTaskQueue`）：
+- **目标**：现有 `YQueueTimer` / `YLoopTaskQueue` 只能固定间隔，缺"每天 03:00""每周一 08:30"日历调度。
+- **建议接口**（新头 `YCron.h`，可挂 `YLoopTaskQueue`）：
   - `CronExpr::parse("0 3 * * *", &err)`：**bool + err 出参**（非抛式，错误信息带字段名）；5 段（分 时 日 月 周），支持 `*`、`*/n`、`a-b`、`a,b`、周/月英文缩写；另提供 `describe()` 人类可读描述
   - `bool next(std::time_t from, std::time_t& out)`：**纯函数**，`from` 恰为触发点时返回**下一个**触发点（排他，防自旋/重复触发）；用 `localtime_r` + 逐字段回填的"墙上时钟"算法处理 DST 跳变
-  - `CronTimer`：内部用 `QueueTimer` 按下次触发点单次投递，触发后重算
+  - `CronTimer`：内部用 `YQueueTimer` 按下次触发点单次投递，触发后重算
 - **验收**：`0 3 * * *`、`*/5 * * * *`、`0 0 29 2 *`（闰年）、月末 31 日、周 7/0 两种写法；单测直接喂 `std::time_t` 断言 `next()`，不依赖真实时钟；DST 行为在注释明确。
 
 ### P-02 QNX 日志落盘改写（P1，中）
@@ -49,7 +50,7 @@
 - **现状**：`debug_log_save.cpp` 依赖 `std::filesystem`，QNX 上被替换为 stub（`init()` 直接返回 false）→ **QNX 日志落盘与轮转实际不可用**，且违反本库"刻意不用 `std::filesystem`"的自定原则。
 - **方案**：用本库 `yy::fs` 改写（`makeDirs` / `getInfo` / rename），**不新增公共头**，Windows 分支一并统一走 `yy::fs`。
 - **验收**：
-  - `grep -rn "std::filesystem" libyytools/src/` 除 `exception.cpp` 的 `#if !defined(__QNX__)` 受保护分支外为空
+  - `grep -rn "std::filesystem" libyytools/src/` 除 `YException.cpp` 的 `#if !defined(__QNX__)` 受保护分支外为空
   - QNX 分支改用真实实现，`debug_log_save_stub.cpp` 可删除
   - PC 端日志落盘 + 轮转行为与改写前逐项一致（现有 `test_yy_savelog` 不修改即通过）；Android 端一并回归
 
@@ -59,7 +60,7 @@
 
 | 编号 | 模块                                                      | 触发条件                                        | 要点                                                                               |
 | ---- | --------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------- |
-| T-04 | zlib / gzip 封装（`compress.h`，`YY_WITH_ZLIB` 开关）   | xms 侧出现明确压缩/归档需求                     | 未启用时接口存在但返回 false；届时一并评估 zstd（单头可 vendored，更契合依赖模型） |
+| T-04 | zlib / gzip 封装（`YCompress.h`，`YY_WITH_ZLIB` 开关）   | xms 侧出现明确压缩/归档需求                     | 未启用时接口存在但返回 false；届时一并评估 zstd（单头可 vendored，更契合依赖模型） |
 
 ---
 
@@ -84,12 +85,12 @@
 | -------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | QtCore 依赖                                  | 不引入   | LGPL/Commercial 且体量大；只参考接口设计                                                                                                                                                                              |
 | `std::filesystem`                          | 不用     | QNX libc++8 兼容问题；文件系统走 POSIX/WinAPI（唯一违规文件 `debug_log_save.cpp` → P-02 改写）                                                                                                                     |
-| mimalloc 默认分配器                          | 暂不引入 | MIT、Linux/Android 可用；`memory.h` 已预留后端切换，接入只改编译开关                                                                                                                                                |
+| mimalloc 默认分配器                          | 暂不引入 | MIT、Linux/Android 可用；`YMemory.h` 已预留后端切换，接入只改编译开关                                                                                                                                                |
 | 协程调度（co/co.h 风格）                     | 不做     | 改变整个并发模型；现有线程池 + 定时器 + 循环队列够用                                                                                                                                                                  |
 | TCP/UDP/组播/事件循环/ping/SNTP/网卡枚举     | 不做     | 由兄弟工程 `/mnt/hdd_data/05-git/yynet` 覆盖                                                                                                                                                                        |
-| 双向本机 IPC（unix socket / 命名管道服务端） | 不做     | yynet 的 `unix_socket.h`；`fifo.h` 只做单向、`ShmFdTransfer` 只传 fd                                                                                                                                                    |
+| 双向本机 IPC（unix socket / 命名管道服务端） | 不做     | yynet 的 `unix_socket.h`；`YFifo.h` 只做单向、`ShmFdTransfer` 只传 fd                                                                                                                                                    |
 | 字节序转换（endian）                         | 不做     | yynet 的 `endian.h`                                                                                                                                                                                                   |
 | RPC / JSON-RPC                               | 不做     | 与 zenoh（zmw）通信栈重叠                                                                                                                                                                                             |
-| **T-07** 动态类型容器（QVariant 风格）       | 不做     | nlohmann/json 已是完备动态类型容器；MessageBus 是强类型 topic 路由（弱类型 payload 非其缺口）；复活条件：需要 `std::variant` 强类型联合体但不需要 JSON 可打印性（如定长二进制包头），且必须提供与 `yy::json` 互转 |
+| **T-07** 动态类型容器（QVariant 风格）       | 不做     | nlohmann/json 已是完备动态类型容器；YMessageBus 是强类型 topic 路由（弱类型 payload 非其缺口）；复活条件：需要 `std::variant` 强类型联合体但不需要 JSON 可打印性（如定长二进制包头），且必须提供与 `yy::json` 互转 |
 | **T-08** 线程局部错误码                      | 暂不做   | 与本库"返回 bool + err 出参"风格冲突（隐式状态 vs 显式无状态）；复活条件：调用链深处产生错误且确实无法出参透传，且只新增不改造                                                                                |
 | **T-09** 原子操作兼容封装                    | 不做     | 四端工具链 `std::atomic` 完整可用；真出现 32 位缺 `__atomic_*` 时正确解法是 `-latomic`，非自研封装                                                                                                              |

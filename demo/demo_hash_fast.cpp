@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-#include "yy/hash_fast.h"
+#include "yy/YHashFast.h"
 
 int main()
 {
@@ -74,8 +74,8 @@ int main()
     bool all_ok = true;
     for ( size_t chunk = 1; chunk <= 37; ++chunk )
     {
-        yy::XxHash32 a;
-        yy::XxHash64 b;
+        yy::YXxHash32 a;
+        yy::YXxHash64 b;
         for ( size_t pos = 0; pos < data.size(); pos += chunk )
         {
             const size_t n =

@@ -13,7 +13,7 @@
  *   返回空串（合法 JSON 输出不会为空串）；
  * - decode(text, val, err) / decode_file(file, val, err)：外层 try/catch
  *   捕获全部异常，失败返回 false 并将错误描述写入 *err；
- * - 风格与 yy/json.h 的非抛式适配层一致。
+ * - 风格与 yy/YJson.h 的非抛式适配层一致。
  ************************************************************************/
 #ifndef YY_YYPACK_JSON_PACK_H
 #define YY_YYPACK_JSON_PACK_H

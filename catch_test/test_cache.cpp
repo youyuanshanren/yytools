@@ -18,13 +18,13 @@
 #include <thread>
 #include <vector>
 
-#include "yy/cache.h"
+#include "yy/YCache.h"
 
 #include "catch.hpp"
 
 TEST_CASE( "lru cache eviction and promotion" )
 {
-    yy::LruCache<std::string, int> cache( 2 );
+    yy::YLruCache<std::string, int> cache( 2 );
     CHECK( cache.capacity() == 2 );
     CHECK( cache.empty() );
 
@@ -64,7 +64,7 @@ TEST_CASE( "lru cache eviction and promotion" )
 
 TEST_CASE( "lru cache forEach order" )
 {
-    yy::LruCache<int, int> cache( 3 );
+    yy::YLruCache<int, int> cache( 3 );
     cache.put( 1, 1 );
     cache.put( 2, 2 );
     cache.put( 3, 3 );
@@ -83,7 +83,7 @@ TEST_CASE( "lru cache forEach order" )
 
 TEST_CASE( "lru cache zero capacity" )
 {
-    yy::LruCache<int, int> cache( 0 );
+    yy::YLruCache<int, int> cache( 0 );
     cache.put( 1, 1 );
     CHECK( cache.empty() );
     CHECK_FALSE( cache.contains( 1 ) );
@@ -91,7 +91,7 @@ TEST_CASE( "lru cache zero capacity" )
 
 TEST_CASE( "ttl cache expiry" )
 {
-    yy::TtlCache<std::string, int> cache( std::chrono::milliseconds( 30 ) );
+    yy::YTtlCache<std::string, int> cache( std::chrono::milliseconds( 30 ) );
     CHECK( cache.ttl().count() == 30 );
 
     cache.put( "k", 7 );
@@ -124,7 +124,7 @@ TEST_CASE( "ttl cache expiry" )
 
 TEST_CASE( "ttl cache overwrite refreshes expiry" )
 {
-    yy::TtlCache<int, int> cache( std::chrono::milliseconds( 60 ) );
+    yy::YTtlCache<int, int> cache( std::chrono::milliseconds( 60 ) );
     cache.put( 1, 1 );
     std::this_thread::sleep_for( std::chrono::milliseconds( 40 ) );
     cache.put( 1, 2 );  // 刷新过期时间

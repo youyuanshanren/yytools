@@ -29,7 +29,7 @@
 #include "yypack_traits.h"
 #include "yypack_util.h"
 
-#include "yy/json.h"
+#include "yy/YJson.h"
 
 namespace yypack {
 
@@ -40,7 +40,7 @@ class JsonNode
 {
 public:
     typedef YYDecoder<JsonNode> decoder;
-    typedef yy::json::const_iterator Iterator;
+    typedef yy::json::const_iterator YIterator;
 
     explicit JsonNode( const yy::json* val = nullptr )
         : v( val )
@@ -100,7 +100,7 @@ public:
 
     JsonNode Next( decoder& de,
                    const JsonNode& parent,
-                   Iterator& iter,
+                   YIterator& iter,
                    std::string& key )
     {
         if ( parent.v == nullptr || !parent.v->is_object() )

@@ -704,7 +704,7 @@ std::string cfg = yy::os::stdPath( yy::os::StdPath::ConfigDir );
 
 - On Android it's recommended to have the host inject the `YY_ANDROID_APP_HOME` environment variable pointing to the app private directory; when unset, falls back to subdirectories under `/data/local/tmp/yytools_<exeName>`.
 
-### 25. Daemonization `yy::daemonize` (`daemon.h`)
+### 25. Daemonization `YDaemon::daemonize` (`daemon.h`)
 
 ```cpp
 #include "yy/daemon.h"
@@ -712,7 +712,7 @@ std::string cfg = yy::os::stdPath( yy::os::StdPath::ConfigDir );
 yy::DaemonOptions opt;
 opt.workingDir = "/var/lib/myapp";
 opt.pidFile    = "/var/run/myapp.pid";
-if ( yy::daemonize( opt ) )
+if ( YDaemon::daemonize( opt ) )
 {
     // Already in daemon mode, stdin/stdout/stderr redirected to /dev/null
 }
@@ -723,15 +723,15 @@ if ( yy::daemonize( opt ) )
 - `workingDir` and `pidFile` are absolutized before `chdir`, avoiding writes to the wrong location after the directory switch.
 - Windows not supported, returns false and suggests using the Service Control Manager instead.
 
-### 26. CSV Read/Write `yy::csvRead` / `csvWrite` (`csv.h`)
+### 26. CSV Read/Write `YCsv::csvRead` / `csvWrite` (`csv.h`)
 
 ```cpp
 #include "yy/csv.h"
 
 std::vector<yy::CsvRow> rows;
-yy::csvRead( "data.csv", rows, /*header=*/true );
+YCsv::csvRead( "data.csv", rows, /*header=*/true );
 
-yy::csvWrite( "out.csv", rows, { "名称", "描述" } );
+YCsv::csvWrite( "out.csv", rows, { "名称", "描述" } );
 ```
 
 - Correctly handles quoted fields, double-quote escaping (`""`), **newlines inside quoted fields**, both CRLF and LF.
@@ -771,7 +771,7 @@ bucket.acquire();   // Block until a token is obtained
 - `rate` determines token refill speed, `capacity` limits burst; `rate <= 0` always rejects.
 - **Internally locked, thread-safe**; `available()` returns current token count.
 
-### 29. AES Encryption `yy::aesEncryptBlock` / `aesCtrCrypt` (`aes.h`)
+### 29. AES Encryption `YAes::aesEncryptBlock` / `aesCtrCrypt` (`aes.h`)
 
 Self-developed AES implementation (FIPS-197), **no third-party crypto library introduced**.
 
@@ -780,13 +780,13 @@ Self-developed AES implementation (FIPS-197), **no third-party crypto library in
 
 uint8_t key[ 32 ] = { /* ... */ };
 uint8_t iv[ 16 ];
-yy::aesRandomIv( iv );                    // Random IV
+YAes::aesRandomIv( iv );                    // Random IV
 
 uint8_t out[ 16 ];
-yy::aesEncryptBlock( key, sizeof( key ), plain, out );   // Single block ECB (self-test only)
+YAes::aesEncryptBlock( key, sizeof( key ), plain, out );   // Single block ECB (self-test only)
 
 // Streaming CTR mode: same key+iv always yields same ciphertext, iv must never repeat for the same key
-yy::aesCtrCrypt( key, sizeof( key ), iv, in, inLen, out );
+YAes::aesCtrCrypt( key, sizeof( key ), iv, in, inLen, out );
 ```
 
 - Supports AES-128 / 192 / 256, full KeyExpansion and inverse transforms; correctness guaranteed by **official FIPS-197 test vectors** (see `demo/demo_aes.cpp`).

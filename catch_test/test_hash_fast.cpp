@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <string>
 
-#include "yy/hash_fast.h"
+#include "yy/YHashFast.h"
 
 #include "catch.hpp"
 
@@ -107,8 +107,8 @@ TEST_CASE( "xxHash streaming equals one-shot for every chunk size" )
 
     for ( size_t chunk = 1; chunk <= 40; ++chunk )
     {
-        yy::XxHash32 a( 42 );
-        yy::XxHash64 b( 42 );
+        yy::YXxHash32 a( 42 );
+        yy::YXxHash64 b( 42 );
         for ( size_t pos = 0; pos < data.size(); pos += chunk )
         {
             const size_t n =
@@ -125,8 +125,8 @@ TEST_CASE( "xxHash streaming equals one-shot for every chunk size" )
     }
 
     // 逐字节灌入也必须一致
-    yy::XxHash32 c( 42 );
-    yy::XxHash64 d( 42 );
+    yy::YXxHash32 c( 42 );
+    yy::YXxHash64 d( 42 );
     for ( char ch : data )
     {
         c.update( &ch, 1 );
@@ -152,8 +152,8 @@ TEST_CASE( "xxHash 16/32 byte boundary lengths" )
     {
         data.push_back( static_cast<char>( i * 13 + 5 ) );
         const size_t n = data.size();
-        yy::XxHash32 a;
-        yy::XxHash64 b;
+        yy::YXxHash32 a;
+        yy::YXxHash64 b;
         a.update( data.data(), n );
         b.update( data.data(), n );
         CHECK( a.digest() == yy::xxHash32( data.data(), n ) );

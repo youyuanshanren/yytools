@@ -13,7 +13,7 @@
  * 轮询 / ReadDirectoryChangesW，用例不区分平台只验证行为）下：
  * 文件创建 / 修改 / 删除、子目录内文件变化（递归捕获）、重命名事件、
  * removePath 停止上报、start 前后的基线不误报既有文件。
- * 用 fs::TempDir 隔离，事件在限时轮询内收集，断言"事件出现过"。
+ * 用 yy::YTempDir 隔离，事件在限时轮询内收集，断言"事件出现过"。
  ************************************************************************/
 
 #include <atomic>
@@ -24,8 +24,8 @@
 #include <thread>
 #include <vector>
 
-#include "yy/fs.h"
-#include "yy/fs_watcher.h"
+#include "yy/YFs.h"
+#include "yy/YFileSystemWatcher.h"
 
 #include "catch.hpp"
 
@@ -34,14 +34,14 @@ namespace {
 /// 事件收集器（线程安全：fs_watcher 回调在 poll 线程同步触发，仅本线程访问）
 struct EventCollector
 {
-    std::vector<std::pair<yy::FsEvent, std::string>> events;
+    std::vector<std::pair<yy::YFsEvent, std::string>> events;
 
-    void onEvent( yy::FsEvent e, const std::string& p )
+    void onEvent( yy::YFsEvent e, const std::string& p )
     {
         events.emplace_back( e, p );
     }
 
-    bool hasEvent( yy::FsEvent e, const std::string& sub ) const
+    bool hasEvent( yy::YFsEvent e, const std::string& sub ) const
     {
         for ( const auto& ev : events )
         {
@@ -56,7 +56,7 @@ struct EventCollector
 };
 
 /// 在时限内持续 poll 直到谓词满足；返回是否满足
-bool waitFor( yy::FileSystemWatcher& w,
+bool waitFor( yy::YFileSystemWatcher& w,
               EventCollector& c,
               int timeoutMs,
               const std::function<bool( const EventCollector& )>& pred )
@@ -85,7 +85,7 @@ void writeFile( const std::string& path, const std::string& content )
 
 TEST_CASE( "fs watcher start without path" )
 {
-    yy::FileSystemWatcher w;
+    yy::YFileSystemWatcher w;
     CHECK( w.start() );
     CHECK( static_cast<bool>( w ) );
     CHECK( w.poll( 10 ) == 0 );  // 无监听路径：不产生事件
@@ -95,12 +95,12 @@ TEST_CASE( "fs watcher start without path" )
 
 TEST_CASE( "fs watcher create modify delete file" )
 {
-    yy::fs::TempDir td( ".", "yy_test_fswatch_" );
-    yy::FileSystemWatcher w;
+    yy::YTempDir td( ".", "yy_test_fswatch_" );
+    yy::YFileSystemWatcher w;
     EventCollector c;
 
     w.setCallback(
-        [ &c ]( yy::FsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
+        [ &c ]( yy::YFsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
     REQUIRE( w.addPath( td.path() ) );
     REQUIRE( w.start() );
 
@@ -109,34 +109,34 @@ TEST_CASE( "fs watcher create modify delete file" )
     writeFile( f, "v1" );
     CHECK( waitFor(
         w, c, 3000, []( const EventCollector& cc )
-        { return cc.hasEvent( yy::FsEvent::Created, "file_a.txt" ); } ) );
+        { return cc.hasEvent( yy::YFsEvent::Created, "file_a.txt" ); } ) );
 
     // 修改（轮询实现按 mtime/size 判定；写入不同长度内容）
     std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
     writeFile( f, "changed-content-longer" );
     CHECK( waitFor(
         w, c, 3000, []( const EventCollector& cc )
-        { return cc.hasEvent( yy::FsEvent::Modified, "file_a.txt" ); } ) );
+        { return cc.hasEvent( yy::YFsEvent::Modified, "file_a.txt" ); } ) );
 
     // 删除
     std::remove( f.c_str() );
     CHECK( waitFor(
         w, c, 3000, []( const EventCollector& cc )
-        { return cc.hasEvent( yy::FsEvent::Deleted, "file_a.txt" ); } ) );
+        { return cc.hasEvent( yy::YFsEvent::Deleted, "file_a.txt" ); } ) );
 
     w.stop();
 }
 
 TEST_CASE( "fs watcher baseline not reporting existing files" )
 {
-    yy::fs::TempDir td( ".", "yy_test_fswatch_base_" );
+    yy::YTempDir td( ".", "yy_test_fswatch_base_" );
     const std::string pre = td.path() + "/preexisting.txt";
     writeFile( pre, "old" );
 
-    yy::FileSystemWatcher w;
+    yy::YFileSystemWatcher w;
     EventCollector c;
     w.setCallback(
-        [ &c ]( yy::FsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
+        [ &c ]( yy::YFsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
     REQUIRE( w.addPath( td.path() ) );
     REQUIRE( w.start() );
 
@@ -145,7 +145,7 @@ TEST_CASE( "fs watcher baseline not reporting existing files" )
     for ( int i = 0; i < 5 && !reported; ++i )
     {
         w.poll( 50 );
-        reported = c.hasEvent( yy::FsEvent::Created, "preexisting.txt" );
+        reported = c.hasEvent( yy::YFsEvent::Created, "preexisting.txt" );
     }
     CHECK( !reported );
     w.stop();
@@ -153,42 +153,42 @@ TEST_CASE( "fs watcher baseline not reporting existing files" )
 
 TEST_CASE( "fs watcher recursive subdirectory" )
 {
-    yy::fs::TempDir td( ".", "yy_test_fswatch_sub_" );
+    yy::YTempDir td( ".", "yy_test_fswatch_sub_" );
 
-    yy::FileSystemWatcher w;
+    yy::YFileSystemWatcher w;
     EventCollector c;
     w.setCallback(
-        [ &c ]( yy::FsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
+        [ &c ]( yy::YFsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
     REQUIRE( w.addPath( td.path() ) );
     REQUIRE( w.start() );
 
     // 新建子目录：等它的 Created 事件被处理（inotify 此时才完成补注册）
     const std::string sub = td.path() + "/subdir";
-    REQUIRE( yy::fs::makeDirs( sub ) );
+    REQUIRE( yy::makeDirs( sub ) );
     CHECK( waitFor(
         w, c, 3000, []( const EventCollector& cc )
-        { return cc.hasEvent( yy::FsEvent::Created, "subdir" ); } ) );
+        { return cc.hasEvent( yy::YFsEvent::Created, "subdir" ); } ) );
 
     // 子目录内文件：均可捕获
     const std::string f = sub + "/inner.txt";
     writeFile( f, "inner" );
     CHECK( waitFor(
         w, c, 3000, []( const EventCollector& cc )
-        { return cc.hasEvent( yy::FsEvent::Created, "inner.txt" ); } ) );
+        { return cc.hasEvent( yy::YFsEvent::Created, "inner.txt" ); } ) );
 
     w.stop();
 }
 
 TEST_CASE( "fs watcher rename" )
 {
-    yy::fs::TempDir td( ".", "yy_test_fswatch_mv_" );
+    yy::YTempDir td( ".", "yy_test_fswatch_mv_" );
     const std::string f = td.path() + "/old_name.txt";
     writeFile( f, "x" );
 
-    yy::FileSystemWatcher w;
+    yy::YFileSystemWatcher w;
     EventCollector c;
     w.setCallback(
-        [ &c ]( yy::FsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
+        [ &c ]( yy::YFsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
     REQUIRE( w.addPath( td.path() ) );
     REQUIRE( w.start() );
 
@@ -203,9 +203,9 @@ TEST_CASE( "fs watcher rename" )
         w, c, 3000,
         []( const EventCollector& cc )
         {
-            return cc.hasEvent( yy::FsEvent::Renamed, "name.txt" )
-                   || ( cc.hasEvent( yy::FsEvent::Deleted, "old_name.txt" )
-                        && cc.hasEvent( yy::FsEvent::Created,
+            return cc.hasEvent( yy::YFsEvent::Renamed, "name.txt" )
+                   || ( cc.hasEvent( yy::YFsEvent::Deleted, "old_name.txt" )
+                        && cc.hasEvent( yy::YFsEvent::Created,
                                         "new_name.txt" ) );
         } ) );
 
@@ -214,12 +214,12 @@ TEST_CASE( "fs watcher rename" )
 
 TEST_CASE( "fs watcher remove path stops events" )
 {
-    yy::fs::TempDir td( ".", "yy_test_fswatch_rm_" );
+    yy::YTempDir td( ".", "yy_test_fswatch_rm_" );
 
-    yy::FileSystemWatcher w;
+    yy::YFileSystemWatcher w;
     EventCollector c;
     w.setCallback(
-        [ &c ]( yy::FsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
+        [ &c ]( yy::YFsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
     REQUIRE( w.addPath( td.path() ) );
     REQUIRE( w.start() );
 
@@ -229,7 +229,7 @@ TEST_CASE( "fs watcher remove path stops events" )
     writeFile( f, "1" );
     CHECK( waitFor(
         w, c, 3000, []( const EventCollector& cc )
-        { return cc.hasEvent( yy::FsEvent::Created, "after_rm.txt" ); } ) );
+        { return cc.hasEvent( yy::YFsEvent::Created, "after_rm.txt" ); } ) );
 
     REQUIRE( w.removePath( td.path() ) );
 
@@ -241,8 +241,8 @@ TEST_CASE( "fs watcher remove path stops events" )
     for ( int i = 0; i < 5 && !reported; ++i )
     {
         w.poll( 50 );
-        reported = c.hasEvent( yy::FsEvent::Created, "after_rm.txt" )
-                   || c.hasEvent( yy::FsEvent::Modified, "after_rm.txt" );
+        reported = c.hasEvent( yy::YFsEvent::Created, "after_rm.txt" )
+                   || c.hasEvent( yy::YFsEvent::Modified, "after_rm.txt" );
     }
     CHECK( !reported );
 
@@ -252,12 +252,12 @@ TEST_CASE( "fs watcher remove path stops events" )
 TEST_CASE( "fs watcher add path before start" )
 {
     // 先 addPath 再 start（两段式配置）
-    yy::fs::TempDir td( ".", "yy_test_fswatch_order_" );
+    yy::YTempDir td( ".", "yy_test_fswatch_order_" );
 
-    yy::FileSystemWatcher w;
+    yy::YFileSystemWatcher w;
     EventCollector c;
     w.setCallback(
-        [ &c ]( yy::FsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
+        [ &c ]( yy::YFsEvent e, const std::string& p ) { c.onEvent( e, p ); } );
     REQUIRE( w.addPath( td.path() ) );
     REQUIRE( w.start() );
 
@@ -265,6 +265,6 @@ TEST_CASE( "fs watcher add path before start" )
     writeFile( f, "v" );
     CHECK( waitFor(
         w, c, 3000, []( const EventCollector& cc )
-        { return cc.hasEvent( yy::FsEvent::Created, "late.txt" ); } ) );
+        { return cc.hasEvent( yy::YFsEvent::Created, "late.txt" ); } ) );
     w.stop();
 }

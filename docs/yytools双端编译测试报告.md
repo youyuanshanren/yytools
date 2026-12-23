@@ -4,6 +4,13 @@
 > 代码基线：`yytools` @ `7b2f338`（含工作区未提交改动）
 > 验证目标：确认 docs/ 中已登记功能在 **PC(Linux x86-64)** 与 **Android(arm64-v8a)** 两端可编译、可运行、功能行为正确
 > 构建标准：**C++17**（全工程统一基线）
+>
+> **命名说明**：本报告为历史记录（2026-12-09 ~ 2026-12-11 各批次）。文中出现的旧文件名
+> （`cmd_line.h` / `debug_log.h` / `data_stream.h` / `member_reflect.h` 等）已于 2026-12-23 命名统一批次
+> 改为 Y 前缀（`YCmdLine.h` / `YDebugLog.h` / `yypack_data_stream.h` / `yypack_reflect.h` 等），对照关系见
+> 《yytools已实现模块.md》头部的命名说明与《QtCore类能力评估与Y前缀命名方案.md》。
+> 历史正文按当时状态保留，未逐一改写；第六章复现命令中的 `temp_scripts/` 已由 `scripts/` 取代
+> （单测入口 `scripts/test.sh`，Android 构建脚本已并入 `scripts/package.sh --platform android-arm64`）。
 
 ---
 

@@ -16,8 +16,8 @@
 #include <iostream>
 #include <thread>
 
-#include "yy/library_guard.h"
-#include "yy/task_thread_pool.h"
+#include "yy/YLibraryGuard.h"
+#include "yy/YTaskThreadPool.h"
 
 void simpleTask( int id )
 {
@@ -35,11 +35,11 @@ int computeTask( int a, int b )
 int main()
 {
     yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
-    std::cout << "=== TaskThreadPool Demo ===\n" << std::endl;
+    std::cout << "=== YTaskThreadPool Demo ===\n" << std::endl;
 
     // 测试1: 使用默认线程池
     std::cout << "[Test 1] Default thread pool" << std::endl;
-    yy::TaskThreadPool& pool = yy::TaskThreadPool::getDefaultQueue();
+    yy::YTaskThreadPool& pool = yy::YTaskThreadPool::getDefaultQueue();
     pool.startRun( 2 );
 
     for ( int i = 1; i <= 5; ++i )
@@ -87,7 +87,7 @@ int main()
 
     // 测试5: 创建自定义线程池
     std::cout << "[Test 5] Custom thread pool" << std::endl;
-    yy::TaskThreadPool customPool( 4 );
+    yy::YTaskThreadPool customPool( 4 );
     customPool.startRun();
 
     for ( int i = 1; i <= 8; ++i )
@@ -108,6 +108,6 @@ int main()
     std::cout << "  Thread pools stopped" << std::endl;
     std::cout << std::endl;
 
-    std::cout << "=== TaskThreadPool demo completed! ===" << std::endl;
+    std::cout << "=== YTaskThreadPool demo completed! ===" << std::endl;
     return 0;
 }

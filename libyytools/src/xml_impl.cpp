@@ -11,7 +11,7 @@
  * @remarks
  * pugixml 是"一 h 一 cpp"分发而非纯头文件库：实现体 pugixml.cpp
  * （36 万字节）只在本 TU 编译一次，编入 yytools 库；调用方通过
- * include/yy/xml.h 只拿声明（pugixml.hpp 5.7 万字节），避免每个
+ * include/yy/YXml.h 只拿声明（pugixml.hpp 5.7 万字节），避免每个
  * 使用者 TU 重复展开实现（与 toml++ 的 TOML_EXCEPTIONS=0 隐藏
  * 方案同类，见 libyytools/CMakeLists.txt 的 include 路径注释）。
  * PUGIXML_NO_EXCEPTIONS 在 CMake 中全局定义（对齐本库非抛式

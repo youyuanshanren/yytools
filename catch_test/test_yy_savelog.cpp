@@ -14,7 +14,7 @@
 #include <thread>
 
 #define DEFINE_MOD_NAME "test_savelog"
-#include "yy/debug_log.h"
+#include "yy/YDebugLog.h"
 
 #include "catch.hpp"
 
@@ -32,8 +32,8 @@ void init()
     cfg.max_file_size    = 10000;
     cfg.max_files_num    = 5;
 
-    MessageLoggerCtrl::setOutType( Out_All );
-    MessageLoggerCtrl::setMsgLogCfg( cfg );
+    YMessageLoggerCtrl::setOutType( Out_All );
+    YMessageLoggerCtrl::setMsgLogCfg( cfg );
 }
 
 void wirtelog()
@@ -56,6 +56,6 @@ TEST_CASE( "simple debug" )
 {
     init();
     wirtelog();
-    MessageLoggerCtrl::flush();
+    YMessageLoggerCtrl::flush();
     CHECK( 1 == 1 );
 }

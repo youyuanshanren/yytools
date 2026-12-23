@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   STREAM 族：流式二进制序列化（QDataStream 式，可落文件）
+ * @brief   STREAM 族：流式二进制序列化（可落文件）
  * @file    yypack_stream.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1

@@ -21,7 +21,7 @@
  ************************************************************************/
 
 #define DEFINE_MOD_NAME "test_pattern"
-#include "yy/debug_log.h"
+#include "yy/YDebugLog.h"
 
 #include <cstdio>
 #include <cstring>
@@ -32,31 +32,47 @@
 
 using namespace yy;
 
-#if !defined( _WIN32 )
-
+#ifdef _WIN32
+// MinGW 的 dup/dup2/fileno/close 带下划线前缀（io.h）
+#include <io.h>
+#else
 #include <unistd.h>
+#endif
 
 namespace {
 
 /************************************************************************
- * @brief   捕获 fn 期间的 stdout 输出（POSIX dup2 重定向）
+ * @brief   捕获 fn 期间的 stdout 输出（dup2 重定向）
  ************************************************************************/
 std::string captureStdout( const std::function<void()>& fn )
 {
     std::fflush( stdout );
+#ifdef _WIN32
+    const int savedFd = ::_dup( ::_fileno( stdout ) );
+#else
     const int savedFd = ::dup( ::fileno( stdout ) );
+#endif
 
     FILE* tmp = ::tmpfile();
     REQUIRE( tmp != nullptr );
+#ifdef _WIN32
+    ::_dup2( ::_fileno( tmp ), ::_fileno( stdout ) );
+#else
     ::dup2( ::fileno( tmp ), ::fileno( stdout ) );
+#endif
 
     fn();
 
     std::fflush( stdout );
     std::cout.flush();
 
+#ifdef _WIN32
+    ::_dup2( savedFd, ::_fileno( stdout ) );
+    ::_close( savedFd );
+#else
     ::dup2( savedFd, ::fileno( stdout ) );
     ::close( savedFd );
+#endif
 
     ::rewind( tmp );
     std::string out;
@@ -121,19 +137,19 @@ bool looksLikeDefaultFormat( const std::string& lineRaw )
 
 TEST_CASE( "log pattern placeholders" )
 {
-    MessageLoggerCtrl::setLevel( Level_All );
-    MessageLoggerCtrl::setSyncType();
-    MessageLoggerCtrl::setOutType( Out_Console );
+    YMessageLoggerCtrl::setLevel( Level_All );
+    YMessageLoggerCtrl::setSyncType();
+    YMessageLoggerCtrl::setOutType( Out_Console );
 
     // 占位符覆盖：级别名 / 模块 / 文件:行 / 函数 / 消息体
     const std::string out = captureStdout(
         [ & ]
         {
-            MessageLoggerCtrl::setPattern( "%l|%n|%s:%#|%!|%v" );
+            YMessageLoggerCtrl::setPattern( "%l|%n|%s:%#|%!|%v" );
             yyInfo( "pattern_message_marker" );
         } );
 
-    MessageLoggerCtrl::setPattern( "" );  // 恢复默认，避免影响其他用例
+    YMessageLoggerCtrl::setPattern( "" );  // 恢复默认，避免影响其他用例
 
     CHECK( out.find( "Info" ) != std::string::npos );
     CHECK( out.find( "test_pattern" ) != std::string::npos );
@@ -143,18 +159,18 @@ TEST_CASE( "log pattern placeholders" )
 
 TEST_CASE( "log pattern time fields and thread id" )
 {
-    MessageLoggerCtrl::setLevel( Level_All );
-    MessageLoggerCtrl::setSyncType();
-    MessageLoggerCtrl::setOutType( Out_Console );
+    YMessageLoggerCtrl::setLevel( Level_All );
+    YMessageLoggerCtrl::setSyncType();
+    YMessageLoggerCtrl::setOutType( Out_Console );
 
     const std::string out = captureStdout(
         [ & ]
         {
-            MessageLoggerCtrl::setPattern( "%Y-%m-%d %H:%M:%S.%e [%L][%t] %v" );
+            YMessageLoggerCtrl::setPattern( "%Y-%m-%d %H:%M:%S.%e [%L][%t] %v" );
             yyInfo( "time_fields_marker" );
         } );
 
-    MessageLoggerCtrl::setPattern( "" );
+    YMessageLoggerCtrl::setPattern( "" );
 
     // 形如 "2026-12-21 10:00:00.123 [I][12345] time_fields_marker"
     CHECK( out.size() > 25 );
@@ -178,38 +194,38 @@ TEST_CASE( "log pattern time fields and thread id" )
 
 TEST_CASE( "log pattern literal percent and unknown placeholder" )
 {
-    MessageLoggerCtrl::setLevel( Level_All );
-    MessageLoggerCtrl::setSyncType();
-    MessageLoggerCtrl::setOutType( Out_Console );
+    YMessageLoggerCtrl::setLevel( Level_All );
+    YMessageLoggerCtrl::setSyncType();
+    YMessageLoggerCtrl::setOutType( Out_Console );
 
     // %% 字面量；%q 未知占位符按原样输出（只告警一次，此处不校验告警）
     const std::string out = captureStdout(
         [ & ]
         {
-            MessageLoggerCtrl::setPattern( "a%%b|%q|%v" );
+            YMessageLoggerCtrl::setPattern( "a%%b|%q|%v" );
             yyInfo( "literal_marker" );
         } );
 
-    MessageLoggerCtrl::setPattern( "" );
+    YMessageLoggerCtrl::setPattern( "" );
 
     CHECK( out.find( "a%b|%q|literal_marker" ) != std::string::npos );
 }
 
 TEST_CASE( "log pattern color range" )
 {
-    MessageLoggerCtrl::setLevel( Level_All );
-    MessageLoggerCtrl::setSyncType();
-    MessageLoggerCtrl::setOutType( Out_Console );
+    YMessageLoggerCtrl::setLevel( Level_All );
+    YMessageLoggerCtrl::setSyncType();
+    YMessageLoggerCtrl::setOutType( Out_Console );
 
     // %^...%$ 只包裹级别名：控制台输出应含 ANSI 转义
     const std::string out = captureStdout(
         [ & ]
         {
-            MessageLoggerCtrl::setPattern( "%^%l%$|%v" );
+            YMessageLoggerCtrl::setPattern( "%^%l%$|%v" );
             yyError( "color_marker" );
         } );
 
-    MessageLoggerCtrl::setPattern( "" );
+    YMessageLoggerCtrl::setPattern( "" );
 
     // Error 的颜色码（BOLDRED）出现且以 RESET 结束
     CHECK( out.find( "\033[" ) != std::string::npos );
@@ -220,16 +236,16 @@ TEST_CASE( "log pattern color range" )
 
 TEST_CASE( "log pattern reset to default keeps legacy shape" )
 {
-    MessageLoggerCtrl::setLevel( Level_All );
-    MessageLoggerCtrl::setSyncType();
-    MessageLoggerCtrl::setOutType( Out_Console );
+    YMessageLoggerCtrl::setLevel( Level_All );
+    YMessageLoggerCtrl::setSyncType();
+    YMessageLoggerCtrl::setOutType( Out_Console );
 
     // 先设自定义再恢复默认：输出应回到历史格式的形状（7 对方括号 + "]:"）
     const std::string out = captureStdout(
         [ & ]
         {
-            MessageLoggerCtrl::setPattern( "%v" );
-            MessageLoggerCtrl::setPattern( "" );
+            YMessageLoggerCtrl::setPattern( "%v" );
+            YMessageLoggerCtrl::setPattern( "" );
             yyInfo( "default_shape_marker" );
         } );
 
@@ -261,5 +277,3 @@ TEST_CASE( "log pattern reset to default keeps legacy shape" )
     CHECK( headOk );
     CHECK( msgOk );
 }
-
-#endif  // !_WIN32

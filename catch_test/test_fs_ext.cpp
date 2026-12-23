@@ -17,8 +17,8 @@
 #include <string>
 #include <vector>
 
-#include "yy/fs.h"
-#include "yy/fs_ext.h"
+#include "yy/YFs.h"
+#include "yy/YFsExt.h"
 
 #include "catch.hpp"
 
@@ -26,7 +26,7 @@ namespace {
 
 void writeFile( const std::string& path, const std::string& text )
 {
-    yy::fs::file f;
+    yy::YFile f;
     REQUIRE( f.open( path, 'w' ) );
     REQUIRE( f.write( text.data(), text.size() ) == text.size() );
 }
@@ -40,11 +40,11 @@ bool hasPath( const std::vector<std::string>& list, const std::string& path )
 
 TEST_CASE( "walk dir depth and filters" )
 {
-    yy::fs::TempDir dir( "", "yy_fsext_" );
+    yy::YTempDir dir( "", "yy_fsext_" );
     REQUIRE( dir.ok() );
     const std::string root = dir.path();
 
-    REQUIRE( yy::fs::makeDirs( root + "/sub/deep" ) );
+    REQUIRE( yy::makeDirs( root + "/sub/deep" ) );
     writeFile( root + "/a.txt", "a" );
     writeFile( root + "/b.log", "b" );
     writeFile( root + "/.hidden.txt", "h" );
@@ -53,7 +53,7 @@ TEST_CASE( "walk dir depth and filters" )
 
     int total = 0;
     int files = 0;
-    yy::fs::walkDir( root,
+    yy::walkDir( root,
                      [ &total, &files ]( const std::string&,
                                          const std::string&,
                                          bool isDir,
@@ -70,9 +70,9 @@ TEST_CASE( "walk dir depth and filters" )
 
     // 跳过隐藏项
     int noHidden = 0;
-    yy::fs::WalkOptions skipHidden;
+    yy::WalkOptions skipHidden;
     skipHidden.skipHidden = true;
-    yy::fs::walkDir( root,
+    yy::walkDir( root,
                      [ &noHidden ]( const std::string&,
                                     const std::string&,
                                     bool,
@@ -82,9 +82,9 @@ TEST_CASE( "walk dir depth and filters" )
 
     // 只看直接子项
     int depth0 = 0;
-    yy::fs::WalkOptions onlyTop;
+    yy::WalkOptions onlyTop;
     onlyTop.maxDepth = 0;
-    yy::fs::walkDir( root,
+    yy::walkDir( root,
                      [ &depth0 ]( const std::string&,
                                   const std::string&,
                                   bool,
@@ -94,9 +94,9 @@ TEST_CASE( "walk dir depth and filters" )
 
     // 只回调文件，但返回值仍是访问到的条目数
     int fileCallbacks = 0;
-    yy::fs::WalkOptions filesOnly;
+    yy::WalkOptions filesOnly;
     filesOnly.includeDirs = false;
-    const int visited     = yy::fs::walkDir(
+    const int visited     = yy::walkDir(
         root,
         [ &fileCallbacks ]( const std::string&,
                             const std::string&,
@@ -106,7 +106,7 @@ TEST_CASE( "walk dir depth and filters" )
     CHECK( visited == 7 );
     CHECK( fileCallbacks == 5 );
 
-    CHECK( yy::fs::walkDir( root + "/a.txt", []( const std::string&,
+    CHECK( yy::walkDir( root + "/a.txt", []( const std::string&,
                                                  const std::string&,
                                                  bool,
                                                  int ) {} )
@@ -115,83 +115,85 @@ TEST_CASE( "walk dir depth and filters" )
 
 TEST_CASE( "match pattern" )
 {
-    CHECK( yy::fs::matchPattern( "abc", "a*c" ) );
-    CHECK( yy::fs::matchPattern( "abc", "a?c" ) );
-    CHECK( yy::fs::matchPattern( "abc", "a[bd]c" ) );
-    CHECK_FALSE( yy::fs::matchPattern( "abc", "a[!bd]c" ) );
-    CHECK( yy::fs::matchPattern( "abc", "abc" ) );
-    CHECK_FALSE( yy::fs::matchPattern( "abc", "*.txt" ) );
-    CHECK( yy::fs::matchPattern( "", "" ) );
-    CHECK( yy::fs::matchPattern( "anything", "*" ) );
+    CHECK( yy::matchPattern( "abc", "a*c" ) );
+    CHECK( yy::matchPattern( "abc", "a?c" ) );
+    CHECK( yy::matchPattern( "abc", "a[bd]c" ) );
+    CHECK_FALSE( yy::matchPattern( "abc", "a[!bd]c" ) );
+    CHECK( yy::matchPattern( "abc", "abc" ) );
+    CHECK_FALSE( yy::matchPattern( "abc", "*.txt" ) );
+    CHECK( yy::matchPattern( "", "" ) );
+    CHECK( yy::matchPattern( "anything", "*" ) );
 }
 
 TEST_CASE( "glob patterns" )
 {
-    yy::fs::TempDir dir( "", "yy_glob_" );
+    yy::YTempDir dir( "", "yy_glob_" );
     REQUIRE( dir.ok() );
     const std::string root = dir.path();
 
-    REQUIRE( yy::fs::makeDirs( root + "/sub/deep" ) );
+    REQUIRE( yy::makeDirs( root + "/sub/deep" ) );
     writeFile( root + "/a.txt", "a" );
     writeFile( root + "/b.log", "b" );
     writeFile( root + "/.hidden.txt", "h" );
     writeFile( root + "/sub/c.txt", "c" );
     writeFile( root + "/sub/deep/d.txt", "d" );
 
-    const auto topTxt = yy::fs::glob( root + "/*.txt" );
+    const auto topTxt = yy::glob( root + "/*.txt" );
     REQUIRE( topTxt.size() == 1 );
     CHECK( topTxt[ 0 ] == root + "/a.txt" );
 
-    const auto allTxt = yy::fs::glob( root + "/**/*.txt" );
+    const auto allTxt = yy::glob( root + "/**/*.txt" );
     REQUIRE( allTxt.size() == 3 );
     CHECK( hasPath( allTxt, root + "/a.txt" ) );
     CHECK( hasPath( allTxt, root + "/sub/c.txt" ) );
     CHECK( hasPath( allTxt, root + "/sub/deep/d.txt" ) );
 
-    const auto subTxt = yy::fs::glob( root + "/sub/*.txt" );
+    const auto subTxt = yy::glob( root + "/sub/*.txt" );
     REQUIRE( subTxt.size() == 1 );
     CHECK( subTxt[ 0 ] == root + "/sub/c.txt" );
 
-    const auto logs = yy::fs::glob( root + "/*.log" );
+    const auto logs = yy::glob( root + "/*.log" );
     REQUIRE( logs.size() == 1 );
     CHECK( logs[ 0 ] == root + "/b.log" );
 
     // 不含通配符：按字面路径处理
-    const auto literal = yy::fs::glob( root + "/a.txt" );
+    const auto literal = yy::glob( root + "/a.txt" );
     REQUIRE( literal.size() == 1 );
     CHECK( literal[ 0 ] == root + "/a.txt" );
-    CHECK( yy::fs::glob( root + "/missing.txt" ).empty() );
+    CHECK( yy::glob( root + "/missing.txt" ).empty() );
 }
 
 TEST_CASE( "copy tree and permissions" )
 {
-    yy::fs::TempDir dir( "", "yy_copy_" );
+    yy::YTempDir dir( "", "yy_copy_" );
     REQUIRE( dir.ok() );
     const std::string src = dir.path() + "/src";
     const std::string dst = dir.path() + "/dst";
 
-    REQUIRE( yy::fs::makeDirs( src + "/sub" ) );
+    REQUIRE( yy::makeDirs( src + "/sub" ) );
     writeFile( src + "/a.txt", "aaa" );
     writeFile( src + "/sub/b.txt", "bbb" );
 
-    REQUIRE( yy::fs::copyTree( src, dst ) );
-    CHECK( yy::fs::exists( dst + "/a.txt" ) );
-    CHECK( yy::fs::exists( dst + "/sub/b.txt" ) );
+    REQUIRE( yy::copyTree( src, dst ) );
+    CHECK( yy::exists( dst + "/a.txt" ) );
+    CHECK( yy::exists( dst + "/sub/b.txt" ) );
 
-    const yy::fs::StatInfo info = yy::fs::getInfo( dst + "/sub/b.txt" );
+    const yy::StatInfo info = yy::getInfo( dst + "/sub/b.txt" );
     REQUIRE( info.isFile );
     CHECK( info.size == 3 );
 
-#ifndef _WIN32
+#if !defined( _WIN32 ) && !defined( __ANDROID__ )
+    // Android：adb shell 进程通常带 CAP_DAC_OVERRIDE，chmod 0400 后
+    // access(W_OK) 仍返回成功，权限检查语义不可靠，跳过该段
     const std::string file = dst + "/a.txt";
-    REQUIRE( yy::fs::chmod( file, 0400 ) );
-    CHECK( yy::fs::access( file, yy::fs::AccessMode::Read ) );
-    CHECK_FALSE( yy::fs::access( file, yy::fs::AccessMode::Write ) );
+    REQUIRE( yy::chmod( file, 0400 ) );
+    CHECK( yy::access( file, yy::YAccessMode::Read ) );
+    CHECK_FALSE( yy::access( file, yy::YAccessMode::Write ) );
 
-    REQUIRE( yy::fs::chmod( file, 0600 ) );
-    CHECK( yy::fs::access( file, yy::fs::AccessMode::Write ) );
+    REQUIRE( yy::chmod( file, 0600 ) );
+    CHECK( yy::access( file, yy::YAccessMode::Write ) );
 
-    CHECK_FALSE( yy::fs::access( dir.path() + "/missing",
-                                 yy::fs::AccessMode::Read ) );
+    CHECK_FALSE( yy::access( dir.path() + "/missing",
+                                 yy::YAccessMode::Read ) );
 #endif
 }

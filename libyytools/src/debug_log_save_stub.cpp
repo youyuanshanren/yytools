@@ -17,7 +17,7 @@
  * @remarks
  * QNX libc++ 8 无 std::filesystem::filesystem_error 的 typeinfo（见
  * QNX libc++8 缺 std::filesystem 相关 typeinfo，debug_log_save.cpp 无法在 QNX
- * 编译；但 debug_log.cpp 的 MessageLogger 仍引用 LogSaveCtrl
+ * 编译；但 debug_log.cpp 的 YMessageLogger 仍引用 LogSaveCtrl
  * 的构造/init/saveMessage/flush。这里提供空实现满足链接，日志文件 落盘功能在
  * QNX 上不可用（本工程三端都关闭 yytools 自带日志宏，实际不会调用）。
  ************************************************************************/

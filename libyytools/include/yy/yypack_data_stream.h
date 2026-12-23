@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   二进制数据流：类 QDataStream 的流式序列化 / 反序列化
+ * @brief   二进制数据流：流式序列化 / 反序列化
  * @file    yypack_data_stream.h
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -28,11 +28,11 @@
  *   多分支兼容逻辑（SERIALIZE_CPPXX 宏），改动风险高且会污染其跨版本
  *   兼容承诺。yypack_data_stream.h 只吃本库基线 C++17，边界干净。
  *
- * 字节序：默认 BigEndian（与 QDataStream 默认一致，便于移植既有协议代码），
+ * 字节序：默认 BigEndian（便于移植既有协议代码），
  *   可用 setByteOrder() 切到 LittleEndian。定长整数一律按固定宽度存储，
  *   跨平台一致；浮点按 IEEE-754 位模式存储。
  *
- * 长度前缀：字符串与字节数组用 quint32（4 字节）长度前缀，与 QDataStream 一致。
+ * 长度前缀：字符串与字节数组用 quint32（4 字节）长度前缀。
  *
  * 支持的 STL 容器：
  *   vector（含 vector<bool>）、list、deque、set、unordered_set、
@@ -80,7 +80,7 @@ namespace yy {
  ************************************************************************/
 enum class ByteOrder
 {
-    BigEndian,    ///< 高位在前（默认，与 QDataStream 一致）
+    BigEndian,    ///< 高位在前（默认）
     LittleEndian  ///< 低位在前
 };
 
@@ -296,7 +296,7 @@ struct HasPushBack<C,
 };
 
 /************************************************************************
- * @brief   容器是否提供 append（Qt 风格）
+ * @brief   容器是否提供 append
  * @tparam  C 容器类型
  ************************************************************************/
 template <typename C, typename = void>
@@ -1573,7 +1573,7 @@ public:
         else if constexpr ( detail::IsPackSequence<U>::value )
         {
             // 扩展序列容器：读回时按「清空 + 逐个追加」处理，
-            // 追加动作兼容 push_back（std 风格）与 append（Qt 风格）。
+            // 追加动作兼容 push_back 与 append 两种成员命名。
             uint32_t count = 0;
             if ( !readCount( count ) )
             {

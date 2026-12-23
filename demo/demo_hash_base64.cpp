@@ -21,10 +21,10 @@
 #include <string>
 #include <vector>
 
-#include "yy/base64.h"
-#include "yy/file_cipher.h"
-#include "yy/hash.h"
-#include "yy/library_guard.h"
+#include "yy/YBase64.h"
+#include "yy/YFileCipher.h"
+#include "yy/YHash.h"
+#include "yy/YLibraryGuard.h"
 
 namespace {
 
@@ -40,23 +40,23 @@ uint32_t nextRand( uint32_t& seed )
 int main()
 {
     yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
-    std::cout << "=== Hash / Base64 / FileCipher Demo ===" << std::endl;
+    std::cout << "=== Hash / Base64 / YFileCipher Demo ===" << std::endl;
 
     // ---------------------------------------------------------------
     // 测试1: 标准测试向量（一次性静态方法）
     // ---------------------------------------------------------------
     std::cout << "\n[Test 1] One-shot standard test vectors" << std::endl;
-    std::cout << "  MD5(\"\")                = " << yy::Md5::hex( "", 0 )
+    std::cout << "  MD5(\"\")                = " << yy::YMd5::hex( "", 0 )
               << std::endl;
-    std::cout << "  MD5(\"abc\")             = " << yy::Md5::hex( "abc", 3 )
+    std::cout << "  MD5(\"abc\")             = " << yy::YMd5::hex( "abc", 3 )
               << std::endl;
-    std::cout << "  SHA1(\"\")               = " << yy::Sha1::hex( "", 0 )
+    std::cout << "  SHA1(\"\")               = " << yy::YSha1::hex( "", 0 )
               << std::endl;
-    std::cout << "  SHA1(\"abc\")            = " << yy::Sha1::hex( "abc", 3 )
+    std::cout << "  SHA1(\"abc\")            = " << yy::YSha1::hex( "abc", 3 )
               << std::endl;
-    std::cout << "  SHA256(\"\")             = " << yy::Sha256::hex( "", 0 )
+    std::cout << "  SHA256(\"\")             = " << yy::YSha256::hex( "", 0 )
               << std::endl;
-    std::cout << "  SHA256(\"abc\")          = " << yy::Sha256::hex( "abc", 3 )
+    std::cout << "  SHA256(\"abc\")          = " << yy::YSha256::hex( "abc", 3 )
               << std::endl;
 
     // ---------------------------------------------------------------
@@ -66,16 +66,16 @@ int main()
     const char* msg = "The quick brown fox jumps over the lazy dog";
     size_t msg_len  = strlen( msg );
 
-    yy::Md5 md5;
+    yy::YMd5 md5;
     for ( size_t i = 0; i < msg_len; ++i )
     {
         md5.update( msg + i, 1 );  // 逐字节灌入
     }
     std::cout << "  MD5 byte-by-byte  = " << md5.hex() << std::endl;
-    std::cout << "  MD5 one-shot      = " << yy::Md5::hex( msg, msg_len )
+    std::cout << "  MD5 one-shot      = " << yy::YMd5::hex( msg, msg_len )
               << std::endl;
 
-    yy::Sha256 sha;
+    yy::YSha256 sha;
     size_t pos = 0;
     while ( pos < msg_len )
     {
@@ -85,7 +85,7 @@ int main()
         pos += chunk;
     }
     std::cout << "  SHA256 chunked(5) = " << sha.hex() << std::endl;
-    std::cout << "  SHA256 one-shot   = " << yy::Sha256::hex( msg, msg_len )
+    std::cout << "  SHA256 one-shot   = " << yy::YSha256::hex( msg, msg_len )
               << std::endl;
 
     // ---------------------------------------------------------------
@@ -143,7 +143,7 @@ int main()
     // ---------------------------------------------------------------
     // 测试5: 约 10MB 文件加解密往返
     // ---------------------------------------------------------------
-    std::cout << "\n[Test 5] FileCipher roundtrip on ~10MB temp file"
+    std::cout << "\n[Test 5] YFileCipher roundtrip on ~10MB temp file"
               << std::endl;
     const size_t kFileSize   = 10 * 1024 * 1024;
     const char* plain_path   = "yy_demo_plain.bin";
@@ -200,14 +200,14 @@ int main()
 
         std::string err;
         bool enc_ok =
-            yy::FileCipher::encrypt( plain_path, cipher_path, opt, &err );
+            yy::YFileCipher::encrypt( plain_path, cipher_path, opt, &err );
         std::cout << "  encrypt: " << ( enc_ok ? "OK" : "FAIL" )
                   << ( enc_ok ? "" : ( " err=" + err ) ) << std::endl;
 
         err.clear();
         bool dec_ok =
             enc_ok
-            && yy::FileCipher::decrypt( cipher_path, decrypt_path, opt, &err );
+            && yy::YFileCipher::decrypt( cipher_path, decrypt_path, opt, &err );
         std::cout << "  decrypt: " << ( dec_ok ? "OK" : "FAIL" )
                   << ( dec_ok ? "" : ( " err=" + err ) ) << std::endl;
 
@@ -216,7 +216,7 @@ int main()
         {
             // 用流式方式计算大文件摘要，避免整读内存
             FILE* fp = fopen( plain_path, "rb" );
-            yy::Sha256 sp;
+            yy::YSha256 sp;
             std::vector<uint8_t> buf( 64 * 1024 );
             size_t n;
             while ( fp && ( n = fread( buf.data(), 1, buf.size(), fp ) ) > 0 )
@@ -232,7 +232,7 @@ int main()
         std::string sha_dec;
         {
             FILE* fp = fopen( decrypt_path, "rb" );
-            yy::Sha256 sd;
+            yy::YSha256 sd;
             std::vector<uint8_t> buf( 64 * 1024 );
             size_t n;
             while ( fp && ( n = fread( buf.data(), 1, buf.size(), fp ) ) > 0 )
@@ -257,7 +257,7 @@ int main()
     remove( cipher_path );
     remove( decrypt_path );
 
-    std::cout << "\n=== Hash / Base64 / FileCipher demo completed! ==="
+    std::cout << "\n=== Hash / Base64 / YFileCipher demo completed! ==="
               << std::endl;
     return 0;
 }

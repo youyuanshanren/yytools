@@ -14,8 +14,10 @@
 #include <iostream>
 #include <stdexcept>
 
-#include "yy/exception.h"
-#include "yy/library_guard.h"
+#include "yy/YException.h"
+#include "yy/YLibraryGuard.h"
+
+using namespace yy;
 
 void riskyOperation( int value )
 {
@@ -73,7 +75,7 @@ int main()
     {
         std::cout << "  Caught exception, calling processCatchException..."
                   << std::endl;
-        yy::processCatchException();
+        YException::processCatchException();
     }
     std::cout << std::endl;
 

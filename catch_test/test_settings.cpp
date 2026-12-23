@@ -13,8 +13,8 @@
 
 #include <string>
 
-#include "yy/fs.h"
-#include "yy/settings.h"
+#include "yy/YFs.h"
+#include "yy/YSettings.h"
 
 #include "catch.hpp"
 
@@ -22,7 +22,7 @@ using namespace yy;
 
 TEST_CASE( "settings in memory get set" )
 {
-    IniSettings cfg;
+    YIniSettings cfg;
 
     SECTION( "string int bool double" )
     {
@@ -111,13 +111,13 @@ TEST_CASE( "settings in memory get set" )
 
 TEST_CASE( "settings save load roundtrip" )
 {
-    fs::TempDir td( ".", "yy_test_settings_" );
+    yy::YTempDir td( ".", "yy_test_settings_" );
     REQUIRE( td.ok() );
-    const std::string path = fs::pathJoin( td.path(), "app.ini" );
+    const std::string path = yy::pathJoin( td.path(), "app.ini" );
 
     SECTION( "full roundtrip" )
     {
-        IniSettings cfg( path );
+        YIniSettings cfg( path );
         cfg.setString( "name", "meter-01" );
         cfg.setInt( "port", 502 );
         cfg.setBool( "enable", true );
@@ -125,9 +125,9 @@ TEST_CASE( "settings save load roundtrip" )
         cfg.setString( "device.id", "SN2026" );
         cfg.setInt( "device.baud", 9600 );
         REQUIRE( cfg.save() == true );
-        CHECK( fs::isFile( path ) == true );
+        CHECK( yy::isFile( path ) == true );
 
-        IniSettings cfg2;
+        YIniSettings cfg2;
         CHECK( cfg2.load( path ) == true );
         CHECK( cfg2.getString( "name" ) == "meter-01" );
         CHECK( cfg2.getInt( "port" ) == 502 );
@@ -146,45 +146,45 @@ TEST_CASE( "settings save load roundtrip" )
     SECTION( "save creates missing directories" )
     {
         const std::string deep =
-            fs::pathJoin( td.path(), "conf", "sub", "dev.ini" );
-        IniSettings cfg( deep );
+            yy::pathJoin( td.path(), "conf", "sub", "dev.ini" );
+        YIniSettings cfg( deep );
         cfg.setString( "addr", "192.168.1.10" );
         CHECK( cfg.save() == true );
-        CHECK( fs::isFile( deep ) == true );
-        CHECK( IniSettings( deep ).getString( "addr" ) == "192.168.1.10" );
+        CHECK( yy::isFile( deep ) == true );
+        CHECK( YIniSettings( deep ).getString( "addr" ) == "192.168.1.10" );
     }
 
     SECTION( "load missing file keeps path for later save" )
     {
-        const std::string p2 = fs::pathJoin( td.path(), "new.ini" );
-        CHECK( fs::exists( p2 ) == false );
-        IniSettings cfg( p2 );  // 文件不存在 → 空配置
+        const std::string p2 = yy::pathJoin( td.path(), "new.ini" );
+        CHECK( yy::exists( p2 ) == false );
+        YIniSettings cfg( p2 );  // 文件不存在 → 空配置
         CHECK( cfg.getString( "k", "dft" ) == "dft" );
         cfg.setInt( "k", 123 );
         CHECK( cfg.save() == true );  // path 已记录，可直接保存
-        CHECK( IniSettings( p2 ).getInt( "k" ) == 123 );
+        CHECK( YIniSettings( p2 ).getInt( "k" ) == 123 );
     }
 
     SECTION( "double precision roundtrip" )
     {
-        IniSettings cfg( path );
+        YIniSettings cfg( path );
         const double v = 3.141592653589793;
         cfg.setDouble( "pi", v );
         REQUIRE( cfg.save() == true );
-        CHECK( IniSettings( path ).getDouble( "pi" ) == v );  // %.17g 精确往返
+        CHECK( YIniSettings( path ).getDouble( "pi" ) == v );  // %.17g 精确往返
     }
 }
 
 TEST_CASE( "settings parse ini text" )
 {
-    fs::TempDir td( ".", "yy_test_settings_parse_" );
+    yy::YTempDir td( ".", "yy_test_settings_parse_" );
     REQUIRE( td.ok() );
 
     SECTION( "comments sections and trim" )
     {
-        const std::string path = fs::pathJoin( td.path(), "raw.ini" );
+        const std::string path = yy::pathJoin( td.path(), "raw.ini" );
         {
-            fs::file f( path, 'w' );
+            YFile f( path, 'w' );
             f.write( "; top comment\n"
                      "# another comment\n"
                      "\n"
@@ -196,7 +196,7 @@ TEST_CASE( "settings parse ini text" )
                      "[client]\n"
                      "timeout=5\n" );
         }
-        IniSettings cfg;
+        YIniSettings cfg;
         CHECK( cfg.load( path ) == true );
         CHECK( cfg.getString( "root" ) == "bare" );
         CHECK( cfg.getString( "server.host" ) == "10.0.0.1" );
@@ -211,41 +211,41 @@ TEST_CASE( "settings parse ini text" )
 
     SECTION( "comments are lost after save (documented)" )
     {
-        const std::string path = fs::pathJoin( td.path(), "cmt.ini" );
+        const std::string path = yy::pathJoin( td.path(), "cmt.ini" );
         {
-            fs::file f( path, 'w' );
+            YFile f( path, 'w' );
             f.write( "; comment line\n# hash comment\nk=v\n" );
         }
-        IniSettings cfg( path );
+        YIniSettings cfg( path );
         CHECK( cfg.getString( "k" ) == "v" );
         REQUIRE( cfg.save() == true );
         // 注释行不保留（文档化限制），键值往返正常
-        const std::string saved = fs::file( path, 'r' ).readAll();
+        const std::string saved = YFile( path, 'r' ).readAll();
         CHECK( saved.find( "comment" ) == std::string::npos );
-        CHECK( IniSettings( path ).getString( "k" ) == "v" );
+        CHECK( YIniSettings( path ).getString( "k" ) == "v" );
     }
 
     SECTION( "value keeps colon and equals" )
     {
-        const std::string path = fs::pathJoin( td.path(), "val.ini" );
+        const std::string path = yy::pathJoin( td.path(), "val.ini" );
         {
-            fs::file f( path, 'w' );
+            YFile f( path, 'w' );
             f.write( "url=http://a.b?x=1\n" );
         }
-        IniSettings cfg( path );
+        YIniSettings cfg( path );
         // 按第一个 '=' 分割，其余 '=' 属于值
         CHECK( cfg.getString( "url" ) == "http://a.b?x=1" );
     }
 
     SECTION( "load failure on bad path" )
     {
-        IniSettings cfg;
-        CHECK( cfg.load( fs::pathJoin( td.path(), "not_exist.ini" ) )
+        YIniSettings cfg;
+        CHECK( cfg.load( yy::pathJoin( td.path(), "not_exist.ini" ) )
                == false );
         CHECK( cfg.getString( "k", "dft" ) == "dft" );
         // path 已记录，load 失败后仍可首次 save 建文件（设计行为）
         CHECK( cfg.save() == true );
-        CHECK( fs::isFile( fs::pathJoin( td.path(), "not_exist.ini" ) )
+        CHECK( yy::isFile( yy::pathJoin( td.path(), "not_exist.ini" ) )
                == true );
     }
 }

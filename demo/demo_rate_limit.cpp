@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::TokenBucket 使用演示
+ * @brief   yy::YTokenBucket 使用演示
  * @file    demo_rate_limit.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -19,7 +19,7 @@
 #include <cstdio>
 #include <thread>
 
-#include "yy/rate_limit.h"
+#include "yy/YRateLimit.h"
 
 int yyDemoRateLimitMain();
 
@@ -60,7 +60,7 @@ int yyDemoRateLimitMain()
 
     // ---------------- 容量令牌 ----------------
     {
-        yy::TokenBucket bucket( 1000.0, 5.0 );
+        yy::YTokenBucket bucket( 1000.0, 5.0 );
         int got = 0;
         for ( int i = 0; i < 5; ++i )
         {
@@ -91,7 +91,7 @@ int yyDemoRateLimitMain()
     {
         // 每秒 20 个令牌，桶容量 1（初始只有 1 个令牌）：
         // 1 秒窗口内通过次数应在 [15, 25]
-        yy::TokenBucket bucket( 20.0, 1.0 );
+        yy::YTokenBucket bucket( 20.0, 1.0 );
         const auto start = std::chrono::steady_clock::now();
         int passed = 0;
         while ( std::chrono::steady_clock::now() - start
@@ -121,7 +121,7 @@ int yyDemoRateLimitMain()
 
     // ---------------- 阻塞等待 ----------------
     {
-        yy::TokenBucket bucket( 100.0, 1.0 );
+        yy::YTokenBucket bucket( 100.0, 1.0 );
         bucket.tryAcquire();  // 取走唯一的令牌
         const auto start = std::chrono::steady_clock::now();
         const bool got   = bucket.acquire( 1 );
@@ -143,7 +143,7 @@ int yyDemoRateLimitMain()
 
     // ---------------- rate <= 0 ----------------
     {
-        yy::TokenBucket bucket( 0.0 );
+        yy::YTokenBucket bucket( 0.0 );
         const bool tryOk = bucket.tryAcquire();
         const bool acqOk = bucket.acquire( 1 );
         if ( tryOk || acqOk )

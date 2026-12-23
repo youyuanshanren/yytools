@@ -27,15 +27,17 @@
 
 #include <cstdint>
 #include <cstring>
+#if !defined( _WIN32 ) && !defined( __ANDROID__ )
 #include <sys/wait.h>
+#endif
 #include <unistd.h>
 
 #include <chrono>
 #include <thread>
 #include <vector>
 
-#include "yy/fs.h"
-#include "yy/msg_queue.h"
+#include "yy/YFs.h"
+#include "yy/YMsgQueue.h"
 
 #include "catch.hpp"
 
@@ -67,7 +69,7 @@ bool waitUntil( Pred pred, int timeoutMs )
  ************************************************************************/
 std::string uniqueQueueName( const char* tag )
 {
-    yy::fs::TempDir dir( "/tmp", "yy_msgq_used_only_for_pid" );
+    yy::YTempDir dir( "/tmp", "yy_msgq_used_only_for_pid" );
     // 实际不用 dir 当名字，只用来确保 /tmp 可写；队列名用 pid + tag
     return std::string( "yy_msgq_" ) + tag + "_" + std::to_string( getpid() );
 }
@@ -97,6 +99,8 @@ TEST_CASE( "msg_queue init failure paths" )
 
     SECTION( "create=true on already-existing queue fails" )
     {
+#if !defined( _WIN32 ) && !defined( __ANDROID__ )
+        // Windows stub init 恒 false，无法构造「已存在队列」场景
         MsgQueue q1;
         REQUIRE( q1.init( name.c_str() ) );
 
@@ -105,6 +109,7 @@ TEST_CASE( "msg_queue init failure paths" )
 
         // owner 关闭 → RMID
         q1.close();
+#endif
     }
 
     SECTION( "create=false on non-existing queue fails" )
@@ -115,10 +120,12 @@ TEST_CASE( "msg_queue init failure paths" )
 
     SECTION( "double init fails" )
     {
+#if !defined( _WIN32 ) && !defined( __ANDROID__ )
         MsgQueue q;
         REQUIRE( q.init( name.c_str() ) );
         CHECK_FALSE( q.init( name.c_str() ) );
         q.close();
+#endif
     }
 
     SECTION( "send/recv without init fails" )
@@ -136,6 +143,7 @@ TEST_CASE( "msg_queue init failure paths" )
 }
 
 // =========================================================================
+#if !defined( _WIN32 ) && !defined( __ANDROID__ )
 // 基本阻塞回环（同进程两端）
 // =========================================================================
 
@@ -275,6 +283,7 @@ TEST_CASE( "msg_queue setCapacity large payload" )
 
     // 默认 msg_qbytes = 16384，单条 60KB 报文会失败（msgrcv 可能 E2BIG
     // 或 msgsnd 直接 EINVAL，依内核版本）。先调大到 256KB
+#if !defined( _WIN32 ) && !defined( __ANDROID__ )
     if ( getuid() != 0 )
     {
         WARN( "非 root 进程，setCapacity 可能 EACCES，跳过本条" );
@@ -283,6 +292,7 @@ TEST_CASE( "msg_queue setCapacity large payload" )
     {
         REQUIRE( owner.setCapacity( 256 * 1024 ) );
     }
+#endif
 
     // 构造 60KB payload
     std::vector< uint8_t > payload( 60 * 1024 );
@@ -311,9 +321,11 @@ TEST_CASE( "msg_queue setCapacity large payload" )
 }
 
 // =========================================================================
+#endif  // !defined( _WIN32 )
 // owner 析构自动 close + 进程 fork 跨进程回环
 // =========================================================================
 
+#if !defined( _WIN32 ) && !defined( __ANDROID__ )
 TEST_CASE( "msg_queue cross_process via fork" )
 {
     const std::string name = uniqueQueueName( "fork" );
@@ -345,3 +357,4 @@ TEST_CASE( "msg_queue cross_process via fork" )
     MsgQueue reopen;
     CHECK_FALSE( reopen.init( name.c_str(), 4096, false ) );
 }
+#endif  // !defined( _WIN32 )

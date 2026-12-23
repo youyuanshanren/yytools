@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   StopWatch / ScopeTimer 单测：单调性、restart 返回值、超时判断、
+ * @brief   YStopWatch / YScopeTimer 单测：单调性、restart 返回值、超时判断、
  *          作用域回调触发
  * @file    test_stop_watch.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
@@ -16,13 +16,13 @@
 #include <string>
 #include <thread>
 
-#include "yy/stop_watch.h"
+#include "yy/YStopWatch.h"
 
 #include "catch.hpp"
 
 TEST_CASE( "stopwatch elapsed is monotonic and positive" )
 {
-    yy::StopWatch sw;
+    yy::YStopWatch sw;
     int64_t t0 = sw.elapsed();
     std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
     int64_t t1 = sw.elapsed();
@@ -34,7 +34,7 @@ TEST_CASE( "stopwatch elapsed is monotonic and positive" )
 
 TEST_CASE( "stopwatch restart returns previous elapsed" )
 {
-    yy::StopWatch sw;
+    yy::YStopWatch sw;
     std::this_thread::sleep_for( std::chrono::milliseconds( 15 ) );
     int64_t before = sw.restart();
     CHECK( before >= 10 );
@@ -45,7 +45,7 @@ TEST_CASE( "stopwatch restart returns previous elapsed" )
 
 TEST_CASE( "stopwatch start resets" )
 {
-    yy::StopWatch sw;
+    yy::YStopWatch sw;
     std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
     sw.start();
     CHECK( sw.elapsed() < 5 );
@@ -53,7 +53,7 @@ TEST_CASE( "stopwatch start resets" )
 
 TEST_CASE( "stopwatch hasExpired" )
 {
-    yy::StopWatch sw;
+    yy::YStopWatch sw;
     CHECK_FALSE( sw.hasExpired( 1000 ) );
     std::this_thread::sleep_for( std::chrono::milliseconds( 20 ) );
     CHECK( sw.hasExpired( 10 ) );
@@ -65,7 +65,7 @@ TEST_CASE( "scoped timer fires callback with name and positive elapsed" )
     std::string got_name;
     int64_t got_us = -1;
     {
-        yy::ScopeTimer t( "my_scope",
+        yy::YScopeTimer t( "my_scope",
                           [ & ]( const std::string& name, int64_t us )
                           {
                               got_name = name;
@@ -81,7 +81,7 @@ TEST_CASE( "scoped timer default ctor prints without crash" )
 {
     // 默认回调向 stderr 打印，只验证不崩溃、析构正常
     {
-        yy::ScopeTimer t( "default_print" );
+        yy::YScopeTimer t( "default_print" );
         (void)t;
     }
     CHECK( true );

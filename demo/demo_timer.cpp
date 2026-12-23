@@ -15,28 +15,28 @@
 #include <iostream>
 #include <thread>
 
-#include "yy/library_guard.h"
-#include "yy/task_thread_pool.h"
-#include "yy/timer.h"
+#include "yy/YLibraryGuard.h"
+#include "yy/YTaskThreadPool.h"
+#include "yy/YTimer.h"
 
 int main()
 {
     yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
-    std::cout << "=== QueueTimer Demo ===\n" << std::endl;
+    std::cout << "=== YQueueTimer Demo ===\n" << std::endl;
 
     // 启动默认线程池
-    yy::TaskThreadPool::getDefaultQueue().startRun( 2 );
+    yy::YTaskThreadPool::getDefaultQueue().startRun( 2 );
 
     // 测试1: 单次延迟任务
     std::cout << "[Test 1] One-time delayed task" << std::endl;
-    yy::QueueTimer::laterWorkOnce(
+    yy::YQueueTimer::laterWorkOnce(
         []() { std::cout << "  One-time task executed!" << std::endl; }, 500 );
     std::this_thread::sleep_for( std::chrono::milliseconds( 600 ) );
     std::cout << std::endl;
 
     // 测试2: 创建定时器实例（单次执行）
     std::cout << "[Test 2] Timer instance (one-time)" << std::endl;
-    auto timer1 = std::make_unique<yy::QueueTimer>(
+    auto timer1 = std::make_unique<yy::YQueueTimer>(
         []() { std::cout << "  Single-shot timer fired!" << std::endl; },
         false  // 不重复
     );
@@ -50,7 +50,7 @@ int main()
     // 测试3: 创建定时器实例（重复执行）
     std::cout << "[Test 3] Timer instance (repeating)" << std::endl;
     int counter = 0;
-    auto timer2 = std::make_unique<yy::QueueTimer>(
+    auto timer2 = std::make_unique<yy::YQueueTimer>(
         [ &counter ]()
         {
             std::cout << "  Repeating timer fired! Count: " << ++counter
@@ -67,7 +67,7 @@ int main()
 
     // 测试4: 设置回调函数
     std::cout << "[Test 4] Set callback function" << std::endl;
-    auto timer3 = std::make_unique<yy::QueueTimer>( 500, false );
+    auto timer3 = std::make_unique<yy::YQueueTimer>( 500, false );
     timer3->setCallBack(
         []()
         {
@@ -80,7 +80,7 @@ int main()
 
     // 测试5: 检查定时器状态
     std::cout << "[Test 5] Timer status checks" << std::endl;
-    auto timer4 = std::make_unique<yy::QueueTimer>( 1000, false );
+    auto timer4 = std::make_unique<yy::YQueueTimer>( 1000, false );
     std::cout << "  Before start - active: " << std::boolalpha
               << timer4->isActive() << std::endl;
     timer4->start();
@@ -94,7 +94,7 @@ int main()
 
     // 测试6: restart
     std::cout << "[Test 6] Timer restart" << std::endl;
-    auto timer5 = std::make_unique<yy::QueueTimer>( 200, false );
+    auto timer5 = std::make_unique<yy::YQueueTimer>( 200, false );
     timer5->start();
     std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
     timer5->restart();
@@ -104,6 +104,6 @@ int main()
 
     // 线程池停止由 guard 析构统一处理（tryStop + join）
 
-    std::cout << "=== QueueTimer demo completed! ===" << std::endl;
+    std::cout << "=== YQueueTimer demo completed! ===" << std::endl;
     return 0;
 }

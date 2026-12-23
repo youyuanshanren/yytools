@@ -14,7 +14,7 @@
  ************************************************************************/
 #include <string>
 
-#include "yy/enum_str.h"
+#include "yy/YEnumStr.h"
 
 #include "catch.hpp"
 

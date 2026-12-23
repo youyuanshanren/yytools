@@ -12,7 +12,7 @@
  ************************************************************************/
 
 /************************************************************************
- * @brief   yy::LoopTaskQueue 循环任务队列示例
+ * @brief   yy::YLoopTaskQueue 循环任务队列示例
  * **********************************************************************
  * @remarks
  * 演示：注册常驻周期任务（心跳 + 快速计数）、每任务独立间隔、
@@ -24,15 +24,15 @@
 #include <iostream>
 #include <thread>
 
-#include "yy/library_guard.h"
-#include "yy/loop_task_queue.h"
+#include "yy/YLibraryGuard.h"
+#include "yy/YLoopTaskQueue.h"
 
 int main()
 {
     yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
-    std::cout << "=== LoopTaskQueue Demo ===\n" << std::endl;
+    std::cout << "=== YLoopTaskQueue Demo ===\n" << std::endl;
 
-    yy::LoopTaskQueue queue;  // 每圈最小休眠 1ms（默认）
+    yy::YLoopTaskQueue queue;  // 每圈最小休眠 1ms（默认）
 
     // 注册常驻任务：心跳（200ms 间隔）+ 快速计数（10ms 间隔）
     std::atomic<int> heartbeat { 0 };

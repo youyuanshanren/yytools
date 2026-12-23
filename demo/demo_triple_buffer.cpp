@@ -18,8 +18,8 @@
 #include <memory>
 #include <thread>
 
-#include "yy/library_guard.h"
-#include "yy/triple_buffer.h"
+#include "yy/YLibraryGuard.h"
+#include "yy/YTripleBuffer.h"
 
 struct SensorData
 {

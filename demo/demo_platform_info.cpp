@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::SysInfo 使用演示（类 QSysInfo 风格）
+ * @brief   yy::YSysInfo 使用演示（类 QSysInfo 风格）
  * @file    demo_platform_info.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -16,7 +16,7 @@
 #include <cstdio>
 #include <string>
 
-#include "yy/sys_info.h"
+#include "yy/YSysInfo.h"
 
 int yyDemoPlatformInfoMain();
 
@@ -31,19 +31,19 @@ int main()
  ************************************************************************/
 int yyDemoPlatformInfoMain()
 {
-    std::printf( "=== SysInfo Demo ===\n" );
+    std::printf( "=== YSysInfo Demo ===\n" );
 
     bool ok = true;
 
-    const std::string kernelType  = yy::SysInfo::kernelType();
-    const std::string kernelVer   = yy::SysInfo::kernelVersion();
-    const std::string productType = yy::SysInfo::productType();
-    const std::string productVer  = yy::SysInfo::productVersion();
-    const std::string pretty      = yy::SysInfo::prettyProductName();
-    const std::string machineId   = yy::SysInfo::machineUniqueId();
-    const std::string host        = yy::SysInfo::hostName();
-    const std::string arch        = yy::SysInfo::currentCpuArchitecture();
-    const std::string abi         = yy::SysInfo::buildAbi();
+    const std::string kernelType  = yy::YSysInfo::kernelType();
+    const std::string kernelVer   = yy::YSysInfo::kernelVersion();
+    const std::string productType = yy::YSysInfo::productType();
+    const std::string productVer  = yy::YSysInfo::productVersion();
+    const std::string pretty      = yy::YSysInfo::prettyProductName();
+    const std::string machineId   = yy::YSysInfo::machineUniqueId();
+    const std::string host        = yy::YSysInfo::hostName();
+    const std::string arch        = yy::YSysInfo::currentCpuArchitecture();
+    const std::string abi         = yy::YSysInfo::buildAbi();
 
     std::printf( "  kernelType            = %s\n", kernelType.c_str() );
     std::printf( "  kernelVersion         = %s\n", kernelVer.c_str() );
@@ -132,6 +132,6 @@ int yyDemoPlatformInfoMain()
                      machineId.empty() ? "<不可用，容器/受限环境属正常>" : machineId.c_str() );
     }
 
-    std::printf( "=== SysInfo Demo %s ===\n", ok ? "全部通过" : "存在失败项" );
+    std::printf( "=== YSysInfo Demo %s ===\n", ok ? "全部通过" : "存在失败项" );
     return ok ? 0 : 1;
 }

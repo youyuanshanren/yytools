@@ -13,7 +13,7 @@
  ************************************************************************/
 #include <string>
 
-#include "yy/hash.h"
+#include "yy/YHash.h"
 
 #include "catch.hpp"
 

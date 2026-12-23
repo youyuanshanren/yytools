@@ -17,8 +17,8 @@
 #include <iostream>
 #include <string>
 
-#include "yy/flag.h"
-#include "yy/library_guard.h"
+#include "yy/YFlag.h"
+#include "yy/YLibraryGuard.h"
 
 struct AppConfig
 {

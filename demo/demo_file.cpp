@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::File / yy::FileInfo 使用演示（类 QFile / QFileInfo 风格）
+ * @brief   yy::File / yy::YFileInfo 使用演示（类 QFile / QFileInfo 风格）
  * @file    demo_file.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -11,7 +11,7 @@
  * @remarks
  * 演示内容：
  *   1. 写文件 → 读回（readAll / readLine）；
- *   2. FileInfo 的路径派生信息（baseName / completeBaseName / suffix /
+ *   2. YFileInfo 的路径派生信息（baseName / completeBaseName / suffix /
  *      completeSuffix / absolutePath）；
  *   3. 追加写与定位读；
  *   4. 错误路径：打开不存在的文件。
@@ -20,8 +20,8 @@
 #include <string>
 #include <vector>
 
-#include "yy/file.h"
-#include "yy/fs.h"
+#include "yy/YFile.h"
+#include "yy/YFs.h"
 
 int yyDemoFileMain();
 
@@ -40,13 +40,13 @@ int yyDemoFileMain()
 
     bool ok = true;
 
-    yy::fs::TempDir tmp( "", "yytools_demo_" );
+    yy::YTempDir tmp( "", "yytools_demo_" );
     if ( !tmp.ok() )
     {
         std::printf( "[FAIL] 创建临时目录失败\n" );
         return 1;
     }
-    const std::string path = yy::fs::pathJoin( tmp.path(), "demo.txt" );
+    const std::string path = yy::pathJoin( tmp.path(), "demo.txt" );
 
     // -----------------------------------------------------------------
     // 1. 写 → 读
@@ -109,13 +109,13 @@ int yyDemoFileMain()
     }
 
     // -----------------------------------------------------------------
-    // 3. FileInfo 路径派生信息
+    // 3. YFileInfo 路径派生信息
     // -----------------------------------------------------------------
     {
-        yy::FileInfo info( path );
+        yy::YFileInfo info( path );
         if ( !info.exists() || !info.isFile() )
         {
-            std::printf( "[FAIL] FileInfo exists/isFile 判断错误\n" );
+            std::printf( "[FAIL] YFileInfo exists/isFile 判断错误\n" );
             ok = false;
         }
         else if ( info.fileName() != "demo.txt" || info.baseName() != "demo"
@@ -130,13 +130,13 @@ int yyDemoFileMain()
         }
         else
         {
-            std::printf( "[PASS] FileInfo 名称派生正确：file=%s base=%s suffix=%s\n",
+            std::printf( "[PASS] YFileInfo 名称派生正确：file=%s base=%s suffix=%s\n",
                          info.fileName().c_str(), info.baseName().c_str(),
                          info.suffix().c_str() );
         }
 
         // 多级后缀：archive.tar.gz
-        yy::FileInfo multi( "/tmp/archive.tar.gz" );
+        yy::YFileInfo multi( "/tmp/archive.tar.gz" );
         if ( multi.baseName() != "archive" || multi.completeBaseName() != "archive.tar"
              || multi.suffix() != "gz" || multi.completeSuffix() != "tar.gz" )
         {

@@ -14,8 +14,8 @@
 #include <iostream>
 #include <string>
 
-#include "yy/library_guard.h"
-#include "yy/tree.h"
+#include "yy/YLibraryGuard.h"
+#include "yy/YTree.h"
 
 int main()
 {
@@ -23,7 +23,7 @@ int main()
     std::cout << "=== Tree Data Structure Demo ===\n" << std::endl;
 
     // 创建根节点
-    auto root = TreeNode<int, std::string>::getTreeNode( 1, "Root" );
+    auto root = YTreeNode<int, std::string>::getTreeNode( 1, "Root" );
 
     // 添加子节点
     auto child1 = root->addChild( 2, "Child1" );
@@ -45,7 +45,7 @@ int main()
 
     // 查找节点
     std::cout << "[Test 2] Find node:" << std::endl;
-    auto found = TreeNode<int, std::string>::findNode( root, 5 );
+    auto found = YTreeNode<int, std::string>::findNode( root, 5 );
     if ( found )
     {
         std::cout << "  Found node: key=" << found->getKey()
@@ -76,7 +76,7 @@ int main()
 
     // 删除节点
     std::cout << "[Test 5] Remove node:" << std::endl;
-    bool removed = TreeNode<int, std::string>::removeNode( root, 4 );
+    bool removed = YTreeNode<int, std::string>::removeNode( root, 4 );
     std::cout << "  Remove node 4: " << ( removed ? "success" : "failed" )
               << std::endl;
     std::cout << "  Child1 has children: " << child1->haveChildren()

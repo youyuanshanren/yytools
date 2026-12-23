@@ -19,7 +19,7 @@
 #include <string>
 #include <thread>
 
-#include "yy/triple_buffer.h"
+#include "yy/YTripleBuffer.h"
 
 #include "catch.hpp"
 

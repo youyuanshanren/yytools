@@ -18,10 +18,10 @@
 #include <cstdio>
 #include <string>
 
-#include "yy/string.h"
+#include "yy/YString.h"
 
 #ifndef _WIN32
-#include "yy/process.h"
+#include "yy/YProcess.h"
 #endif
 
 namespace {
@@ -60,16 +60,16 @@ int main()
     // ---------------------------------------------------------------
     std::printf( "\n[1] HTML 转义 / 反转义\n" );
     const std::string html = "<script>alert('x&y')</script>";
-    const std::string html_esc = yy::htmlEscape( html );
+    const std::string html_esc = yy::YString::htmlEscape( html );
     show( "原文", html );
     show( "转义", html_esc );
-    show( "反转义", yy::htmlUnescape( html_esc ) );
+    show( "反转义", yy::YString::htmlUnescape( html_esc ) );
     std::printf( "  往返一致: %s\n",
-                 yy::htmlUnescape( html_esc ) == html ? "OK" : "FAIL" );
+                 yy::YString::htmlUnescape( html_esc ) == html ? "OK" : "FAIL" );
     std::printf( "  数字实体: %s\n",
-                 yy::htmlUnescape( "&#65;&#x42;&#X43;" ).c_str() );
+                 yy::YString::htmlUnescape( "&#65;&#x42;&#X43;" ).c_str() );
     std::printf( "  未知实体保留: %s\n",
-                 yy::htmlUnescape( "&unknown; &amp" ).c_str() );
+                 yy::YString::htmlUnescape( "&unknown; &amp" ).c_str() );
 
     // ---------------------------------------------------------------
     // 2) XML
@@ -77,12 +77,12 @@ int main()
     std::printf( "\n[2] XML 转义（非法控制字符被丢弃）\n" );
     const std::string xml =
         std::string( "a\x01" ) + "b<c>&\"'d\n\t";
-    const std::string xml_esc = yy::xmlEscape( xml );
+    const std::string xml_esc = yy::YString::xmlEscape( xml );
     show( "原文", xml );
     show( "转义", xml_esc );
-    show( "反转义", yy::xmlUnescape( xml_esc ) );
+    show( "反转义", yy::YString::xmlUnescape( xml_esc ) );
     std::printf( "  往返一致: %s\n",
-                 yy::xmlUnescape( xml_esc ) == "ab<c>&\"'d\n\t" ? "OK"
+                 yy::YString::xmlUnescape( xml_esc ) == "ab<c>&\"'d\n\t" ? "OK"
                                                                 : "FAIL" );
 
     // ---------------------------------------------------------------
@@ -97,7 +97,7 @@ int main()
     }
     std::printf( "  Windows 方言: %s\n",
                  yy::shellEscape( "a b%PATH%\"c",
-                                  yy::ShellFlavor::Windows )
+                                  yy::YShellFlavor::Windows )
                      .c_str() );
 
 #ifndef _WIN32
@@ -111,7 +111,7 @@ int main()
         const std::string cmd = "printf %s " + yy::shellQuote( p );
         std::string out, err;
         int code = -1;
-        const bool ok = yy::Process::run( "sh", { "-c", cmd }, &out, &err,
+        const bool ok = yy::YProcess::run( "sh", { "-c", cmd }, &out, &err,
                                           &code, 5000 );
         const bool same = ok && code == 0 && out == p;
         if ( !same )

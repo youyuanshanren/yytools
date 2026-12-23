@@ -1,4 +1,4 @@
-﻿/************************************************************************
+/************************************************************************
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
@@ -18,13 +18,14 @@
 #include <iostream>
 #include <regex>
 
-#include "yy/datatime.h"
-#include "yy/debug_log.h"
-#include "yy/string.h"
+#include "yy/YDateTime.h"
+#include "yy/YDebugLog.h"
+#include "yy/YFs.h"
+#include "yy/YString.h"
 
 namespace yy {
 
-namespace fs = std::filesystem;
+namespace stdfs = std::filesystem;
 
 struct LogFile
 {
@@ -58,7 +59,7 @@ struct LogFile
                                "#log file begin\n"
                                "##########################\n";
 
-        current_size = fs::file_size( fullFileName ) + filehead.size();
+        current_size = stdfs::file_size( fullFileName ) + filehead.size();
         outfile << filehead;
     }
 
@@ -102,9 +103,9 @@ bool LogSaveCtrl::init()
         return true;
     }
 
-    if ( !fs::exists( _cfg.file_path ) )
+    if ( !yy::exists( _cfg.file_path ) )
     {
-        auto err = fs::create_directories( _cfg.file_path );
+        auto err = stdfs::create_directories( _cfg.file_path );
         if ( !err )
         {
             yyError( "log file save path create error!" );
@@ -175,7 +176,7 @@ std::string LogSaveCtrl::getCurrentFileName()
     std::string data;  // = getCurrentTimestamp("");
     if ( _cfg.file_name_prefix.empty() )
     {
-        _cfg.file_name_prefix = getSelfProcessName() + ".log";
+        _cfg.file_name_prefix = YString::getSelfProcessName() + ".log";
     }
 
     switch ( _cfg.name_type )
@@ -202,11 +203,11 @@ std::string LogSaveCtrl::getCurrentFileName()
                    + ".log";
 
         case Name_Date :
-            data = getCurrentTimestamp( "%Y%m%d" );
+            data = YDateTime::getCurrentTimestamp( "%Y%m%d" );
             break;
 
         case Name_DateTime :
-            data = getCurrentTimestamp( "%Y%m%d%H%M%S" );
+            data = YDateTime::getCurrentTimestamp( "%Y%m%d%H%M%S" );
             break;
 
         default :
@@ -218,7 +219,7 @@ std::string LogSaveCtrl::getCurrentFileName()
 
 void LogSaveCtrl::checkCurrentLogList()
 {
-    fs::directory_iterator entry( _cfg.file_path );
+    stdfs::directory_iterator entry( _cfg.file_path );
     _logList.clear();
 
     for ( const auto& it : entry )
@@ -226,7 +227,8 @@ void LogSaveCtrl::checkCurrentLogList()
         const auto& path = it.path();
         if ( path.extension() == ".log" )
         {
-            auto time = getWriteReadTimeSecondCount( path.string().c_str() );
+            auto time =
+                YDateTime::getWriteReadTimeSecondCount( path.string().c_str() );
             _logList.emplace( time, path.string() );
         }
     }
@@ -246,7 +248,7 @@ void LogSaveCtrl::deleteLogFile()
             auto it = _logList.begin();
             yyInfo( "Too many log files. Delete the earliest log files:[%s]",
                     it->second.c_str() );
-            fs::remove( it->second );
+            stdfs::remove( it->second );
             _logList.erase( it );
         }
     }
@@ -301,7 +303,7 @@ FileIdInfo LogSaveCtrl::getMaxFileID()
     }
     else
     {
-        info.size = fs::file_size( name );
+        info.size = stdfs::file_size( name );
     }
 
     return info;

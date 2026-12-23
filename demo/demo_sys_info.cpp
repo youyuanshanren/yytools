@@ -15,9 +15,9 @@
 #include <string>
 #include <vector>
 
-#include "yy/fs.h"
-#include "yy/os.h"
-#include "yy/sys_info.h"
+#include "yy/YFs.h"
+#include "yy/YOs.h"
+#include "yy/YSysInfo.h"
 
 namespace {
 
@@ -48,7 +48,7 @@ std::string human( uint64_t bytes )
 int main()
 {
     std::printf( "==== 内存信息 ====\n" );
-    const yy::os::MemInfo mi = yy::os::memInfo();
+    const yy::YSysInfo::MemInfo mi = yy::YSysInfo::memInfo();
     std::printf( "物理内存总量 : %s (%llu 字节)\n",
                  human( mi.totalBytes ).c_str(),
                  static_cast<unsigned long long>( mi.totalBytes ) );
@@ -64,16 +64,16 @@ int main()
     }
 
     std::printf( "\n==== 磁盘剩余空间 ====\n" );
-    const yy::os::DiskSpace cwdSpace = yy::os::diskFree( "." );
+    const yy::YSysInfo::DiskSpace cwdSpace = yy::YSysInfo::diskFree( "." );
     std::printf( "当前目录 '.'      总量 %s / 空闲 %s / 可用 %s\n",
                  human( cwdSpace.totalBytes ).c_str(),
                  human( cwdSpace.freeBytes ).c_str(),
                  human( cwdSpace.availableBytes ).c_str() );
 
-    yy::fs::TempDir tmp( "", "yytools_sysinfo_" );
+    yy::YTempDir tmp( "", "yytools_sysinfo_" );
     if ( tmp.ok() )
     {
-        const yy::os::DiskSpace tmpSpace = yy::os::diskFree( tmp.path() );
+        const yy::YSysInfo::DiskSpace tmpSpace = yy::YSysInfo::diskFree( tmp.path() );
         std::printf( "临时目录 %s\n", tmp.path().c_str() );
         std::printf( "                  总量 %s / 空闲 %s / 可用 %s\n",
                      human( tmpSpace.totalBytes ).c_str(),
@@ -87,25 +87,25 @@ int main()
 
     std::printf( "\n==== 标准路径 ====\n" );
     std::printf( "ConfigDir  : %s\n",
-                 yy::os::stdPath( yy::os::StdPath::ConfigDir ).c_str() );
+                 yy::YSysInfo::stdPath( yy::YSysInfo::YStdPath::ConfigDir ).c_str() );
     std::printf( "DataDir    : %s\n",
-                 yy::os::stdPath( yy::os::StdPath::DataDir ).c_str() );
+                 yy::YSysInfo::stdPath( yy::YSysInfo::YStdPath::DataDir ).c_str() );
     std::printf( "CacheDir   : %s\n",
-                 yy::os::stdPath( yy::os::StdPath::CacheDir ).c_str() );
+                 yy::YSysInfo::stdPath( yy::YSysInfo::YStdPath::CacheDir ).c_str() );
     std::printf( "RuntimeDir : %s\n",
-                 yy::os::stdPath( yy::os::StdPath::RuntimeDir ).c_str() );
+                 yy::YSysInfo::stdPath( yy::YSysInfo::YStdPath::RuntimeDir ).c_str() );
     std::printf( "HomeDir    : %s\n",
-                 yy::os::stdPath( yy::os::StdPath::HomeDir ).c_str() );
+                 yy::YSysInfo::stdPath( yy::YSysInfo::YStdPath::HomeDir ).c_str() );
 
     std::printf( "\n==== 进程判活 / 进程列表 ====\n" );
-    const int64_t self = yy::os::pid();
+    const int64_t self = yy::YOs::pid();
     std::printf( "本进程 pid=%lld，isProcessAlive=%d（期望 1）\n",
                  static_cast<long long>( self ),
-                 yy::os::isProcessAlive( self ) ? 1 : 0 );
+                 yy::YOs::isProcessAlive( self ) ? 1 : 0 );
     std::printf( "pid=999999999 存活=%d（期望 0）\n",
-                 yy::os::isProcessAlive( 999999999 ) ? 1 : 0 );
+                 yy::YOs::isProcessAlive( 999999999 ) ? 1 : 0 );
 
-    const std::vector<yy::os::ProcEntry> procs = yy::os::listProcesses();
+    const std::vector<yy::YProcEntry> procs = yy::YOs::listProcesses();
     std::printf( "共 %zu 个进程，列出前 10 项：\n", procs.size() );
     size_t shown = 0;
     for ( const auto& e : procs )

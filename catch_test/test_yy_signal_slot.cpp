@@ -18,8 +18,8 @@
 #include <string>
 #include <thread>
 
-#include "yy/signal_slot.h"
-#include "yy/task_thread_pool.h"
+#include "yy/YSignalSlot.h"
+#include "yy/YTaskThreadPool.h"
 
 #include "catch.hpp"
 
@@ -28,10 +28,10 @@ using namespace yy;
 
 namespace {
 
-struct Printer : Receiver
+struct Printer : YReceiver
 {
-    explicit Printer( TaskThreadPool* pool = nullptr )
-        : Receiver( pool )
+    explicit Printer( YTaskThreadPool* pool = nullptr )
+        : YReceiver( pool )
     {
     }
 
@@ -59,9 +59,9 @@ struct Printer : Receiver
 };
 
 /// 计数 receiver：计数器放在 shared_ptr 里，对象析构后仍可断言
-struct CountingPrinter : Receiver
+struct CountingPrinter : YReceiver
 {
-    using Receiver::Receiver;
+    using YReceiver::YReceiver;
 
     void onValue( int, const string& ) { calls->fetch_add( 1 ); }
 
@@ -78,7 +78,7 @@ bool waitReady( future<void> f, int timeout_ms = 3000 )
 
 TEST_CASE( "signal slot direct" )
 {
-    Signal<int, string> sig;
+    YSignal<int, string> sig;
 
     bool called = false;
     int got_v   = 0;
@@ -90,7 +90,7 @@ TEST_CASE( "signal slot direct" )
             got_v  = v;
             got_s  = s;
         },
-        ConnectionType::Direct );
+        YConnectionType::Direct );
 
     REQUIRE( conn );
 
@@ -109,14 +109,14 @@ TEST_CASE( "signal slot direct" )
 
 TEST_CASE( "signal slot queued to default pool" )
 {
-    auto& pool = TaskThreadPool::getDefaultQueue();
+    auto& pool = YTaskThreadPool::getDefaultQueue();
     pool.startRun( 1 );
 
-    Signal<int, string> sig;
+    YSignal<int, string> sig;
     Printer printer;  // 未绑定队列，也未显式指定 -> 默认线程池
 
     auto conn =
-        sig.connect( &printer, &Printer::onValue, ConnectionType::Queued );
+        sig.connect( &printer, &Printer::onValue, YConnectionType::Queued );
     REQUIRE( conn );
 
     sig.emit( 42, "queued" );
@@ -132,9 +132,9 @@ TEST_CASE( "signal slot queued to default pool" )
 
 TEST_CASE( "signal slot queued to specified pool" )
 {
-    TaskThreadPool pool( 1 );  // 独立单线程队列，任务串行
+    YTaskThreadPool pool( 1 );  // 独立单线程队列，任务串行
 
-    Signal<int, string> sig;
+    YSignal<int, string> sig;
     atomic<int> count { 0 };
     promise<void> finished;
     auto finished_future = finished.get_future();
@@ -147,7 +147,7 @@ TEST_CASE( "signal slot queued to specified pool" )
                 finished.set_value();
             }
         },
-        ConnectionType::Queued,
+        YConnectionType::Queued,
         &pool );
 
     REQUIRE( conn );
@@ -163,13 +163,13 @@ TEST_CASE( "signal slot queued to specified pool" )
 
 TEST_CASE( "signal slot receiver thread affinity" )
 {
-    TaskThreadPool pool( 1 );
+    YTaskThreadPool pool( 1 );
 
-    Signal<int, string> sig;
-    Printer printer( &pool );  // Receiver 绑定线程队列
+    YSignal<int, string> sig;
+    Printer printer( &pool );  // YReceiver 绑定线程队列
 
     auto conn =
-        sig.connect( &printer, &Printer::onValue, ConnectionType::Auto );
+        sig.connect( &printer, &Printer::onValue, YConnectionType::Auto );
     REQUIRE( conn );
 
     sig.emit( 1, "affinity" );
@@ -181,12 +181,12 @@ TEST_CASE( "signal slot receiver thread affinity" )
 
 TEST_CASE( "signal slot blocking queued" )
 {
-    TaskThreadPool pool( 1 );
+    YTaskThreadPool pool( 1 );
 
-    Signal<int, string> sig;
+    YSignal<int, string> sig;
     Printer printer( &pool );
 
-    sig.connect( &printer, &Printer::onBlock, ConnectionType::BlockingQueued );
+    sig.connect( &printer, &Printer::onBlock, YConnectionType::BlockingQueued );
 
     sig.emit( 9, "blocking" );
 
@@ -198,14 +198,14 @@ TEST_CASE( "signal slot blocking queued" )
 
 TEST_CASE( "signal slot stopped pool falls back to direct" )
 {
-    TaskThreadPool pool( 1 );
+    YTaskThreadPool pool( 1 );
     pool.waitStop();  // 队列停止
 
-    Signal<int, string> sig;
+    YSignal<int, string> sig;
     bool called = false;
 
     auto conn = sig.connect( [ & ]( int, const string& ) { called = true; },
-                             ConnectionType::Queued,
+                             YConnectionType::Queued,
                              &pool );
 
     sig.emit( 1, "fallback" );
@@ -217,7 +217,7 @@ TEST_CASE( "signal slot stopped pool falls back to direct" )
 
 TEST_CASE( "signal slot with fewer args" )
 {
-    Signal<int, string> sig;
+    YSignal<int, string> sig;
     atomic<int> got_v { 0 };
     promise<void> done;
     auto done_future = done.get_future();
@@ -238,13 +238,13 @@ TEST_CASE( "signal slot with fewer args" )
 
 TEST_CASE( "signal slot emit safe reentrancy" )
 {
-    Signal<int> sig;
+    YSignal<int> sig;
 
     atomic<int> count { 0 };
     promise<void> done;
     auto done_future = done.get_future();
 
-    Connection inner;
+    YConnection inner;
     inner = sig.connect(
         [ & ]( int v )
         {
@@ -261,7 +261,7 @@ TEST_CASE( "signal slot emit safe reentrancy" )
             auto c = sig.connect( []( int ) {} );
             c.disconnect();
         },
-        ConnectionType::Direct );
+        YConnectionType::Direct );
 
     sig.emit( 1 );
     sig.emit( 1 );
@@ -272,14 +272,14 @@ TEST_CASE( "signal slot emit safe reentrancy" )
 
 TEST_CASE( "receiver destruction auto disconnects" )
 {
-    TaskThreadPool pool( 1 );
-    Signal<int, string> sig;
+    YTaskThreadPool pool( 1 );
+    YSignal<int, string> sig;
 
     auto printer = make_shared<CountingPrinter>( &pool );
     auto calls   = printer->calls;
 
     auto conn = sig.connect(
-        printer.get(), &CountingPrinter::onValue, ConnectionType::Queued );
+        printer.get(), &CountingPrinter::onValue, YConnectionType::Queued );
     REQUIRE( conn );
 
     // 存活期间：排队槽正常执行
@@ -308,8 +308,8 @@ TEST_CASE( "receiver destruction auto disconnects" )
 
 TEST_CASE( "receiver destruction auto disconnects blocking queued" )
 {
-    TaskThreadPool pool( 1 );
-    Signal<int, string> sig;
+    YTaskThreadPool pool( 1 );
+    YSignal<int, string> sig;
 
     auto calls = make_shared<atomic<int>>( 0 );
 
@@ -318,7 +318,7 @@ TEST_CASE( "receiver destruction auto disconnects blocking queued" )
         printer.calls = calls;
         sig.connect( &printer,
                      &CountingPrinter::onValue,
-                     ConnectionType::BlockingQueued );
+                     YConnectionType::BlockingQueued );
 
         // 存活期间：emit 阻塞等待槽执行完
         sig.emit( 1, "alive" );
@@ -332,8 +332,8 @@ TEST_CASE( "receiver destruction auto disconnects blocking queued" )
 
 TEST_CASE( "auto with explicit pool is queued" )
 {
-    TaskThreadPool pool( 1 );
-    Signal<int> sig;
+    YTaskThreadPool pool( 1 );
+    YSignal<int> sig;
     promise<void> gate;
     auto ready = gate.get_future().share();
     atomic<int> ran { 0 };
@@ -352,7 +352,7 @@ TEST_CASE( "auto with explicit pool is queued" )
             ready.wait();
             ran.store( 1 );
         },
-        ConnectionType::Auto,
+        YConnectionType::Auto,
         &pool );
     REQUIRE( conn );
 
@@ -384,10 +384,10 @@ TEST_CASE( "auto with explicit pool is queued" )
 
 TEST_CASE( "blocking queued slot exception does not deadlock" )
 {
-    TaskThreadPool pool( 1 );
-    Signal<int> sig;
+    YTaskThreadPool pool( 1 );
+    YSignal<int> sig;
     auto bad = sig.connect( []( int ) { throw runtime_error( "slot failed" ); },
-                            ConnectionType::BlockingQueued,
+                            YConnectionType::BlockingQueued,
                             &pool );
     REQUIRE( bad );
 
@@ -427,7 +427,7 @@ TEST_CASE( "blocking queued slot exception does not deadlock" )
     bad.disconnect();
     atomic<int> ok { 0 };
     auto good = sig.connect( [ & ]( int v ) { ok.store( v ); },
-                             ConnectionType::BlockingQueued,
+                             YConnectionType::BlockingQueued,
                              &pool );
     sig.emit( 2 );
     REQUIRE( ok.load() == 2 );

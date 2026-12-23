@@ -15,35 +15,35 @@
 #include <cstdlib>
 #include <string>
 
-#include "yy/os.h"
-#include "yy/process.h"
+#include "yy/YOs.h"
+#include "yy/YProcess.h"
 
 #include "catch.hpp"
 
 TEST_CASE( "isProcessAlive: self and invalid pids" )
 {
-    CHECK( yy::os::isProcessAlive( yy::os::pid() ) );
+    CHECK( yy::YOs::isProcessAlive( yy::YOs::pid() ) );
 
     // pid <= 0 一律非法
-    CHECK_FALSE( yy::os::isProcessAlive( 0 ) );
-    CHECK_FALSE( yy::os::isProcessAlive( -1 ) );
-    CHECK_FALSE( yy::os::isProcessAlive( -12345 ) );
+    CHECK_FALSE( yy::YOs::isProcessAlive( 0 ) );
+    CHECK_FALSE( yy::YOs::isProcessAlive( -1 ) );
+    CHECK_FALSE( yy::YOs::isProcessAlive( -12345 ) );
 
     // 不存在的高位 pid（kill 返回 ESRCH / OpenProcess 失败）
-    CHECK_FALSE( yy::os::isProcessAlive( 999999999 ) );
+    CHECK_FALSE( yy::YOs::isProcessAlive( 999999999 ) );
 }
 
 #ifndef _WIN32
 TEST_CASE( "isProcessAlive: running child then killed" )
 {
     // 让子进程打印自身 pid 后长睡，父进程在睡眠期间判活
-    yy::Process p;
+    yy::YProcess p;
     REQUIRE( p.start( "sh", { "-c", "echo $$; sleep 10" } ) );
 
     int64_t childPid = 0;
     for ( int i = 0; i < 200 && childPid == 0; ++i )
     {
-        yy::os::sleepMs( 20 );
+        yy::YOs::sleepMs( 20 );
         const std::string out = p.readAllStdout();
         const size_t nl       = out.find( '\n' );
         if ( nl != std::string::npos )
@@ -52,32 +52,32 @@ TEST_CASE( "isProcessAlive: running child then killed" )
         }
     }
     REQUIRE( childPid > 0 );
-    CHECK( yy::os::isProcessAlive( childPid ) );
+    CHECK( yy::YOs::isProcessAlive( childPid ) );
 
     REQUIRE( p.kill() );
     REQUIRE( p.waitForFinished( 5000 ) );
     // 已回收，进程表里不再存在（pid 复用概率可忽略）
-    CHECK_FALSE( yy::os::isProcessAlive( childPid ) );
+    CHECK_FALSE( yy::YOs::isProcessAlive( childPid ) );
 }
 
 TEST_CASE( "isProcessAlive: exited process" )
 {
-    yy::Process p;
+    yy::YProcess p;
     REQUIRE( p.start( "sh", { "-c", "echo $$" } ) );
     REQUIRE( p.waitForFinished( 5000 ) );
     const int64_t childPid =
         std::strtoll( p.readAllStdout().c_str(), nullptr, 10 );
     REQUIRE( childPid > 0 );
-    CHECK_FALSE( yy::os::isProcessAlive( childPid ) );
+    CHECK_FALSE( yy::YOs::isProcessAlive( childPid ) );
 }
 #endif
 
 TEST_CASE( "listProcesses contains self with non-empty cmdline" )
 {
-    const std::vector<yy::os::ProcEntry> procs = yy::os::listProcesses();
+    const std::vector<yy::YProcEntry> procs = yy::YOs::listProcesses();
     REQUIRE_FALSE( procs.empty() );
 
-    const int64_t self = yy::os::pid();
+    const int64_t self = yy::YOs::pid();
     bool found         = false;
     bool hasPpid       = false;
     for ( const auto& e : procs )

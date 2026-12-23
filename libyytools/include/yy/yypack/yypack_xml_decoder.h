@@ -43,7 +43,7 @@
 #include "yypack_traits.h"
 #include "yypack_util.h"
 
-#include "yy/xml.h"
+#include "yy/YXml.h"
 
 namespace yypack {
 
@@ -54,7 +54,7 @@ class XmlNode
 {
 public:
     typedef YYDecoder<XmlNode> decoder;
-    typedef size_t Iterator;
+    typedef size_t YIterator;
 
     explicit XmlNode( pugi::xml_node node = pugi::xml_node() )
         : _node( node )
@@ -128,7 +128,7 @@ public:
 
     XmlNode Next( decoder& de,
                   const XmlNode& parent,
-                  Iterator& iter,
+                  YIterator& iter,
                   std::string& key )
     {
         (void)de;
@@ -151,13 +151,13 @@ public:
 
     bool Get( decoder& de, std::string& val, const Extend* ext )
     {
-        if ( ext != nullptr && ext->alias != nullptr &&
-             ext->alias->Flag( "xml", "cdata" ) )
+        if ( ext != nullptr && ext->alias != nullptr
+             && ext->alias->Flag( "xml", "cdata" ) )
         {
             pugi::xml_node first = _node.first_child();
-            if ( first &&
-                 ( first.type() == pugi::node_cdata ||
-                   first.type() == pugi::node_pcdata ) )
+            if ( first
+                 && ( first.type() == pugi::node_cdata
+                      || first.type() == pugi::node_pcdata ) )
             {
                 // cdata 节点 child_value() 为空，须走 text()
                 val = first.text().as_string();
@@ -177,8 +177,7 @@ public:
         {
             val = true;
         }
-        else if ( v == "0" || v == "false" || v == "FALSE" ||
-                  v == "False" )
+        else if ( v == "0" || v == "false" || v == "FALSE" || v == "False" )
         {
             val = false;
         }
@@ -199,8 +198,8 @@ public:
         {
             return true;
         }
-        de.decode_exception(
-            "parse int fail. not integer or overflow", nullptr );
+        de.decode_exception( "parse int fail. not integer or overflow",
+                             nullptr );
         return false;
     }
 
@@ -214,7 +213,7 @@ public:
         {
             return false;
         }
-        const char* data  = v.c_str();
+        const char* data = v.c_str();
         char* end        = nullptr;
         double d         = std::strtod( data, &end );
         if ( static_cast<size_t>( end - data ) == v.length() )
@@ -239,7 +238,7 @@ private:
         }
         _inited = true;
         for ( pugi::xml_node child = _node.first_child(); child;
-              child = child.next_sibling() )
+              child                = child.next_sibling() )
         {
             if ( child.type() == pugi::node_element )
             {
@@ -257,10 +256,10 @@ private:
         _childs.clear();
         _sbs = true;
         for ( pugi::xml_node child = _node.first_child(); child;
-              child = child.next_sibling() )
+              child                = child.next_sibling() )
         {
-            if ( child.type() == pugi::node_element &&
-                 std::string( child.name() ) == key )
+            if ( child.type() == pugi::node_element
+                 && std::string( child.name() ) == key )
             {
                 _childs.push_back( child );
             }
@@ -276,8 +275,7 @@ private:
 
     size_t findChild( const char* key ) const
     {
-        std::map<std::string, size_t>::const_iterator it =
-            _index.find( key );
+        std::map<std::string, size_t>::const_iterator it = _index.find( key );
         return it == _index.end() ? SIZE_MAX : it->second;
     }
 
@@ -304,16 +302,15 @@ public:
         std::string err;
         if ( !yy::xmlParse( str, doc, &err ) )
         {
-            throw std::runtime_error(
-                "Parse xml fail. err=" + err );
+            throw std::runtime_error( "Parse xml fail. err=" + err );
         }
         pugi::xml_node root = doc.document_element();
         if ( !root )
         {
             throw std::runtime_error( "Parse xml fail. no root element" );
         }
-        (void)YYDecoder<XmlNode>( nullptr, static_cast<const char*>( nullptr ),
-                                  XmlNode( root ) )
+        (void)YYDecoder<XmlNode>(
+            nullptr, static_cast<const char*>( nullptr ), XmlNode( root ) )
             .decode( val, nullptr );
         return true;
     }

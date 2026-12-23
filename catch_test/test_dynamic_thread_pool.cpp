@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   DynamicThreadPool 单元测试
+ * @brief   YDynamicThreadPool 单元测试
  * @file    test_dynamic_thread_pool.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -17,8 +17,8 @@
 #include <thread>
 #include <vector>
 
-#include "yy/debug_log.h"
-#include "yy/dynamic_thread_pool.h"
+#include "yy/YDebugLog.h"
+#include "yy/YDynamicThreadPool.h"
 
 #ifdef DEFINE_MOD_NAME
 #undef DEFINE_MOD_NAME
@@ -35,7 +35,7 @@ using namespace std::chrono_literals;
 
 TEST_CASE( "动态池：构造即创建 core 个 worker" )
 {
-    DynamicThreadPool pool( 2, 4, 100 );
+    YDynamicThreadPool pool( 2, 4, 100 );
     auto stats = pool.getStats();
     CHECK( stats.total_workers == 2 );
     CHECK( stats.tasks_submitted == 0 );
@@ -43,7 +43,7 @@ TEST_CASE( "动态池：构造即创建 core 个 worker" )
 
 TEST_CASE( "动态池：基本 commit 正确性" )
 {
-    DynamicThreadPool pool( 2, 4, 64 );
+    YDynamicThreadPool pool( 2, 4, 64 );
 
     std::atomic<int> sum { 0 };
     std::vector<std::future<void>> futs;
@@ -61,13 +61,21 @@ TEST_CASE( "动态池：基本 commit 正确性" )
     auto stats = pool.getStats();
     // kCallerRuns 饱和任务由调用线程直接消化（计入 saturated，不入队）
     CHECK( stats.tasks_submitted + stats.tasks_saturated == 100 );
+    // completed 计数在 worker 的 task() 返回后才递增，与 future 就绪
+    // 存在指令级滞后；短暂轮询等计数稳定（仅用于观测的统计，
+    // 不引入锁/屏障成本）
+    for ( int i = 0; i < 200 && stats.tasks_completed < 100; ++i )
+    {
+        std::this_thread::sleep_for( 1ms );
+        stats = pool.getStats();
+    }
     CHECK( stats.tasks_completed == 100 );
 }
 
 TEST_CASE( "动态池：有界队列扩容到 max_threads" )
 {
     // 容量大 + 阈值高，先压满队列再观察 worker 数是否上升
-    DynamicThreadPool pool( 1, 8, 1000, SaturationPolicy::kBlock, 5s, 50 );
+    YDynamicThreadPool pool( 1, 8, 1000, YSaturationPolicy::kBlock, 5s, 50 );
 
     std::atomic<int> running { 0 };
     std::atomic<bool> release { false };
@@ -106,7 +114,7 @@ TEST_CASE( "动态池：有界队列扩容到 max_threads" )
 
 TEST_CASE( "动态池：空闲超过 keep_alive 后缩容回 core" )
 {
-    DynamicThreadPool pool( 1, 4, 1000, SaturationPolicy::kBlock, 100ms, 10 );
+    YDynamicThreadPool pool( 1, 4, 1000, YSaturationPolicy::kBlock, 100ms, 10 );
 
     // 压入一批短任务触发扩容
     for ( int i = 0; i < 200; ++i )
@@ -136,7 +144,7 @@ TEST_CASE( "动态池：空闲超过 keep_alive 后缩容回 core" )
 
 TEST_CASE( "动态池：扩缩容并发下任务不丢不重" )
 {
-    DynamicThreadPool pool( 2, 6, 500, SaturationPolicy::kBlock, 50ms, 60 );
+    YDynamicThreadPool pool( 2, 6, 500, YSaturationPolicy::kBlock, 50ms, 60 );
 
     constexpr int kTasks = 5000;
     std::atomic<int> count { 0 };
@@ -180,7 +188,7 @@ TEST_CASE( "动态池：shutdownNow 丢弃任务且 future 报错" )
 {
     // core=max=1：唯一 worker 被占住，扩容不会发生（total==max），
     // 积压任务确定性地留在队列里等待被 shutdownNow 丢弃
-    DynamicThreadPool pool( 1, 1, 1000 );
+    YDynamicThreadPool pool( 1, 1, 1000 );
 
     std::atomic<bool> block { true };
     pool.pushBack(
@@ -226,7 +234,7 @@ TEST_CASE( "动态池：shutdownNow 丢弃任务且 future 报错" )
 
 TEST_CASE( "动态池：停止后 commit 同步执行" )
 {
-    DynamicThreadPool pool( 1, 1, 8 );
+    YDynamicThreadPool pool( 1, 1, 8 );
     pool.shutdown();
     CHECK( pool.isStop() );
 
@@ -245,7 +253,7 @@ TEST_CASE( "动态池：饱和策略 kDiscardNewest / kAbort / kDiscardOldest" )
 {
     // kDiscardNewest：满则拒收
     {
-        DynamicThreadPool pool( 1, 1, 4, SaturationPolicy::kDiscardNewest );
+        YDynamicThreadPool pool( 1, 1, 4, YSaturationPolicy::kDiscardNewest );
         std::atomic<bool> block { true };
         pool.pushBack(
             [ & ]
@@ -274,7 +282,7 @@ TEST_CASE( "动态池：饱和策略 kDiscardNewest / kAbort / kDiscardOldest" )
 
     // kAbort：满则抛异常
     {
-        DynamicThreadPool pool( 1, 1, 2, SaturationPolicy::kAbort );
+        YDynamicThreadPool pool( 1, 1, 2, YSaturationPolicy::kAbort );
         std::atomic<bool> block { true };
         pool.pushBack(
             [ & ]
@@ -293,7 +301,7 @@ TEST_CASE( "动态池：饱和策略 kDiscardNewest / kAbort / kDiscardOldest" )
 
     // kDiscardOldest：满则丢最老
     {
-        DynamicThreadPool pool( 1, 1, 2, SaturationPolicy::kDiscardOldest );
+        YDynamicThreadPool pool( 1, 1, 2, YSaturationPolicy::kDiscardOldest );
         std::atomic<bool> block { true };
         pool.pushBack(
             [ & ]

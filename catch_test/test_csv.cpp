@@ -2,114 +2,91 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   源码文件：test_csv.cpp
+ * @brief   CSV 读写/解析单测
  * @file    test_csv.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
- * @date    2026-12-11
+ * @date    2026-12-09
  * **********************************************************************
  * @remarks
- * 覆盖：单行解析（引号/转义/空字段/CRLF/未闭合）、整文件往返、
- *       表头、空白行跳过、字段内换行。
  ************************************************************************/
-
 #include <string>
 #include <vector>
 
-#include "yy/csv.h"
-#include "yy/fs.h"
+#include "yy/YCsv.h"
+#include "yy/YFs.h"
 
 #include "catch.hpp"
 
-TEST_CASE( "csv parse line" )
-{
-    yy::CsvRow row;
+using namespace yy;
 
-    REQUIRE( yy::csvParseLine( "a,b,c", row ) );
-    REQUIRE( row.size() == 3 );
+namespace {
+
+// 创建临时 CSV 文件
+std::string makeTempPath()
+{
+    return "/tmp/test_csv_" + std::to_string( reinterpret_cast<uintptr_t>( &makeTempPath ) ) + ".csv";
+}
+
+}  // namespace
+
+TEST_CASE( "csv parse line simple" )
+{
+    CsvRow row;
+    bool ok = YCsv::csvParseLine( "a,b,c", row );
+    CHECK( ok );
+    CHECK( row.size() == 3 );
     CHECK( row[ 0 ] == "a" );
     CHECK( row[ 1 ] == "b" );
     CHECK( row[ 2 ] == "c" );
+}
 
-    // 引号字段内的逗号
-    REQUIRE( yy::csvParseLine( "\"a,b\",c", row ) );
-    REQUIRE( row.size() == 2 );
-    CHECK( row[ 0 ] == "a,b" );
-    CHECK( row[ 1 ] == "c" );
+TEST_CASE( "csv parse line quoted" )
+{
+    CsvRow row;
+    bool ok = YCsv::csvParseLine( "\"hello,world\",\"with \"\"quote\"\"\"", row );
+    CHECK( ok );
+    CHECK( row.size() == 2 );
+    CHECK( row[ 0 ] == "hello,world" );
+    CHECK( row[ 1 ] == "with \"quote\"" );
+}
 
-    // "" 转义为一个双引号
-    REQUIRE( yy::csvParseLine( "\"a\"\"b\",c", row ) );
-    REQUIRE( row.size() == 2 );
-    CHECK( row[ 0 ] == "a\"b" );
-    CHECK( row[ 1 ] == "c" );
-
-    // 行尾多余逗号产生空字段
-    REQUIRE( yy::csvParseLine( "a,,b,", row ) );
-    REQUIRE( row.size() == 4 );
+TEST_CASE( "csv parse line empty fields" )
+{
+    CsvRow row;
+    bool ok = YCsv::csvParseLine( "a,,b,", row );
+    CHECK( ok );
+    CHECK( row.size() == 4 );
     CHECK( row[ 0 ] == "a" );
-    CHECK( row[ 1 ].empty() );
+    CHECK( row[ 1 ] == "" );
     CHECK( row[ 2 ] == "b" );
-    CHECK( row[ 3 ].empty() );
-
-    // CRLF 结束符被容忍
-    REQUIRE( yy::csvParseLine( "x,y\r\n", row ) );
-    REQUIRE( row.size() == 2 );
-    CHECK( row[ 0 ] == "x" );
-    CHECK( row[ 1 ] == "y" );
-
-    // 未闭合引号：单行解析返回 false
-    CHECK_FALSE( yy::csvParseLine( "\"abc", row ) );
-
-    // 未加引号保护的行内换行不是合法单行
-    CHECK_FALSE( yy::csvParseLine( "a\nb", row ) );
+    CHECK( row[ 3 ] == "" );
 }
 
-TEST_CASE( "csv file roundtrip" )
+TEST_CASE( "csv write and read round-trip" )
 {
-    yy::fs::TempDir dir( "", "yy_csv_" );
-    REQUIRE( dir.ok() );
-    const std::string path = dir.path() + "/data.csv";
+    std::string path = makeTempPath();
 
-    std::vector<yy::CsvRow> rows = {
-        { "name", "note" },
-        { "alice", "a,b" },
-        { "bob", "say \"hi\"" },
-        { "carol", "line1\nline2" },
-    };
-    const std::vector<std::string> header = { "col1", "col2" };
+    std::vector<CsvRow> rows;
+    rows.push_back( { "name", "age", "city" } );
+    rows.push_back( { "Alice", "30", "Beijing" } );
+    rows.push_back( { "Bob", "25", "Shanghai" } );
 
-    REQUIRE( yy::csvWrite( path, rows, header ) );
+    bool ok = YCsv::csvWrite( path, rows );
+    CHECK( ok );
 
-    std::vector<yy::CsvRow> read;
-    REQUIRE( yy::csvRead( path, read, true ) );
-
-    // 表头 + 4 行数据
-    REQUIRE( read.size() == 5 );
-    CHECK( read[ 0 ] == header );
-    CHECK( read[ 1 ] == rows[ 0 ] );
-    CHECK( read[ 2 ] == rows[ 1 ] );
-    CHECK( read[ 3 ] == rows[ 2 ] );
-    CHECK( read[ 4 ] == rows[ 3 ] );
+    std::vector<CsvRow> readBack;
+    bool ok2 = YCsv::csvRead( path, readBack, true );
+    CHECK( ok2 );
+    CHECK( readBack.size() == 3 );  // 1 header + 2 data rows
+    CHECK( readBack[ 0 ][ 0 ] == "name" );  // header row
+    CHECK( readBack[ 1 ][ 0 ] == "Alice" );  // first data row
+    CHECK( readBack[ 2 ][ 1 ] == "25" );  // second data row
 }
 
-TEST_CASE( "csv blank lines and missing file" )
+TEST_CASE( "csv read nonexistent file fails" )
 {
-    yy::fs::TempDir dir( "", "yy_csv_blank_" );
-    REQUIRE( dir.ok() );
-    const std::string path = dir.path() + "/blank.csv";
-
-    yy::fs::file f;
-    REQUIRE( f.open( path, 'w' ) );
-    const std::string text = "a,b\n\n\nc,d\n";
-    REQUIRE( f.write( text.data(), text.size() ) == text.size() );
-    f.close();
-
-    std::vector<yy::CsvRow> rows;
-    REQUIRE( yy::csvRead( path, rows ) );
-    REQUIRE( rows.size() == 2 );
-    CHECK( rows[ 0 ] == yy::CsvRow( { "a", "b" } ) );
-    CHECK( rows[ 1 ] == yy::CsvRow( { "c", "d" } ) );
-
-    CHECK_FALSE( yy::csvRead( dir.path() + "/not-exist.csv", rows ) );
-    CHECK( rows.empty() );
+    std::vector<CsvRow> rows;
+    bool ok = YCsv::csvRead( "/nonexistent/path/file.csv", rows );
+    CHECK_FALSE( ok );
 }

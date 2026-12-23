@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   BlockingQueue 单测：基本入队出队、有界阻塞、超时、close 唤醒与
+ * @brief   YBlockingQueue 单测：基本入队出队、有界阻塞、超时、close 唤醒与
  *          排空、无界模式、多生产者多消费者正确性
  * @file    test_blocking_queue.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
@@ -19,13 +19,13 @@
 #include <thread>
 #include <vector>
 
-#include "yy/blocking_queue.h"
+#include "yy/YBlockingQueue.h"
 
 #include "catch.hpp"
 
 TEST_CASE( "basic push pop" )
 {
-    yy::BlockingQueue<int> q( 4 );
+    yy::YBlockingQueue<int> q( 4 );
     CHECK( q.push( 1 ) );
     CHECK( q.push( 2 ) );
     CHECK( q.size() == 2 );
@@ -39,7 +39,7 @@ TEST_CASE( "basic push pop" )
 
 TEST_CASE( "try_push full returns false" )
 {
-    yy::BlockingQueue<int> q( 2 );
+    yy::YBlockingQueue<int> q( 2 );
     CHECK( q.try_push( 1 ) );
     CHECK( q.try_push( 2 ) );
     CHECK_FALSE( q.try_push( 3 ) );  // 满
@@ -51,7 +51,7 @@ TEST_CASE( "try_push full returns false" )
 
 TEST_CASE( "pop timeout on empty queue" )
 {
-    yy::BlockingQueue<int> q( 4 );
+    yy::YBlockingQueue<int> q( 4 );
     int v = 0;
     auto t0 = std::chrono::steady_clock::now();
     CHECK_FALSE( q.pop( v, 50 ) );  // 空队列超时
@@ -64,7 +64,7 @@ TEST_CASE( "pop timeout on empty queue" )
 
 TEST_CASE( "push timeout on full queue" )
 {
-    yy::BlockingQueue<int> q( 1 );
+    yy::YBlockingQueue<int> q( 1 );
     CHECK( q.push( 1 ) );
     auto t0 = std::chrono::steady_clock::now();
     CHECK_FALSE( q.push( 2, 50 ) );  // 满队列超时
@@ -76,7 +76,7 @@ TEST_CASE( "push timeout on full queue" )
 
 TEST_CASE( "close wakes blocked consumer and drains remaining" )
 {
-    yy::BlockingQueue<int> q( 8 );
+    yy::YBlockingQueue<int> q( 8 );
     q.push( 10 );
     q.push( 20 );
 
@@ -104,7 +104,7 @@ TEST_CASE( "close wakes blocked consumer and drains remaining" )
 
 TEST_CASE( "bounded blocking handoff between threads" )
 {
-    yy::BlockingQueue<int> q( 1 );  // 容量 1，强制交替
+    yy::YBlockingQueue<int> q( 1 );  // 容量 1，强制交替
     std::atomic<bool> producer_done { false };
     std::thread producer( [ & ]()
                           {
@@ -134,7 +134,7 @@ TEST_CASE( "mpmc correctness" )
     constexpr int kConsumers = 4;
     constexpr int kPerProd   = 1000;
 
-    yy::BlockingQueue<int> q( 64 );
+    yy::YBlockingQueue<int> q( 64 );
 
     std::vector<std::thread> producers;
     for ( int p = 0; p < kProducers; ++p )
@@ -181,7 +181,7 @@ TEST_CASE( "mpmc correctness" )
 
 TEST_CASE( "unbounded mode never blocks on push" )
 {
-    yy::BlockingQueue<int> q( 0 );  // 无界
+    yy::YBlockingQueue<int> q( 0 );  // 无界
     for ( int i = 0; i < 10000; ++i )
     {
         CHECK( q.try_push( i ) );  // 永不失败

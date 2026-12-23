@@ -13,17 +13,17 @@
 
 #include <iostream>
 
-#include "yy/cmd_line.h"
-#include "yy/library_guard.h"
+#include "yy/YCmdLine.h"
+#include "yy/YLibraryGuard.h"
 
 int main( int argc, const char** argv )
 {
     yy::LibraryGuard guard;  // 库生命周期：构造初始化 / 析构按序释放
-    std::cout << "=== CmdLineParser Demo ===\n" << std::endl;
+    std::cout << "=== YCmdLineParser Demo ===\n" << std::endl;
 
     // 测试1: 使用命令行参数初始化
     std::cout << "[Test 1] Parse command line arguments" << std::endl;
-    yy::CmdLineParser args( argc, argv );
+    yy::YCmdLineParser args( argc, argv );
 
     std::cout << "  Argument count: " << args.size() << std::endl;
     std::cout << "  Command line: " << args.cmdLine() << std::endl;
@@ -59,7 +59,7 @@ int main( int argc, const char** argv )
 
     // 测试5: 使用字符串初始化（首 token 视为程序名）
     std::cout << "[Test 5] Parse from string" << std::endl;
-    yy::CmdLineParser args2( "prog --name John --age 30 --debug" );
+    yy::YCmdLineParser args2( "prog --name John --age 30 --debug" );
     std::cout << "  Has '--name': " << std::boolalpha << args2.has( "--name" )
               << std::endl;
     std::cout << "  name value: " << args2[ "--name" ] << std::endl;
@@ -74,11 +74,11 @@ int main( int argc, const char** argv )
 
     // 测试6: 获取系统命令行
     std::cout << "[Test 6] Get system command line" << std::endl;
-    const yy::CmdLineParser& sysArgs =
-        yy::CmdLineParser::getSysDefaultCmdLine();
+    const yy::YCmdLineParser& sysArgs =
+        yy::YCmdLineParser::getSysDefaultCmdLine();
     std::cout << "  System cmd line: " << sysArgs.cmdLine() << std::endl;
     std::cout << std::endl;
 
-    std::cout << "=== CmdLineParser demo completed! ===" << std::endl;
+    std::cout << "=== YCmdLineParser demo completed! ===" << std::endl;
     return 0;
 }

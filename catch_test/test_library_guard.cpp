@@ -9,12 +9,12 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * 覆盖 yy/library_guard.h：栈上构造/析构不崩溃、两个 LibraryGuard
+ * 覆盖 yy/YLibraryGuard.h：栈上构造/析构不崩溃、两个 LibraryGuard
  * 先后构造析构（shutdown 幂等）、作用域嵌套。本测试只验证「正常 +
  * 边界不崩溃」，不校验内部资源状态。
  ************************************************************************/
 
-#include "yy/library_guard.h"
+#include "yy/YLibraryGuard.h"
 
 #include "catch.hpp"
 

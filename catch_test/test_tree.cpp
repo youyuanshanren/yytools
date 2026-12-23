@@ -16,11 +16,11 @@
 #include <string>
 #include <vector>
 
-#include "yy/tree.h"
+#include "yy/YTree.h"
 
 #include "catch.hpp"
 
-using StringTree = TreeNode<std::string, int>;
+using StringTree = YTreeNode<std::string, int>;
 
 TEST_CASE( "tree build and preorder iteration" )
 {

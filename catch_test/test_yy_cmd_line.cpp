@@ -11,7 +11,7 @@
  * @remarks
  ************************************************************************/
 
-#include "yy/cmd_line.h"
+#include "yy/YCmdLine.h"
 
 #include "catch.hpp"
 
@@ -26,7 +26,7 @@ vector<string> cmd_line_group = { "/home/test.exe",
                                   "--depth=100",
                                   "--testversion=1.1.1" };
 
-CmdLineParser parser( cmd_line_group );
+YCmdLineParser parser( cmd_line_group );
 
 TEST_CASE( "case1" )
 {
@@ -78,7 +78,7 @@ TEST_CASE( "case2" )
 
 TEST_CASE( "space separated value" )
 {
-    CmdLineParser p( StringList { "prog", "--name", "John", "--age", "30",
+    YCmdLineParser p( StringList { "prog", "--name", "John", "--age", "30",
                                   "--debug" } );
     CHECK( p[ "--name" ] == "John" );
     CHECK( p.getArg( 0, "--age" ) == 30 );
@@ -88,7 +88,7 @@ TEST_CASE( "space separated value" )
 
 TEST_CASE( "equals inside value and empty value" )
 {
-    CmdLineParser p(
+    YCmdLineParser p(
         StringList { "prog", "--expr=a=b", "--empty=", "--", "-x" } );
     CHECK( p[ "--expr" ] == "a=b" );
     CHECK( p.has( "--empty" ) );
@@ -99,7 +99,7 @@ TEST_CASE( "equals inside value and empty value" )
 
 TEST_CASE( "query has no side effect" )
 {
-    CmdLineParser p( StringList { "prog", "--a=1" } );
+    YCmdLineParser p( StringList { "prog", "--a=1" } );
     CHECK_FALSE( p.has( "--missing" ) );
     CHECK( p[ "--missing" ].empty() );
     CHECK_FALSE( p.has( "--missing" ) );
@@ -107,7 +107,7 @@ TEST_CASE( "query has no side effect" )
 
 TEST_CASE( "negative number is positional" )
 {
-    CmdLineParser p( StringList { "prog", "-8", "-0.5" } );
+    YCmdLineParser p( StringList { "prog", "-8", "-0.5" } );
     REQUIRE( p.args().size() == 2 );
     CHECK( p.args()[ 0 ] == "-8" );
     CHECK( p.args()[ 1 ] == "-0.5" );

@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-#include "yy/library_guard.h"
+#include "yy/YLibraryGuard.h"
 #include "yy/standalone/serialize.h"
 
 // 定义一个简单的结构体（使用xpack风格）
@@ -187,7 +187,7 @@ int main()
     std::cout << std::endl;
 
     // 测试6: C++版本检查 (自动检测 + 手动指定)
-    std::cout << "[Test 6] C++ Standard Version Detection:" << std::endl;
+    std::cout << "[Test 6] C++ Standard YVersion Detection:" << std::endl;
 #if defined( SERIALIZE_CPP20 )
     std::cout << "  Mode: C++20 (with concepts & std::span support)"
               << std::endl;

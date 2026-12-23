@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-#include "yy/json.h"
+#include "yy/YJson.h"
 
 #include "catch.hpp"
 

@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::FileSystemWatcher 使用演示
+ * @brief   yy::YFileSystemWatcher 使用演示
  *          在临时目录中监听文件的创建 / 修改 / 删除事件
  * @file    demo_fs_watcher.cpp
  * @author  yongliang.wang (yououanshanren@163.com)
@@ -16,20 +16,20 @@
 #include <string>
 #include <vector>
 
-#include "yy/fs.h"
-#include "yy/fs_watcher.h"
+#include "yy/YFs.h"
+#include "yy/YFileSystemWatcher.h"
 
 namespace {
 
-const char* eventName( yy::FsEvent e )
+const char* eventName( yy::YFsEvent e )
 {
     switch ( e )
     {
-    case yy::FsEvent::Created: return "Created";
-    case yy::FsEvent::Deleted: return "Deleted";
-    case yy::FsEvent::Modified: return "Modified";
-    case yy::FsEvent::Renamed: return "Renamed";
-    case yy::FsEvent::AttributeChanged: return "AttributeChanged";
+    case yy::YFsEvent::Created: return "Created";
+    case yy::YFsEvent::Deleted: return "Deleted";
+    case yy::YFsEvent::Modified: return "Modified";
+    case yy::YFsEvent::Renamed: return "Renamed";
+    case yy::YFsEvent::AttributeChanged: return "AttributeChanged";
     }
     return "Unknown";
 }
@@ -38,10 +38,10 @@ const char* eventName( yy::FsEvent e )
 
 int main()
 {
-    std::printf( "=== FileSystemWatcher Demo ===\n\n" );
+    std::printf( "=== YFileSystemWatcher Demo ===\n\n" );
 
     // 准备一个临时目录作为被监听对象
-    yy::fs::TempDir tmp( "", "yy_demo_watch_" );
+    yy::YTempDir tmp( "", "yy_demo_watch_" );
     const std::string dir = tmp.path();
     if ( dir.empty() )
     {
@@ -51,9 +51,9 @@ int main()
     std::printf( "监听目录: %s\n\n", dir.c_str() );
 
     int       eventCount = 0;
-    yy::FileSystemWatcher watcher;
+    yy::YFileSystemWatcher watcher;
     watcher.setCallback(
-        [ &eventCount ]( yy::FsEvent e, const std::string& path )
+        [ &eventCount ]( yy::YFsEvent e, const std::string& path )
         {
             ++eventCount;
             std::printf( "  [事件] %-16s %s\n", eventName( e ), path.c_str() );
@@ -112,7 +112,7 @@ int main()
     // ---- 验证递归监听：子目录内的变化也应被捕获 ----
     std::printf( "\n-- 验证子目录递归监听 --\n" );
     const std::string sub = dir + "/sub";
-    yy::fs::makeDirs( sub );
+    yy::makeDirs( sub );
     watcher.poll( 300 );
 
     const std::string subFile = sub + "/nested.txt";
@@ -130,6 +130,6 @@ int main()
     watcher.stop();
 
     std::printf( "\n共捕获事件: %d\n", eventCount );
-    std::printf( "=== FileSystemWatcher demo completed! ===\n" );
+    std::printf( "=== YFileSystemWatcher demo completed! ===\n" );
     return eventCount > 0 ? 0 : 1;
 }

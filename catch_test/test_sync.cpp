@@ -16,7 +16,7 @@
 #include <thread>
 #include <vector>
 
-#include "yy/sync.h"
+#include "yy/YSync.h"
 
 #include "catch.hpp"
 
@@ -27,7 +27,7 @@ TEST_CASE( "read write lock basic" )
 {
     SECTION( "read lock is shareable" )
     {
-        ReadWriteLock lock;
+        YReadWriteLock lock;
         lock.lockRead();
         // 同一线程可重入读锁
         CHECK( lock.tryLockRead() == true );
@@ -37,7 +37,7 @@ TEST_CASE( "read write lock basic" )
 
     SECTION( "write lock is exclusive" )
     {
-        ReadWriteLock lock;
+        YReadWriteLock lock;
         lock.lockWrite();
         CHECK( lock.tryLockRead() == false );
         CHECK( lock.tryLockWrite() == false );
@@ -50,7 +50,7 @@ TEST_CASE( "read write lock basic" )
 
 TEST_CASE( "read write lock concurrent readers" )
 {
-    ReadWriteLock          lock;
+    YReadWriteLock          lock;
     atomic<int>            concurrent { 0 };
     atomic<int>            maxConcurrent { 0 };
     atomic<int>            completed { 0 };
@@ -84,7 +84,7 @@ TEST_CASE( "read write lock timeout" )
 {
     SECTION( "read lock timeout when other thread holds write lock" )
     {
-        ReadWriteLock lock;
+        YReadWriteLock lock;
 
         thread holder( [ & ] {
             lock.lockWrite();
@@ -109,7 +109,7 @@ TEST_CASE( "read write lock timeout" )
 
     SECTION( "write lock timeout when other thread holds read lock" )
     {
-        ReadWriteLock lock;
+        YReadWriteLock lock;
 
         thread holder( [ & ] {
             lock.lockRead();
@@ -133,7 +133,7 @@ TEST_CASE( "read write lock timeout" )
 
     SECTION( "timeout with no contention succeeds immediately" )
     {
-        ReadWriteLock lock;
+        YReadWriteLock lock;
         CHECK( lock.tryLockReadFor( 1000 ) == true );
         lock.unlockRead();
         CHECK( lock.tryLockWriteFor( 1000 ) == true );
@@ -142,7 +142,7 @@ TEST_CASE( "read write lock timeout" )
 
     SECTION( "negative timeout means wait forever" )
     {
-        ReadWriteLock lock;
+        YReadWriteLock lock;
         CHECK( lock.tryLockReadFor( -1 ) == true );
         lock.unlockRead();
     }
@@ -152,7 +152,7 @@ TEST_CASE( "read write lock guards" )
 {
     SECTION( "read guard releases on scope exit" )
     {
-        ReadWriteLock lock;
+        YReadWriteLock lock;
         {
             auto guard = lock.readLock();
             CHECK( lock.tryLockWrite() == false );
@@ -164,7 +164,7 @@ TEST_CASE( "read write lock guards" )
 
     SECTION( "write guard releases on scope exit" )
     {
-        ReadWriteLock lock;
+        YReadWriteLock lock;
         {
             auto guard = lock.writeLock();
             CHECK( lock.tryLockRead() == false );
@@ -178,7 +178,7 @@ TEST_CASE( "semaphore basic" )
 {
     SECTION( "acquire and release" )
     {
-        Semaphore sem( 2 );
+        YSemaphore sem( 2 );
         CHECK( sem.available() == 2 );
         sem.acquire();
         CHECK( sem.available() == 1 );
@@ -188,14 +188,14 @@ TEST_CASE( "semaphore basic" )
 
     SECTION( "try acquire on empty semaphore fails" )
     {
-        Semaphore sem( 0 );
+        YSemaphore sem( 0 );
         CHECK( sem.tryAcquire() == false );
         CHECK( sem.available() == 0 );
     }
 
     SECTION( "release multiple tokens" )
     {
-        Semaphore sem( 0 );
+        YSemaphore sem( 0 );
         sem.release( 3 );
         CHECK( sem.available() == 3 );
         CHECK( sem.tryAcquire() == true );
@@ -206,7 +206,7 @@ TEST_CASE( "semaphore basic" )
 
     SECTION( "negative initial count is clamped to zero" )
     {
-        Semaphore sem( -5 );
+        YSemaphore sem( -5 );
         CHECK( sem.available() == 0 );
     }
 }
@@ -215,7 +215,7 @@ TEST_CASE( "semaphore timeout" )
 {
     SECTION( "acquireFor times out when empty" )
     {
-        Semaphore sem( 0 );
+        YSemaphore sem( 0 );
         const auto t0 = chrono::steady_clock::now();
         const bool got = sem.acquireFor( 100 );
         const auto ms = chrono::duration_cast<chrono::milliseconds>(
@@ -228,7 +228,7 @@ TEST_CASE( "semaphore timeout" )
 
     SECTION( "acquireFor succeeds when a token is released" )
     {
-        Semaphore sem( 0 );
+        YSemaphore sem( 0 );
         thread releaser( [ & ] {
             this_thread::sleep_for( chrono::milliseconds( 50 ) );
             sem.release();
@@ -241,7 +241,7 @@ TEST_CASE( "semaphore timeout" )
 
 TEST_CASE( "semaphore limits concurrency" )
 {
-    Semaphore       sem( 3 );
+    YSemaphore       sem( 3 );
     atomic<int>     inUse { 0 };
     atomic<int>     maxInUse { 0 };
     atomic<int>     done { 0 };

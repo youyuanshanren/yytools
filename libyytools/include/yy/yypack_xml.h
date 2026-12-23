@@ -46,7 +46,7 @@
 #ifndef YY_YYPACK_XML_H
 #define YY_YYPACK_XML_H
 
-#include "yy/yypack/yypack_xml_pack.h"
 #include "yy/yypack/yypack_macro.h"
+#include "yy/yypack/yypack_xml_pack.h"
 
 #endif  // YY_YYPACK_XML_H

@@ -12,7 +12,7 @@
  ************************************************************************/
 #include <string>
 
-#include "yy/base64.h"
+#include "yy/YBase64.h"
 
 #include "catch.hpp"
 

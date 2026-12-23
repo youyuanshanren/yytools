@@ -18,8 +18,8 @@
 #include <cstdio>
 #include <string>
 
-#include "yy/enum_str.h"
-#include "yy/string.h"
+#include "yy/YEnumStr.h"
+#include "yy/YString.h"
 
 // 枚举与映射表同时生成（条目最多 32 个）
 YY_ENUM_DEFINE( LogLevel, (Trace, 0), (Debug, 1), (Info, 2), (Warn, 3),
@@ -32,7 +32,7 @@ namespace {
 /// 按名字解析日志级别，失败时回落到 Info
 LogLevel parseLevel( const std::string& text )
 {
-    const std::string lower = yy::toLower( text );
+    const std::string lower = yy::YString::toLower( text );
     // 演示：小写输入也能匹配（调用方自行归一化，映射表本身区分大小写）
     if ( const auto v = yy::stringToEnum<LogLevel>( text ) )
     {
@@ -41,7 +41,7 @@ LogLevel parseLevel( const std::string& text )
     for ( int i = 0; i < static_cast<int>( yy::enumCount<LogLevel>() ); ++i )
     {
         const LogLevel lv = static_cast<LogLevel>( i );
-        if ( yy::toLower( yy::enumToString( lv ) ) == lower )
+        if ( yy::YString::toLower( yy::enumToString( lv ) ) == lower )
         {
             return lv;
         }

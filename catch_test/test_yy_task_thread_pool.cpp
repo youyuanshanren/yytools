@@ -18,8 +18,8 @@
 #include <thread>
 #include <vector>
 
-#include "yy/debug_log.h"
-#include "yy/task_thread_pool.h"
+#include "yy/YDebugLog.h"
+#include "yy/YTaskThreadPool.h"
 
 #ifdef DEFINE_MOD_NAME
 #undef DEFINE_MOD_NAME  // 头文件已给过默认值 "M"，这里覆盖为本模块名
@@ -79,7 +79,7 @@ public:
 TEST_CASE( "case 1" )
 {
     string test = "abcdefdhighj";
-    auto& pool  = TaskThreadPool::getDefaultQueue();
+    auto& pool  = YTaskThreadPool::getDefaultQueue();
     pool.startRun( 2 );
 
     auto f1 = []() { fun1( 100 ); };
@@ -146,12 +146,12 @@ TEST_CASE( "case 2: 默认配置向后兼容（无界队列）" )
 {
     ThreadPoolConfig cfg;
     CHECK( cfg.queue_capacity == 0 );
-    CHECK( cfg.policy == SaturationPolicy::kCallerRuns );
+    CHECK( cfg.policy == YSaturationPolicy::kCallerRuns );
 
-    TaskThreadPool pool( cfg );
+    YTaskThreadPool pool( cfg );
     pool.startRun( 2 );
     CHECK( pool.getQueueCapacity() == 0 );
-    CHECK( pool.getSaturationPolicy() == SaturationPolicy::kCallerRuns );
+    CHECK( pool.getSaturationPolicy() == YSaturationPolicy::kCallerRuns );
 
     // 无界队列下 pushBack 恒成功，永不触发饱和
     for ( int i = 0; i < 10000; ++i )
@@ -169,9 +169,9 @@ TEST_CASE( "case 3: 有界队列 kCallerRuns 背压" )
     ThreadPoolConfig cfg;
     cfg.thread_num     = 1;
     cfg.queue_capacity = 4;
-    cfg.policy         = SaturationPolicy::kCallerRuns;
+    cfg.policy         = YSaturationPolicy::kCallerRuns;
 
-    TaskThreadPool pool( cfg );
+    YTaskThreadPool pool( cfg );
     pool.startRun();
 
     Blocker blocker;
@@ -203,8 +203,8 @@ TEST_CASE( "case 4: 有界队列 kDiscardNewest / kAbort / kDiscardOldest" )
     {
         ThreadPoolConfig cfg;
         cfg.queue_capacity = 2;
-        cfg.policy         = SaturationPolicy::kDiscardNewest;
-        TaskThreadPool pool( cfg );
+        cfg.policy         = YSaturationPolicy::kDiscardNewest;
+        YTaskThreadPool pool( cfg );
         pool.startRun( 1 );
 
         Blocker blocker;
@@ -224,8 +224,8 @@ TEST_CASE( "case 4: 有界队列 kDiscardNewest / kAbort / kDiscardOldest" )
     {
         ThreadPoolConfig cfg;
         cfg.queue_capacity = 1;
-        cfg.policy         = SaturationPolicy::kAbort;
-        TaskThreadPool pool( cfg );
+        cfg.policy         = YSaturationPolicy::kAbort;
+        YTaskThreadPool pool( cfg );
         pool.startRun( 1 );
 
         Blocker blocker;
@@ -245,8 +245,8 @@ TEST_CASE( "case 4: 有界队列 kDiscardNewest / kAbort / kDiscardOldest" )
     {
         ThreadPoolConfig cfg;
         cfg.queue_capacity = 2;
-        cfg.policy         = SaturationPolicy::kDiscardOldest;
-        TaskThreadPool pool( cfg );
+        cfg.policy         = YSaturationPolicy::kDiscardOldest;
+        YTaskThreadPool pool( cfg );
         pool.startRun( 1 );
 
         Blocker blocker;
@@ -271,8 +271,8 @@ TEST_CASE( "case 5: kBlock 阻塞等待，worker 消费后放行" )
 {
     ThreadPoolConfig cfg;
     cfg.queue_capacity = 2;
-    cfg.policy         = SaturationPolicy::kBlock;
-    TaskThreadPool pool( cfg );
+    cfg.policy         = YSaturationPolicy::kBlock;
+    YTaskThreadPool pool( cfg );
     pool.startRun( 1 );  // 单 worker：任务确定性地堆积
 
     Blocker blocker;
@@ -306,8 +306,8 @@ TEST_CASE( "case 6: pushFront 不受容量限制（插队语义优先）" )
 {
     ThreadPoolConfig cfg;
     cfg.queue_capacity = 1;
-    cfg.policy         = SaturationPolicy::kAbort;  // pushBack 满会抛
-    TaskThreadPool pool( cfg );
+    cfg.policy         = YSaturationPolicy::kAbort;  // pushBack 满会抛
+    YTaskThreadPool pool( cfg );
     pool.startRun( 1 );
 
     Blocker blocker;
@@ -326,7 +326,7 @@ TEST_CASE( "case 6: pushFront 不受容量限制（插队语义优先）" )
 
 TEST_CASE( "case 7: getStats 计数正确性（并发提交）" )
 {
-    TaskThreadPool pool( 4 );
+    YTaskThreadPool pool( 4 );
 
     constexpr int kTasks = 100000;
     std::atomic<int> count { 0 };
@@ -357,7 +357,7 @@ TEST_CASE( "case 7: getStats 计数正确性（并发提交）" )
 
 TEST_CASE( "case 8: worker 异常被捕获并计入 stats，池继续工作" )
 {
-    TaskThreadPool pool( 1 );
+    YTaskThreadPool pool( 1 );
 
     std::atomic<int> after { 0 };
     pool.pushBack(
@@ -389,7 +389,7 @@ TEST_CASE( "case 9: shutdown / shutdownNow / awaitTermination" )
 {
     {
         // shutdown：等同 tryStop，已排队任务执行完
-        TaskThreadPool pool( 1 );
+        YTaskThreadPool pool( 1 );
         std::atomic<int> done { 0 };
         for ( int i = 0; i < 50; ++i )
         {
@@ -410,7 +410,7 @@ TEST_CASE( "case 9: shutdown / shutdownNow / awaitTermination" )
 
     {
         // shutdownNow：清空队列，返回丢弃数；在途任务不受影响
-        TaskThreadPool pool( 1 );
+        YTaskThreadPool pool( 1 );
         Blocker blocker;
         pool.pushBack( blocker.work() );
         std::this_thread::sleep_for( 20ms );
@@ -429,7 +429,7 @@ TEST_CASE( "case 9: shutdown / shutdownNow / awaitTermination" )
 
     {
         // awaitTermination 超时返回 false
-        TaskThreadPool pool( 1 );
+        YTaskThreadPool pool( 1 );
         Blocker blocker;
         pool.pushBack( blocker.work() );
         CHECK( pool.awaitTermination( 50ms ) == false );
@@ -440,7 +440,7 @@ TEST_CASE( "case 9: shutdown / shutdownNow / awaitTermination" )
 
 TEST_CASE( "case 10: shutdownNow 后被丢弃任务的 future 报错" )
 {
-    TaskThreadPool pool( 1 );
+    YTaskThreadPool pool( 1 );
     Blocker blocker;
     pool.pushBack( blocker.work() );
     std::this_thread::sleep_for( 20ms );
@@ -468,7 +468,7 @@ TEST_CASE( "case 10: shutdownNow 后被丢弃任务的 future 报错" )
 
 TEST_CASE( "case 11: 停止后 commit 同步执行（旧行为回归）" )
 {
-    TaskThreadPool pool( 2 );
+    YTaskThreadPool pool( 2 );
     pool.tryStop();
 
     int executed = 0;
