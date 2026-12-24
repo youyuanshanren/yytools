@@ -159,3 +159,33 @@ TEST_CASE( "TEXT 族与 PRINT 族元数据互相独立", "[yypack][text][print]"
     REQUIRE( !yy::detail::is_yypack_text<int>::value );
     REQUIRE( !yy::detail::is_yypack_print<int>::value );
 }
+
+//=============================================================================
+// 健壮性：部分成员声明（单向转换不报错，未声明成员不参与输出）
+//=============================================================================
+
+struct TextPartial
+{
+    int         id;
+    std::string name;
+    int         hidden1;  // 未声明：不参与输出
+    double      hidden2;  // 未声明：不参与输出
+};
+YY_PACK_TEXT( TextPartial, id, name );
+
+TEST_CASE( "TEXT 族部分成员声明输出正常", "[yypack][text]" )
+{
+    TextPartial in { 7, "cam0", 42, 1.5 };
+    const std::string txt = yy::text::toString( in );
+
+    // 只输出已声明成员
+    REQUIRE( txt.find( "id = 7" ) != std::string::npos );
+    REQUIRE( txt.find( "name = \"cam0\"" ) != std::string::npos );
+    CHECK( txt.find( "hidden1" ) == std::string::npos );
+    CHECK( txt.find( "hidden2" ) == std::string::npos );
+
+    // toDeclaration 同样只含已声明成员
+    const std::string decl = yy::text::toDeclaration( in, "cfg" );
+    REQUIRE( decl.find( "id = 7" ) != std::string::npos );
+    CHECK( decl.find( "hidden1" ) == std::string::npos );
+}

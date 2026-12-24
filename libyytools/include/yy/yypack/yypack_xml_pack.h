@@ -20,6 +20,7 @@
 
 #include <exception>
 #include <string>
+#include <utility>
 
 #include "yypack_config.h"
 #include "yypack_xml_decoder.h"
@@ -105,6 +106,103 @@ public:
                 *err = "decode xml file fail";
             }
             return ok;
+        }
+        catch ( const std::exception& e )
+        {
+            if ( err != nullptr )
+            {
+                *err = e.what();
+            }
+            return false;
+        }
+        catch ( ... )
+        {
+            if ( err != nullptr )
+            {
+                *err = "unknown exception while decoding xml file";
+            }
+            return false;
+        }
+    }
+
+    /************************************************************************
+     * @brief   值初始化后解码：缺失字段保持类型默认值（失败不污染原值）
+     * @tparam  T   目标结构体类型（须可默认构造 + 可移动）
+     * @param   text XML 文本
+     * @param   val 输出对象；成功时整体替换，缺失字段为 T{} 的默认值
+     * @param   err 可选错误描述出参
+     * @return  是否成功
+     * **********************************************************************
+     * @remarks
+     * 与 decode 的 merge 语义互补：decode 保留调用方预置值（未初始化
+     * 对象会保留垃圾值）；decode_default 先构造 T{} 再解码，缺失字段
+     * 恒为类型默认值；解码失败时 val 原值不动。
+     ************************************************************************/
+    template <class T>
+    static bool decode_default( const std::string& text,
+                               T& val,
+                               std::string* err = nullptr )
+    {
+        if ( err != nullptr )
+        {
+            err->clear();
+        }
+        try
+        {
+            T fresh {};
+            XmlDecoder de;
+            if ( !de.decode( text, fresh ) )
+            {
+                if ( err != nullptr )
+                {
+                    *err = "decode xml fail";
+                }
+                return false;
+            }
+            val = std::move( fresh );
+            return true;
+        }
+        catch ( const std::exception& e )
+        {
+            if ( err != nullptr )
+            {
+                *err = e.what();
+            }
+            return false;
+        }
+        catch ( ... )
+        {
+            if ( err != nullptr )
+            {
+                *err = "unknown exception while decoding xml";
+            }
+            return false;
+        }
+    }
+
+    template <class T>
+    static bool decode_file_default( const std::string& fname,
+                                     T& val,
+                                     std::string* err = nullptr )
+    {
+        if ( err != nullptr )
+        {
+            err->clear();
+        }
+        try
+        {
+            T fresh {};
+            XmlDecoder de;
+            if ( !de.decode_file( fname, fresh ) )
+            {
+                if ( err != nullptr )
+                {
+                    *err = "decode xml file fail";
+                }
+                return false;
+            }
+            val = std::move( fresh );
+            return true;
         }
         catch ( const std::exception& e )
         {

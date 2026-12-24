@@ -13,7 +13,8 @@
  * 与 yypack_json.h 对称：YY_PACK_JSON 宏生成的编码/解码函数本就与
  * 后端解耦（__yy_pack_encode_out / __yy_pack_decode_out 模板参数
  * 为 __YY_DOC&），同一份结构体声明可同时被 json_pack 与 xml_pack
- * 驱动，无需重复声明。
+ * 驱动，无需重复声明；用 YY_PACK_JSON_X 派生的声明同样可直接驱动
+ * xml_pack。
  *
  * 使用示例：
  *   #include "yy/yypack_xml.h"
@@ -24,8 +25,8 @@
  *       std::string      name;
  *       std::vector<int> channels;
  *   };
- *   YY_PACK_REFLECT( DeviceConfig, id, name, channels );
  *   YY_PACK_JSON( DeviceConfig,
+ *                 O(id),
  *                 X(F(OE), name),
  *                 X(F(SL), channels) );
  *

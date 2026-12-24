@@ -910,7 +910,7 @@ YY_PACK_STREAM( DeviceConfig, id, channels, tags, title );
 
 ### 11.2 迁移要点
 
-1. **`YY_PACK_REFLECT` 不再是新宏的前置条件**。新宏各自独立声明成员，旧代码里「先 REFLECT 再 JSON」的两行可以直接合成一行 JSON 宏；
+1. **`YY_PACK_REFLECT` 已移除**。各族宏各自独立声明成员，互不依赖；旧代码里「先 REFLECT 再 JSON」的两行直接合成一行 JSON 宏即可；
 2. **成员列表要写全**。旧写法里 `YY_PACK_JSON` 只写「与默认不同的部分」，其余成员由反射自动吸收；新写法必须列出全部成员（`O(...)` 表示按默认规则处理）；
 3. **JSON 之外的族没有「自动吸收」**。TEXT / PRINT / BUFFER / STREAM 都以宏里列出的成员为准；
 4. **字段名与顺序以宏为准**。JSON 的字段名来自成员名（`A(...)` 可改别名），其余各族同样使用成员名，且**成员顺序即序列化顺序**，读写两端天然一致。
@@ -939,12 +939,12 @@ YY_PACK_STREAM( DeviceConfig, id, channels, tags, title );
 
 | 旧 API | 状态 | 说明 |
 | --- | --- | --- |
-| `yy::structToStr( obj, name )` | **仍然可用，行为不变** | 结构体可读字符串，成员来源仍是 `YY_PACK_REFLECT` |
+| `yy::structToStr( obj, name )` | **仍然可用，行为不变** | 结构体可读字符串，成员来源改为 `YY_PACK_STRUCT_STR` |
 | `YY_STRUCT_STR( obj, out )` | **仍然可用，行为不变** | `yy::structToStr` 的宏形式 |
-| `yy::DataStream` | **仍然可用，行为不变** | 现有方法签名与语义全部保留；对「未声明 STREAM 族」但用 `YY_PACK_REFLECT` 声明过的旧类型，仍可 `<<` / `>>`（走旧反射路径） |
+| `yy::DataStream` | **仍然可用，行为不变** | 现有方法签名与语义全部保留；自定义结构体用 `YY_PACK_STREAM` 声明 |
 | `yypack::json_pack::encode` / `decode` / `decode_file` | **仍然可用，行为不变** | JSON 编解码入口 |
 | `YY_PACK_JSON` | **仍然可用，行为不变** | JSON 族宏 |
-| `YY_PACK_REFLECT` | **保留为兼容层，不再推荐** | 仍然可用，但新代码应改用各族宏。其保留用途：`yy::structToStr` / `YY_STRUCT_STR` 的成员来源；`yy::DataStream` 对旧类型的自动序列化；JSON 族对「未显式声明成员」的自动吸收 |
+| `YY_PACK_REFLECT` | **已移除，不再对用户开放** | 各族宏各自独立声明成员，互不依赖 |
 
 `yy::DataStream` 本次新增的公开接口：
 
@@ -977,6 +977,43 @@ YY_PACK_STREAM( DeviceConfig, id, channels, tags, title );
 
 | 示例 | 覆盖内容 |
 | --- | --- |
-| `demo/demo_yypack_text.cpp` | TEXT 族与 PRINT 族：`toString`、`toDeclaration`、`std::cout << obj`、成员自定义格式化、嵌套结构体 |
-| `demo/demo_yypack_binary.cpp` | BUFFER 族与 STREAM 族：内存区往返、容量不足的失败处理、`BufferWriter` / `BufferReader`、流式连续写入、`saveToFile` / `loadFromFile`、varint 自定义编解码 |
-| `demo/demo_yypack_json.cpp` | JSON 族：FLAG、紧凑 / pretty 输出、第三方结构体、文件解码 |
+| `demo/demo_yypack_all.cpp` | TEXT 族与 PRINT 族：`toString`、`toDeclaration`、`std::cout << obj`、成员自定义格式化、嵌套结构体 |
+| `demo/demo_yypack_all.cpp` | BUFFER 族与 STREAM 族：内存区往返、容量不足的失败处理、`BufferWriter` / `BufferReader`、流式连续写入、`saveToFile` / `loadFromFile`、varint 自定义编解码 |
+| `demo/demo_yypack_all.cpp` | JSON 族：FLAG、紧凑 / pretty 输出、第三方结构体、文件解码 |
+
+---
+
+## 十四、部分成员声明与缺失字段语义
+
+三个健壮性约定，各族一致：
+
+1. **宏只声明一部分成员是合法用法**。结构体成员可以多于宏声明的成员，未声明的成员只是不参与该族的编解码 / 输出，编译与运行均不报错。例如结构体有 8 个成员，`YY_PACK_JSON( T, O(id), O(name) )` 只声明两个，其余 6 个照常存在于对象里，只是不进 JSON。
+
+2. **双向族与单向族的能力边界**：
+   - **双向**（可往返）：JSON 族（`YY_PACK_JSON`，同时驱动 `json_pack` 与 `xml_pack`）、TOML 族（`YY_PACK_TOML`）、BUFFER / STREAM 二进制族；
+   - **单向**（只出不进）：TEXT 族（`toString` / `toDeclaration`）、PRINT 族（`operator<<`）、STRUCT_STR 族（`structToStr`）。这些族把结构体渲染成文本，但**不承诺**能从文本还原结构体——文本形态不含类型信息，不要尝试反向解析。
+
+3. **缺失字段的两种语义**（仅对双向族的解码）：
+   - `decode` / `decode_file` 是 **merge 语义**：目标对象先由调用方预置（建议 `T{}`），文本里缺失的字段保留预置值；文本里多出的未知字段被忽略。M（必填）字段缺失仍会失败；
+   - `decode_default` / `decode_file_default` 是 **值初始化语义**：先构造 `T{}` 再解码，缺失字段恒为类型默认值（未初始化对象也不会残留垃圾值）；解码失败时原值整体不动。
+
+   位域（`B` 组）成员缺失时同样保留预置值，不会回写 0。
+
+```cpp
+struct Config
+{
+    int         id;
+    std::string name;    // 声明了
+    double      ratio;   // 声明了
+    int         unused;  // 未声明：不参与编解码
+};
+YY_PACK_JSON( Config, O( id ), O( name ), O( ratio ) );
+
+Config a { 7, "cam0", 1.5, 42 };
+yypack::json_pack::encode( a );             // {"id":7,"name":"cam0","ratio":1.5}
+
+Config b { 1, "preset", 2.5, 0 };
+yypack::json_pack::decode( "{\"id\":5}", b );          // b.name 仍为 "preset"
+Config c;
+yypack::json_pack::decode_default( "{\"id\":5}", c );  // c.name 为 ""（类型默认值）
+```

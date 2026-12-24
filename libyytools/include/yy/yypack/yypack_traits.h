@@ -14,7 +14,7 @@
  * third_party/xpack/LICENSE）：
  *
  *   Copyright (C) 2021 Duowan Inc. All rights reserved.
- *   Licensed under the Apache License, YVersion 2.0 (the "License");
+ *   Licensed under the Apache License, Version 2.0 (the "License");
  *   you may not use this file except in compliance with the License.
  *   You may obtain a copy of the License at
  *       http://www.apache.org/licenses/LICENSE-2.0
@@ -62,6 +62,34 @@ struct yy_enable_if<true, T>
  ************************************************************************/
 template <class T>
 struct is_yypack_out
+{
+    static bool const value = false;
+};
+
+/************************************************************************
+ * @brief   TOML 族独立声明标记：is_yypack_toml_out<T> 由 YY_PACK_TOML 全特化
+ * **********************************************************************
+ * @remarks
+ * 与 is_yypack_out<T>（JSON/XML 族共用）独立：YY_PACK_TOML 声明的类型
+ * 只被 TomlDecoder/TomlEncoder 识别，不会被 json_pack/xml_pack 驱动；
+ * 反之亦然。同一类型若需同时支持 JSON 与 TOML，需分别声明两个宏。
+ ************************************************************************/
+template <class T>
+struct is_yypack_toml_out
+{
+    static bool const value = false;
+};
+
+/************************************************************************
+ * @brief   后端是否 TOML 编解码器（Writer / Node）
+ * **********************************************************************
+ * @remarks
+ * 主模板为 false；TomlWriter / TomlNode 在各自头文件里特化为 true。
+ * 用于同类型同时声明 JSON 与 TOML 两族时消解 encode/decode 重载歧义：
+ * 仅 TOML 后端走 __yy_pack_toml_*_out，其余后端走 __yy_pack_*_out。
+ ************************************************************************/
+template <class Coder>
+struct is_yypack_toml_coder
 {
     static bool const value = false;
 };
@@ -215,5 +243,14 @@ private:
     typename yypack::yy_enable_if<yypack::is_yypack_out<T>::value            \
                                       && !yypack::is_yypack_xtype<T>::value, \
                                   bool>::type
+
+/************************************************************************
+ * @brief   YY_PACK_TOML 声明的结构体的 SFINAE 约束（TOML 族独立路径）
+ ************************************************************************/
+#define YYPACK_IS_TOML_XOUT( T )                                    \
+    typename yypack::yy_enable_if<                                  \
+        yypack::is_yypack_toml_out<T>::value                       \
+            && !yypack::is_yypack_xtype<T>::value,                  \
+        bool>::type
 
 #endif  // YY_YYPACK_TRAITS_H

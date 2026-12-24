@@ -330,3 +330,51 @@ TEST_CASE( "yypack xml error paths" )
     CHECK_THROWS_AS(
         de.decode( std::string( "<XmlDevice>" ), v ), std::runtime_error );
 }
+
+//=============================================================================
+// 健壮性：部分成员声明 / decode_default
+//=============================================================================
+
+// 成员多于声明：未声明成员不参与编解码
+struct XmlPartial
+{
+    int         id;
+    std::string name;
+    int         hidden;  // 未声明
+};
+YY_PACK_JSON( XmlPartial, O( id ), O( name ) );
+
+TEST_CASE( "yypack xml partial member declaration" )
+{
+    XmlPartial in { 7, "cam0", 42 };
+    const std::string text = yypack::xml_pack::encode( in, "XmlPartial" );
+    REQUIRE( text.find( "<id>7</id>" ) != std::string::npos );
+    CHECK( text.find( "hidden" ) == std::string::npos );
+
+    XmlPartial out { 1, "x", 99 };
+    std::string err;
+    REQUIRE( yypack::xml_pack::decode( text, out, &err ) );
+    CHECK( out.id == 7 );
+    CHECK( out.name == "cam0" );
+    CHECK( out.hidden == 99 );  // 未声明成员保持原值
+}
+
+TEST_CASE( "yypack xml decode default semantics" )
+{
+    std::string err;
+
+    // decode_default：缺失可选字段为类型默认值（serial 为 M 必填，须提供）
+    XmlDevice d;  // 不初始化
+    REQUIRE( yypack::xml_pack::decode_default(
+        "<XmlDevice><id>5</id><serial>S</serial></XmlDevice>", d, &err ) );
+    CHECK( d.id == 5 );
+    CHECK( d.name.empty() );
+    CHECK( d.channels.empty() );
+
+    // decode_default：类型不符失败，原值不动
+    XmlDevice keep { 9, "orig", "S1", { 1 } };
+    CHECK_FALSE( yypack::xml_pack::decode_default(
+        "<XmlDevice><id>not-a-number</id></XmlDevice>", keep, &err ) );
+    CHECK( keep.id == 9 );
+    CHECK( keep.name == "orig" );
+}

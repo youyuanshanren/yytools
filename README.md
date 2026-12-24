@@ -56,7 +56,7 @@ yytools/
 │   │   ├── YDaemon.h           # 守护进程化（double-fork + pidfile）
 │   │   ├── YDtoa.h             # 快速浮点转字符串（std::to_chars 最短往返 / snprintf 回退）
 │   │   ├── yypack_fields.h     # 序列化宏族共享底层（字段描述符 / 遍历 / 宏展开基础设施）
-│   │   ├── yypack_reflect.h    # 结构体成员反射（YY_PACK_REFLECT → YYReflectTraits，兼容层）
+│   │   ├── yypack_reflect.h    # 结构体成员反射（内部头文件，不对用户开放）
 │   │   ├── yypack_data_stream.h # 流式二进制序列化（类 QDataStream：读写 + 字节序 + 版本）
 │   │   ├── yypack_struct_str.h # 结构体 → 可读字符串（C++17，YY_STRUCT_STR / yy::structToStr）
 │   │   ├── yypack_text.h       # TEXT 族：结构体 → 字符串（YY_PACK_TEXT / yy::text::toString）
@@ -477,23 +477,20 @@ bool ok = yypack::json_pack::decode( text, out, &err );      // 非抛式：fals
 - **第三方容器扩展**：`yy/yypack_fields.h` 提供 `YY_PACK_AS_SEQUENCE` / `YY_PACK_AS_ASSOC` / `YY_PACK_AS_TEXT` / `YY_PACK_AS_BYTES` 四个宏，把 Qt 的 `QList` / `QMap` / `QString` / `QByteArray` 等类容器接入序列化（yytools 本身不依赖 Qt，宏只生成 trait 特化）；
 - **各族的成员自定义处理**：TEXT / PRINT 族用 `C( func, member )`（`std::string func(const MemberType&, const char*)`）；BUFFER / STREAM 族用 `C( encFunc, decFunc, member )`（`bool func(yy::DataStream&, ...)`）；
 - JSON 族支持 `O / M / X / A / AF / I / B / C / E` 分组，FLAG 支持 `OE / M / EN / SL`；也支持第三方结构体（如 `timeval`）类外声明；
-- 若同时存在 `YY_PACK_REFLECT` 元数据，JSON 自动吸收其中未显式列出的成员（按默认 `O(成员)` 处理）；
 - 便捷 API：`yypack::json_pack::encode(val, indentCount = -1, indentChar = ' ')`、`decode(text, val, &err)`、`decode_file(file, val, &err)`；
 - 宏须在**全局命名空间**调用；嵌套结构体需各自声明对应族的宏；每族最多 30 个成员；
-- `YY_PACK_REFLECT` 已降级为兼容层（供 `yy::structToStr` / `DataStream` 旧路径使用），新代码不再推荐；
 - **完整用法见 [`docs/yypack宏使用指南.md`](docs/yypack宏使用指南.md)**；
 - 独立版通用序列化位于 `standalone/serialize.h`（原 `serialize.h`，保持 C++03~C++20 多标准兼容与单文件独立）。
 
 ### 13. 结构体打印（`yypack_struct_str.h`）
 
-纯 C++17 实现，依赖 `YY_PACK_REFLECT` 元数据，不再需要 concepts / `std::format`：
+纯 C++17 实现，依赖 `YY_PACK_STRUCT_STR` 声明：
 
 ```cpp
-#include "yy/yypack_reflect.h"
 #include "yy/yypack_struct_str.h"
 
 struct Person { int id; std::string name; float score; };
-YY_PACK_REFLECT( Person, id, name, score );
+YY_PACK_STRUCT_STR( Person, id, name, score );
 
 Person p { 1, "John Doe", 95.5F };
 std::string txt;
@@ -1100,9 +1097,9 @@ in >> name >> id >> score >> v >> m; // 按序读回
   `yypack_data_stream.h` 是**流级**（一条字节流连续写读多个对象，带字节序与版本）。
 - 覆盖 `vector`（含 `vector<bool>`）/ `list` / `deque` / `set` / `unordered_*` / `map` /
   `array` / `pair` / `tuple` / `optional` / `variant` 及任意嵌套组合。
-- **自定义结构体**：用 `YY_PACK_REFLECT( Type, m1, m2, ... )`（`yypack_reflect.h`）
-  在类外声明成员后，`write` / `read` 自动按成员顺序序列化——嵌套反射结构体
-  递归、C 数组成员带长度前缀；与 `yypack_struct_str.h` 的可读打印及 JSON 共用同一份声明。
+- **自定义结构体**：用 `YY_PACK_STREAM( Type, m1, m2, ... )`（`yypack_stream.h`）
+  在类外声明成员后，`write` / `read` 自动按成员顺序序列化——嵌套结构体
+  递归、C 数组成员带长度前缀。
 - 默认**大端**（与 QDataStream 一致）；读取容器长度前缀有 `maxElementCount` 上限防御伪造数据。
 
 ### 41. 文件对象 / 文件信息（`YFile.h`）
@@ -1369,7 +1366,7 @@ bash scripts/run_demos.sh build-pc/demo /tmp/yytools_demo_pc   # 若已有该脚
 | 并发        | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer`                                         |
 | IPC / 进程  | `demo_share_memory` `demo_process`                                                                                                                                                                                                 |
 | 平台信息    | `demo_platform_info`                                                                                                                                                                                                                 |
-| 其它        | `demo_cmd_line` `demo_flag` `demo_flag_field` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_standalone_struct_out_str` `demo_standalone_serialize` `demo_struct_str` `demo_yypack_json` `demo_yypack_text` `demo_yypack_binary` |
+| 其它        | `demo_cmd_line` `demo_flag` `demo_flag_field` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_standalone_struct_out_str` `demo_standalone_serialize` `demo_yypack_all`  |
 
 ### 跨平台验证状态
 

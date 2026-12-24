@@ -12,7 +12,6 @@
  ************************************************************************/
 #include <string>
 
-#include "yy/yypack_reflect.h"
 #include "yy/yypack_struct_str.h"
 
 #include "catch.hpp"
@@ -24,7 +23,7 @@ struct TestPerson
     float       score;
     bool        active;
 };
-YY_PACK_REFLECT( TestPerson, id, name, score, active );
+YY_PACK_STRUCT_STR( TestPerson, id, name, score, active );
 
 struct TestDepartment
 {
@@ -32,7 +31,7 @@ struct TestDepartment
     std::string dept_name;
     TestPerson  manager;
 };
-YY_PACK_REFLECT( TestDepartment, dept_id, dept_name, manager );
+YY_PACK_STRUCT_STR( TestDepartment, dept_id, dept_name, manager );
 
 struct TestCompany
 {
@@ -41,7 +40,7 @@ struct TestCompany
     TestDepartment departments[ 2 ];
     int          codes[ 3 ];
 };
-YY_PACK_REFLECT( TestCompany, name, employee_count, departments, codes );
+YY_PACK_STRUCT_STR( TestCompany, name, employee_count, departments, codes );
 
 struct TestThirdParty
 {
@@ -49,7 +48,7 @@ struct TestThirdParty
     char   tag;
     double values[ 2 ];
 };
-YY_PACK_REFLECT( TestThirdParty, x, tag, values );
+YY_PACK_STRUCT_STR( TestThirdParty, x, tag, values );
 
 TEST_CASE( "struct str basic and api" )
 {

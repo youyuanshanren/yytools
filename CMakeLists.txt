@@ -7,7 +7,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS
 
 project(
   yytools
-  VERSION 1.0.0
+  VERSION 1.1.0
   LANGUAGES CXX)
 
 # 本工程三端（QNX GCC 8.3 / Android clang 18 / PC GCC 13）统一 C++17。

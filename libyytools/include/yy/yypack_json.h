@@ -10,6 +10,10 @@
  * @date    2026-12-18
  * **********************************************************************
  * @remarks
+ * 使用 YY_PACK_JSON 声明成员级修饰；若成员已用 YY_PACK_MEMBERS 登记
+ * （见 yy/yypack_member.h），可直接用 YY_PACK_JSON_X( TYPE ) 派生全 O 组
+ * 声明，无需重复书写成员列表。
+ *
  * 使用示例：
  *   #include "yy/yypack_json.h"
  *
@@ -19,8 +23,8 @@
  *       std::string      name;
  *       std::vector<int> channels;
  *   };
- *   YY_PACK_REFLECT( DeviceConfig, id, name, channels );
  *   YY_PACK_JSON( DeviceConfig,
+ *                 O(id),
  *                 X(F(OE), name),
  *                 X(F(SL), channels) );
  *

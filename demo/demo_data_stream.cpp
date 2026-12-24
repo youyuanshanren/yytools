@@ -15,7 +15,7 @@
  *      pair/tuple/optional/variant，含嵌套组合）；
  *   3. 字节序（大端/小端）与版本头；
  *   4. 错误路径：数据不足时返回 false 而不是崩溃；
- *   5. 自定义结构体：YY_PACK_REFLECT 声明成员后 write/read 自动支持。
+ *   5. 自定义结构体：YY_PACK_STREAM 声明成员后 write/read 自动支持。
  ************************************************************************/
 #include <cstdio>
 #include <map>
@@ -28,15 +28,15 @@
 #include <vector>
 
 #include "yy/yypack_data_stream.h"
-#include "yy/yypack_reflect.h"
+#include "yy/yypack_stream.h"
 
-// 自定义结构体：类外声明成员反射后，DataStream::write / read 自动支持
+// 自定义结构体：类外声明成员后，DataStream::write / read 自动支持
 struct DemoPoint
 {
     int32_t x;
     int32_t y;
 };
-YY_PACK_REFLECT( DemoPoint, x, y )
+YY_PACK_STREAM( DemoPoint, x, y )
 
 struct DemoCameraCfg
 {
@@ -45,7 +45,7 @@ struct DemoCameraCfg
     float       gains[ 2 ]; // C 数组成员
     std::string name;
 };
-YY_PACK_REFLECT( DemoCameraCfg, id, offset, gains, name )
+YY_PACK_STREAM( DemoCameraCfg, id, offset, gains, name )
 
 int yyDemoDataStreamMain();
 
@@ -221,7 +221,7 @@ int yyDemoDataStreamMain()
     }
 
     // -----------------------------------------------------------------
-    // 5. 自定义结构体：YY_PACK_REFLECT 声明成员后自动序列化
+    // 5. 自定义结构体：YY_PACK_STREAM 声明成员后自动序列化
     // -----------------------------------------------------------------
     {
         DemoCameraCfg cfg;

@@ -14,7 +14,7 @@
  * third_party/xpack/LICENSE）：
  *
  *   Copyright (C) 2021 Duowan Inc. All rights reserved.
- *   Licensed under the Apache License, YVersion 2.0 (the "License");
+ *   Licensed under the Apache License, Version 2.0 (the "License");
  *   you may not use this file except in compliance with the License.
  *   You may obtain a copy of the License at
  *       http://www.apache.org/licenses/LICENSE-2.0
@@ -205,12 +205,28 @@ public:
         return encode_map<const std::unordered_map<K, V>>( key, val, ext );
     }
 
-    // YY_PACK_JSON 声明的结构体
+    // YY_PACK_JSON 声明的结构体（排除 TOML 后端下的同类型 TOML 声明）
     template <class T>
-    inline YYPACK_IS_XOUT( T )
-        encode( const char* key, const T& val, const Extend* ext )
+    inline typename yy_enable_if<
+        is_yypack_out<T>::value && !is_yypack_xtype<T>::value
+            && !( is_yypack_toml_out<T>::value
+                  && is_yypack_toml_coder<Writer>::value ),
+        bool>::type
+    encode( const char* key, const T& val, const Extend* ext )
     {
         return encode_struct( key, val, ext );
+    }
+
+    // YY_PACK_TOML 声明的结构体（TOML 族独立路径，与 JSON 族并列）
+    template <class T>
+    inline typename yy_enable_if<
+        is_yypack_toml_out<T>::value && !is_yypack_xtype<T>::value
+            && !( is_yypack_out<T>::value
+                  && !is_yypack_toml_coder<Writer>::value ),
+        bool>::type
+    encode( const char* key, const T& val, const Extend* ext )
+    {
+        return encode_struct_toml( key, val, ext );
     }
 
     // 类型级自定义（is_yypack_xtype）
@@ -286,6 +302,27 @@ public:
             _w.ObjectBegin( key, ext );
         }
         bool ret = __yy_pack_encode_out( *this, val, ext );
+        if ( !inherit )
+        {
+            _w.ObjectEnd( key, ext );
+        }
+        return ret;
+    }
+
+    // 仅用于 YY_PACK_TOML 声明的结构体（TOML 族独立路径，与 JSON 族并列）
+    template <class T>
+    typename yy_enable_if<is_yypack_toml_out<T>::value
+                              && !is_yypack_xtype<T>::value,
+                          bool>::type
+    encode_struct_toml( const char* key, const T& val, const Extend* ext )
+    {
+        bool inherit =
+            0 != ( YY_PACK_CTRL_FLAG_INHERIT & Extend::CtrlFlag( ext ) );
+        if ( !inherit )
+        {
+            _w.ObjectBegin( key, ext );
+        }
+        bool ret = __yy_pack_toml_encode_out( *this, val, ext );
         if ( !inherit )
         {
             _w.ObjectEnd( key, ext );

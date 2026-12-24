@@ -49,7 +49,7 @@ yytools/
 │   │   ├── csv.h               # CSV read/write (quoting/escaping/newlines in fields)
 │   │   ├── daemon.h            # Daemonization (double-fork + pidfile)
 │   │   ├── yypack_fields.h    # Shared backend for the serialization macro families
-│   │   ├── yypack_reflect.h   # Struct member reflection (YY_PACK_REFLECT -> YYReflectTraits, compat layer)
+│   │   ├── yypack_reflect.h   # Struct member reflection (internal header, not user-facing)
 │   │   ├── yypack_data_stream.h # Binary data stream (QDataStream style: streaming + byte order + version)
 │   │   ├── yypack_struct_str.h # Struct -> readable string (C++17, YY_STRUCT_STR / yy::structToStr)
 │   │   ├── yypack_text.h      # TEXT family: struct -> string (YY_PACK_TEXT / yy::text::toString)
@@ -209,8 +209,8 @@ yytools/
 │   ├── demo_triple_buffer.cpp
 │   ├── demo_url.cpp
 │   ├── demo_standalone_serialize.cpp
-│   ├── demo_struct_str.cpp
-│   └── demo_yypack_json.cpp
+│   ├── demo_yypack_all.cpp
+│   └── demo_yypack_all.cpp
 │
 ├── docs/                       # Design docs and test reports
 │   ├── yytools已实现模块.md      # Implemented capability ledger (module/header/demo/unit test/platform limits)
@@ -384,23 +384,20 @@ bool ok = yypack::json_pack::decode( text, out, &err );      // non-throwing: fa
 - **Third-party container extension**: `yy/yypack_fields.h` provides `YY_PACK_AS_SEQUENCE` / `YY_PACK_AS_ASSOC` / `YY_PACK_AS_TEXT` / `YY_PACK_AS_BYTES`, which plug Qt's `QList` / `QMap` / `QString` / `QByteArray` and similar class-like containers into serialization (yytools itself does not depend on Qt; the macros only generate trait specializations);
 - **per-member customization in every family**: TEXT / PRINT use `C( func, member )` (`std::string func(const MemberType&, const char*)`); BUFFER / STREAM use `C( encFunc, decFunc, member )` (`bool func(yy::DataStream&, ...)`);
 - JSON supports `O / M / X / A / AF / I / B / C / E` groups and `OE / M / EN / SL` flags; third-party structs (e.g. `timeval`) work the same way;
-- when `YY_PACK_REFLECT` metadata also exists, JSON absorbs members not explicitly listed in `YY_PACK_JSON` with default `O` behavior;
 - convenience API: `yypack::json_pack::encode(val, indentCount = -1, indentChar = ' ')`, `decode(text, val, &err)`, `decode_file(file, val, &err)`;
 - macros must be invoked in the **global namespace**; nested structs need their own macro declaration; up to 30 members per family;
-- `YY_PACK_REFLECT` is now a compatibility layer (still used by `yy::structToStr` / legacy `DataStream` paths) and is no longer recommended for new code;
 - **full usage guide: [`docs/yypack宏使用指南.md`](docs/yypack宏使用指南.md)**;
 - standalone object serialization remains in `standalone/serialize.h` (original `serialize.h`, C++03~C++20 single-file).
 
 ### 12. Struct Printing (`yypack_struct_str.h`)
 
-Pure C++17, driven by `YY_PACK_REFLECT`, without concepts / `std::format`:
+Pure C++17, driven by `YY_PACK_STRUCT_STR`:
 
 ```cpp
-#include "yy/yypack_reflect.h"
 #include "yy/yypack_struct_str.h"
 
 struct Person { int id; std::string name; float score; };
-YY_PACK_REFLECT( Person, id, name, score );
+YY_PACK_STRUCT_STR( Person, id, name, score );
 
 Person p { 1, "John Doe", 95.5F };
 std::string txt;
@@ -1136,7 +1133,7 @@ Demos covered (43):
 | Concurrency | `demo_task_thread_pool` `demo_timer` `demo_loop_task_queue` `demo_message_bus` `demo_signal_slot` `demo_triple_buffer` `demo_double_buffer` `demo_sync` `demo_stream_buffer` |
 | IPC / processes | `demo_share_memory` `demo_process` |
 | Platform info | `demo_platform_info` |
-| Others | `demo_cmd_line` `demo_flag` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_standalone_struct_out_str` `demo_standalone_serialize` `demo_struct_str` `demo_yypack_json` |
+| Others | `demo_cmd_line` `demo_flag` `demo_debug_log` `demo_exception` `demo_memory` `demo_backtrace` `demo_standalone_struct_out_str` `demo_standalone_serialize` `demo_yypack_all` |
 
 ### Cross-Platform Verification Status
 

@@ -31,6 +31,7 @@ struct timeval
 
 #include "yy/yypack_data_stream.h"
 #include "yy/yypack_json.h"
+#include "yy/yypack_stream.h"
 
 #include "catch.hpp"
 
@@ -41,11 +42,12 @@ struct TestDeviceConfig
     std::string      serial;
     std::vector<int> channels;
 };
-YY_PACK_REFLECT( TestDeviceConfig, id, name, serial, channels );
 YY_PACK_JSON( TestDeviceConfig,
+              O(id),
               X(F(OE), name),
               M(serial),
               X(F(SL), channels) );
+YY_PACK_STREAM( TestDeviceConfig, id, name, serial, channels );
 
 struct TestIntOnly
 {
@@ -234,15 +236,14 @@ bool hexint_encode( Encoder&           en,
 
 YY_PACK_JSON( TestCustom, C(hexint, F(0), uid), O(name) );
 
-YY_PACK_REFLECT( timeval, tv_sec, tv_usec );
 YY_PACK_JSON( timeval, O(tv_sec, tv_usec) );
 
-struct TestReflectOnly
+struct TestStreamOnly
 {
     int         a;
     std::string b;
 };
-YY_PACK_REFLECT( TestReflectOnly, a, b );
+YY_PACK_STREAM( TestStreamOnly, a, b );
 
 TEST_CASE( "yypack json basic types" )
 {
@@ -362,7 +363,7 @@ TEST_CASE( "yypack json reflect json combined" )
     CHECK( out.serial == "SN-ABC" );
     CHECK( out.channels == cfg.channels );
 
-    // 同一份 YY_PACK_REFLECT 驱动 DataStream
+    // 同一份声明驱动 DataStream（STREAM 族）
     yy::DataStream ds;
     REQUIRE( ds.write( cfg ) );
     yy::DataStream in( ds.data() );
@@ -374,15 +375,15 @@ TEST_CASE( "yypack json reflect json combined" )
     CHECK( back.serial == cfg.serial );
     CHECK( back.channels == cfg.channels );
 
-    // 仅 REFLECT 也能驱动 DataStream
-    TestReflectOnly ro { 11, "ro" };
+    // 仅 STREAM 也能驱动 DataStream
+    TestStreamOnly so { 11, "so" };
     yy::DataStream  ds2;
-    REQUIRE( ds2.write( ro ) );
+    REQUIRE( ds2.write( so ) );
     yy::DataStream  in2( ds2.data() );
-    TestReflectOnly ro2 {};
-    REQUIRE( in2.read( ro2 ) );
-    CHECK( ro2.a == 11 );
-    CHECK( ro2.b == "ro" );
+    TestStreamOnly so2 {};
+    REQUIRE( in2.read( so2 ) );
+    CHECK( so2.a == 11 );
+    CHECK( so2.b == "so" );
 }
 
 TEST_CASE( "yypack json flags oe en m sl" )
@@ -532,15 +533,6 @@ struct TestJsonStandalone
 // 只声明 JSON 族，不声明 YY_PACK_REFLECT
 YY_PACK_JSON( TestJsonStandalone, O(id), O(name) );
 
-struct TestJsonAbsorbBase
-{
-    int         id;
-    std::string serial;
-};
-// 声明了反射：JSON 里未显式写到的成员会被自动吸收
-YY_PACK_REFLECT( TestJsonAbsorbBase, id, serial );
-YY_PACK_JSON( TestJsonAbsorbBase, X(F(OE), serial) );
-
 TEST_CASE( "yypack json standalone without reflect" )
 {
     // JSON 族宏独立可用：不需要 YY_PACK_REFLECT
@@ -557,18 +549,115 @@ TEST_CASE( "yypack json standalone without reflect" )
     CHECK( back.name == "abc" );
 }
 
-TEST_CASE( "yypack json absorb reflect members" )
+//=============================================================================
+// 健壮性：部分成员声明 / 缺失字段语义 / decode_default
+//=============================================================================
+
+// 结构体成员多于宏声明：未声明成员不参与序列化，不报错
+struct TestPartialDecl
 {
-    // 有反射元数据时，JSON 里未显式声明的成员会被自动吸收
-    TestJsonAbsorbBase v { 7, "sn-001" };
+    int         id;
+    std::string name;
+    int         hidden1;  // 未声明：不参与编解码
+    double      hidden2;  // 未声明：不参与编解码
+};
+YY_PACK_JSON( TestPartialDecl, O(id), O(name) );
 
-    const std::string text = yypack::json_pack::encode( v );
+// 覆盖多种成员类型的缺字段场景
+struct TestMissFields
+{
+    int         id;
+    std::string name;
+    double      ratio;
+    bool        flag;
+    int         hidden;  // 未声明
+};
+YY_PACK_JSON( TestMissFields, O(id), O(name), O(ratio), O(flag) );
+
+TEST_CASE( "yypack json partial member declaration" )
+{
+    // 部分声明：编码只含已声明成员
+    TestPartialDecl in { 7, "cam0", 42, 1.5 };
+    const std::string text = yypack::json_pack::encode( in );
     CHECK( text.find( "\"id\":7" ) != std::string::npos );
-    CHECK( text.find( "sn-001" ) != std::string::npos );
+    CHECK( text.find( "\"name\":\"cam0\"" ) != std::string::npos );
+    CHECK( text.find( "hidden" ) == std::string::npos );
 
-    TestJsonAbsorbBase back {};
+    // 部分声明：解码正常，未声明成员不受影响
+    TestPartialDecl out { 1, "x", 99, 9.9 };
     std::string err;
-    REQUIRE( yypack::json_pack::decode( text, back, &err ) );
-    CHECK( back.id == 7 );
-    CHECK( back.serial == "sn-001" );
+    REQUIRE( yypack::json_pack::decode( text, out, &err ) );
+    CHECK( out.id == 7 );
+    CHECK( out.name == "cam0" );
+    CHECK( out.hidden1 == 99 );  // 未声明成员保持原值
+    CHECK( out.hidden2 == 9.9 );
+}
+
+TEST_CASE( "yypack json missing field keeps preset value" )
+{
+    std::string err;
+
+    // merge 语义：缺失字段保留调用方预置值（不写零）
+    TestMissFields preset { 1, "preset", 2.5, false, 42 };
+    REQUIRE( yypack::json_pack::decode( "{\"id\":5}", preset, &err ) );
+    CHECK( preset.id == 5 );
+    CHECK( preset.name == "preset" );
+    CHECK( preset.ratio == 2.5 );
+    CHECK( preset.flag == false );
+    CHECK( preset.hidden == 42 );
+
+    // 位域成员：缺失时同样保留预置值（回归：曾无条件回写 0）
+    TestBitField bf;
+    bf.ver  = 3;
+    bf.len  = 77;
+    bf.name = "keep";
+    REQUIRE( yypack::json_pack::decode( "{}", bf, &err ) );
+    CHECK( bf.ver == 3 );
+    CHECK( bf.len == 77 );
+    CHECK( bf.name == "keep" );
+}
+
+TEST_CASE( "yypack json decode default semantics" )
+{
+    std::string err;
+
+    // decode_default：先值初始化再解码，缺失字段为类型默认值
+    TestMissFields d;
+    REQUIRE( yypack::json_pack::decode_default( "{\"id\":5}", d, &err ) );
+    CHECK( d.id == 5 );
+    CHECK( d.name.empty() );
+    CHECK( d.ratio == 0.0 );
+    CHECK( d.flag == false );
+    CHECK( d.hidden == 0 );
+
+    // decode_default：解码失败不污染原值
+    TestMissFields keep { 9, "orig", 1.5, true, 42 };
+    CHECK_FALSE( yypack::json_pack::decode_default( "{bad", keep, &err ) );
+    CHECK_FALSE( err.empty() );
+    CHECK( keep.id == 9 );
+    CHECK( keep.name == "orig" );
+    CHECK( keep.ratio == 1.5 );
+
+    // decode_default：类型不符同样不污染原值
+    err.clear();
+    CHECK_FALSE( yypack::json_pack::decode_default(
+        "{\"id\":\"abc\"}", keep, &err ) );
+    CHECK_FALSE( err.empty() );
+    CHECK( keep.id == 9 );
+
+    // decode_default：M 必填字段缺失失败，原值不动
+    TestMandatory m { 8, "orig" };
+    CHECK_FALSE( yypack::json_pack::decode_default( "{}", m, &err ) );
+    CHECK( m.id == 8 );
+    CHECK( m.name == "orig" );
+
+    // decode_default：完整文本正常往返
+    TestMissFields full { 1, "x", 0.5, true, 3 };
+    const std::string text = yypack::json_pack::encode( full );
+    TestMissFields back;
+    REQUIRE( yypack::json_pack::decode_default( text, back, &err ) );
+    CHECK( back.id == full.id );
+    CHECK( back.name == full.name );
+    CHECK( back.ratio == full.ratio );
+    CHECK( back.flag == full.flag );
 }

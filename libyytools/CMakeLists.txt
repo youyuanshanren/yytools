@@ -138,6 +138,7 @@ set(YYTOOLS_HEADERS
     include/yy/yypack_struct_str.h
     include/yy/yypack_json.h
     include/yy/yypack_xml.h
+    include/yy/yypack_toml.h
     include/yy/yypack/yypack_config.h
     include/yy/yypack/yypack_traits.h
     include/yy/yypack/yypack_numeric.h
@@ -153,6 +154,9 @@ set(YYTOOLS_HEADERS
     include/yy/yypack/yypack_xml_encoder.h
     include/yy/yypack/yypack_xml_decoder.h
     include/yy/yypack/yypack_xml_pack.h
+    include/yy/yypack/yypack_toml_encoder.h
+    include/yy/yypack/yypack_toml_decoder.h
+    include/yy/yypack/yypack_toml_pack.h
     include/yy/YDoubleBuffer.h
     include/yy/YDynamicThreadPool.h)
 
@@ -187,23 +191,31 @@ target_include_directories(
            # 供 include/yy/YXml.h 使用：只包含声明（pugixml.hpp/pugiconfig.hpp），
            # 实现（pugixml.cpp）经 src/xml_impl.cpp 唯一编译进 yytools
            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pugixml>
+           # toml++（MIT，v3.4.0，第三方许可证见
+           # ../third_party/tomlplusplus/LICENSE）：原仅 src/YTomlSettings.cpp
+           # 私有包含；新增 yypack_toml_decoder/encoder 公共头直接 include
+           # toml.hpp，故提升为 PUBLIC，与 nlohmann/pugixml 同列
+           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/tomlplusplus>
            $<INSTALL_INTERFACE:include>
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
-            # toml++（MIT，v3.4.0，第三方许可证见
-            # ../third_party/tomlplusplus/LICENSE），仅 src/YTomlSettings.cpp
-            # 内部包含，不外露到公共头
-            ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/tomlplusplus)
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+target_compile_definitions(yytools PUBLIC
+    # toml++ 走 no-exception 模式：parse 返回 parse_result（含错误状态），
+    # 与本库"bool + err 出参"的非抛式风格一致；异常路径编译期即关闭。
+    # 必须 PUBLIC：yypack_toml_decoder/encoder 公共头直接 include toml.hpp，
+    # 消费方（测试 / demo / 外部工程）若按默认异常模式展开 toml.hpp，
+    # parse_result 会退化为 table 别名，failed()/error()/table() 全部消失。
+    TOML_EXCEPTIONS=0
+    # pugixml 同样走 no-exception 模式：解析失败经 xml_parse_result
+    # 状态码返回（yy/YXml.h 的 xmlParse 据此转 bool+err），对齐本库风格。
+    # 同样 PUBLIC：YXml.h 是公共头，消费方 include 时需同语义。
+    PUGIXML_NO_EXCEPTIONS
+)
 
 target_compile_definitions(yytools PRIVATE
     # xms 三端都用 LOGI/LOGE（No_*_Output 关掉了 yytools 自带日志宏），
     # 不实例化 LogSaveCtrl 全局对象，--gc-sections 才能剔除整块日志落盘实现。
     YY_LOG_NO_FILE_SAVE
-    # toml++ 走 no-exception 模式：parse 返回 parse_result（含错误状态），
-    # 与本库"bool + err 出参"的非抛式风格一致；异常路径编译期即关闭。
-    TOML_EXCEPTIONS=0
-    # pugixml 同样走 no-exception 模式：解析失败经 xml_parse_result
-    # 状态码返回（yy/YXml.h 的 xmlParse 据此转 bool+err），对齐本库风格。
-    PUGIXML_NO_EXCEPTIONS
 )
 
 # C++17 是硬基线；主目录新增头全部纯 C++17 实现。
@@ -270,12 +282,15 @@ install(
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY include/yy DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-# json.h / YXml.h 为纯头文件适配层，安装时需连带第三方单头文件/声明头，
-# 消费端才能 include
+# json.h / YXml.h / yypack_toml_decoder.h 为纯头文件适配层，安装时需连带
+# 第三方单头文件/声明头，消费端才能 include
 install(DIRECTORY ../third_party/nlohmann/nlohmann
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES ../third_party/pugixml/pugixml.hpp
         ../third_party/pugixml/pugiconfig.hpp
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+# toml++ 单头文件（yypack_toml_decoder/encoder 公共头直接 include）
+install(DIRECTORY ../third_party/tomlplusplus/tomlpp
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 # 第三方许可文本随包分发：MIT（nlohmann/json、toml++、pugixml）与
 # Apache-2.0（yypack/ 移植自 xpack）

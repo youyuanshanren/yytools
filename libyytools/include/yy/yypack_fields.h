@@ -9,11 +9,12 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * 本头是各用途族（JSON / TEXT / PRINT / BUFFER / STREAM）共用的底层实现，
- * 对用户不直接暴露，只提供三样东西：
+ * 本头是各用途族（TEXT / PRINT / STRUCT_STR / BUFFER / STREAM）共用的底层
+ * 实现，对用户不直接暴露，只提供三样东西：
  *
  * 1. **字段描述符**：MemberRef（成员引用）+ PackField（字段名 + 成员引用），
- *    各族在此之上挂自己的修饰（JSON 的 FLAG/别名、各族的自定义转换）；
+ *    各族在此之上挂自己的修饰（TEXT/PRINT 的格式化、BUFFER/STREAM 的
+ *    编码解码）；
  * 2. **字段遍历原语**：forEachField 统一遍历两种字段元数据格式 ——
  *    新的 PackField 格式，以及旧 YY_PACK_REFLECT 产出的
  *    std::pair<const char*, MemberPtr> 格式（老代码兼容）；

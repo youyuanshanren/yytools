@@ -32,18 +32,17 @@
  *   可用 setByteOrder() 切到 LittleEndian。定长整数一律按固定宽度存储，
  *   跨平台一致；浮点按 IEEE-754 位模式存储。
  *
- * 长度前缀：字符串与字节数组用 quint32（4 字节）长度前缀。
+ * 长度前缀：字符串与字节数组用 uint32_t（4 字节）长度前缀。
  *
  * 支持的 STL 容器：
  *   vector（含 vector<bool>）、list、deque、set、unordered_set、
  *   map、unordered_map、array、pair、tuple、optional、variant，
  *   以及嵌套组合（如 vector<map<string, vector<int>>>）。
  *
- * 自定义结构体支持（与 yypack_reflect.h 协同）：
- *   用 YY_PACK_REFLECT( Type, m1, m2, ... ) 在类外声明成员后，write / read
+ * 自定义结构体支持：
+ *   用 YY_PACK_STREAM( Type, m1, m2, ... ) 在类外声明成员后，write / read
  *   自动按成员顺序序列化（成员指针反射，无需手写逐成员读写）。
  *   - 嵌套反射结构体自动递归；C 数组成员按 uint32 长度前缀 + 逐元素处理；
- *   - 与 yypack_struct_str.h 的 YY_STRUCT_STR 可读打印共用同一份成员声明；
  *   - 与 standalone/serialize.h 的 XSER_OUT 互不相干：其完全独立可移植，
  *     其声明不驱动 DataStream（两套宏请勿混用于同一类型）。
  ************************************************************************/
@@ -1027,7 +1026,7 @@ public:
      * @remarks
      * 支持：布尔、定长整数、浮点、string、vector/list/deque/set/
      *   unordered_set/map/unordered_map/array/pair/tuple/optional/variant，
-     *   以及它们的任意嵌套组合；用 YY_PACK_REFLECT 声明过成员反射的
+     *   以及它们的任意嵌套组合；用 YY_PACK_STREAM 声明过成员的
      *   自定义结构体也自动支持（按成员顺序，嵌套递归）。
      ************************************************************************/
     template <typename T>
@@ -1306,21 +1305,6 @@ public:
             _family = saved;
             return ok;
         }
-        else if constexpr ( is_yyreflect_struct<U>::value )
-        {
-            // 自定义结构体：按 YYReflectTraits 成员顺序逐个写入（嵌套反射
-            // 结构体递归走本函数；C 数组成员见 writeFieldValue）
-            const auto fields = YYReflectTraits<U>::fields();
-            bool ok           = true;
-            std::apply(
-                [ &ok, this, &value ]( const auto&... f )
-                {
-                    ( ( ok = ok && writeFieldValue( value.*( f.second ) ) ),
-                      ... );
-                },
-                fields );
-            return ok;
-        }
         else
         {
             static_assert( sizeof( U ) == 0,
@@ -1339,7 +1323,7 @@ public:
      * @remarks
      * - 读取容器前会先读长度前缀；长度超过 maxElementCount() 判为非法。
      * - vector 的元素类型须可默认构造（resize 的要求）。
-     * - 用 YY_PACK_REFLECT 声明过成员反射的自定义结构体按成员顺序读回
+     * - 用 YY_PACK_STREAM 声明过成员的自定义结构体按成员顺序读回
      *   （与 write 的成员顺序一致）。
      ************************************************************************/
     template <typename T>
@@ -1720,21 +1704,6 @@ public:
                 }
             }
             _family = saved;
-            return ok;
-        }
-        else if constexpr ( is_yyreflect_struct<U>::value )
-        {
-            // 自定义结构体：按 YYReflectTraits 成员顺序逐个读回（与 write
-            // 的成员顺序一致；C 数组成员见 readFieldValue）
-            const auto fields = YYReflectTraits<U>::fields();
-            bool ok           = true;
-            std::apply(
-                [ &ok, this, &value ]( const auto&... f )
-                {
-                    ( ( ok = ok && readFieldValue( value.*( f.second ) ) ),
-                      ... );
-                },
-                fields );
             return ok;
         }
         else

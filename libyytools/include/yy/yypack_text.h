@@ -9,10 +9,11 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * TEXT 族提供**两个二选一**的宏：
+ * TEXT 族提供三个互斥的宏（同一类型只能声明其中一个）：
  *
  *   YY_PACK_TEXT( TYPE, m1, m2, ... )                  基础宏：裸成员列表
  *   YY_PACK_TEXT_MEMBER( TYPE, C( func, m ), O( m ) )   MEMBER 宏：分组声明
+ *   YY_PACK_TEXT_X( TYPE )                              派生宏：复用 YY_PACK_MEMBERS
  *
  * 基础宏 —— 全部成员都是常规成员，直接裸写：
  *   YY_PACK_TEXT( DeviceConfig, id, name, channels );
@@ -23,10 +24,15 @@
  *     O( m1, m2, ... )  普通成员，按默认规则转字符串
  *     C( func, m )      成员自定义格式化
  *
+ * 派生宏 —— 成员已在 YY_PACK_MEMBERS( TYPE, ... ) 登记（见
+ * yy/yypack_member.h）时使用，无需重复写成员列表：
+ *   YY_PACK_MEMBERS( DeviceConfig, id, name, channels );
+ *   YY_PACK_TEXT_X( DeviceConfig );
+ *
  * 自定义格式化函数签名（成员值 + 字段名 → 字符串）：
  *   std::string func( const MemberType& value, const char* fieldName );
  *
- * 两个宏生成同一份 traits，**同一个类型只能用其中一个**（重复声明会编译报错）。
+ * 三个宏生成同一份 traits，重复声明会编译报错。
  *
  * 两个输出形态：
  *   yy::text::toString( obj )         —— 可读值（多行、字段名、类型名）
@@ -69,6 +75,7 @@
 #include <vector>
 
 #include "yy/yypack_fields.h"
+#include "yy/yypack_member.h"
 
 namespace yy {
 namespace detail {
@@ -98,6 +105,30 @@ struct PackTextField
     Ref ref;
     PackFormatFn fmt;
 };
+
+/************************************************************************
+ * @brief   成员注册表元素 → TEXT / PRINT 族字段项
+ * @tparam  Ref 成员引用类型
+ * @param   f   成员注册表字段项（PackField）
+ * @return  PackTextField（使用默认格式化）
+ ************************************************************************/
+template <typename Ref>
+inline PackTextField<Ref> packFieldToText( const PackField<Ref>& f )
+{
+    return PackTextField<Ref> { f.name, f.ref, nullptr };
+}
+
+/************************************************************************
+ * @brief   从成员注册表派生 TEXT / PRINT 族字段 tuple
+ * @tparam  T 已通过 YY_PACK_MEMBERS 登记的类型
+ * @return  std::tuple<PackTextField<Ref>...>
+ ************************************************************************/
+template <typename T>
+inline auto deriveTextFields()
+{
+    return mapMemberFields<T>(
+        []( const auto& f ) { return packFieldToText( f ); } );
+}
 
 /************************************************************************
  * @brief   可迭代容器判定（std::string 除外）
@@ -577,7 +608,7 @@ inline std::string toDeclaration( const T& obj, const char* name = nullptr )
  * @param   ...  分组列表：O( 普通成员 ) / C( 自定义格式化函数, 成员 )
  * **********************************************************************
  * @remarks
- * - 与 YY_PACK_TEXT 生成**完全相同**的 traits，二者只能选其一；
+ * - 与 YY_PACK_TEXT / YY_PACK_TEXT_X 生成**完全相同**的 traits，三者只能选其一；
  * - **必须列全该类型的全部成员**（定制的写 C 组，其余写 O 组），
  *   漏写的成员不会被序列化；
  * - O 组内可列多个成员，组数最多 30，单组内成员最多 30；
@@ -589,3 +620,34 @@ inline std::string toDeclaration( const T& obj, const char* name = nullptr )
 #define YY_PACK_TEXT_MEMBER( TYPE, ... ) \
     YY_PACK_TEXT_DECLARE(                \
         TYPE, YY_PACK_FOREACH_GROUP( YY_PACK_TEXT_DISPATCH, __VA_ARGS__ ) )
+
+/************************************************************************
+ * @brief   由成员注册表派生 TEXT 族能力（不重复写成员列表）
+ * @param   TYPE 结构体类型名（须在全局命名空间调用）
+ * **********************************************************************
+ * @remarks
+ * - 需先调用 YY_PACK_MEMBERS( TYPE, ... )（见 yy/yypack_member.h）；
+ * - 等价于 YY_PACK_TEXT( TYPE, 全部成员... )，成员按登记顺序全部使用
+ *   默认格式化；
+ * - 与 YY_PACK_TEXT / YY_PACK_TEXT_MEMBER 生成同一份 traits，三者只能
+ *   选其一（重复声明会编译报错）；
+ * - 需要成员级自定义格式化时仍用 YY_PACK_TEXT_MEMBER。
+ *
+ * 使用示例：
+ *   YY_PACK_MEMBERS( DeviceConfig, id, name, channels );
+ *   YY_PACK_TEXT_X( DeviceConfig );
+ ************************************************************************/
+#define YY_PACK_TEXT_X( TYPE )                                        \
+    template <>                                                       \
+    struct yy::detail::TextFields<TYPE>                               \
+    {                                                                 \
+        static constexpr const char* typeName() { return #TYPE; }     \
+        static inline auto fields()                                   \
+        {                                                             \
+            return yy::detail::deriveTextFields<TYPE>();              \
+        }                                                             \
+    };                                                                \
+    template <>                                                       \
+    struct yy::detail::is_yypack_text<TYPE> : std::true_type          \
+    {                                                                 \
+    };

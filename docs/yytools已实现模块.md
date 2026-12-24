@@ -79,17 +79,17 @@
 | CSV | `YCsv.h` | `csvRead` / `csvWrite` / `csvParseLine`：引号、双引号转义、字段内换行、CRLF/LF | demo_csv | test_csv |
 | 独立序列化 | `standalone/serialize.h` | 独立单文件，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | demo_standalone_serialize | test_serialize_standalone |
 | 独立结构体打印 | `standalone/struct_out_str.h` | 独立单文件，`XPACK_EXT_STR` + `STR_STRU`（C++20 输出，C++17 fallback） | demo_standalone_struct_out_str | test_struct_out_str（C++17 下验证 no-op 退化行为） |
-| 成员反射 | `yypack_reflect.h` | `YY_PACK_REFLECT(Type, member...)` 类外声明反射成员（≤30 个），生成 `yy::YYReflectTraits<T>`；同一份声明供 DataStream、结构体打印与 JSON 隐式吸收复用；纯 C++17 | demo_data_stream、demo_struct_str | test_data_stream、test_struct_str |
+| 成员反射 | `yypack_reflect.h` | 内部头文件，提供 `YYReflectTraits<T>` 基础设施；用户不直接调用，各族宏内部使用 | — | — |
 | URL | `YUrl.h` | `parseUrl` / `urlToString` / `urlEncode` / `urlDecode` / `buildQuery` / `parseQuery` | demo_url | test_url |
-| 二进制数据流 | `yypack_data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖全套 STL 容器、`YY_PACK_REFLECT` 声明的自定义结构体及任意嵌套 | demo_data_stream | test_data_stream |
-| 结构体打印 | `yypack_struct_str.h` | 纯 C++17：`YY_STRUCT_STR` / `yy::structToStr`，支持嵌套、数组、第三方结构体 | demo_struct_str | test_struct_str |
-| JSON 编解码 | `yypack_YJson.h`（+ `yypack/`） | 基于 nlohmann/json 的 `YY_PACK_JSON`：O/X/M/A/AF/I/B/C/E 分组，OE/M/EN/SL FLAG，别名/继承/位域/自定义编解码，非抛式 `yypack::json_pack` | demo_yypack_json | test_yypack_json |
+| 二进制数据流 | `yypack_data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖全套 STL 容器、`YY_PACK_STREAM` 声明的自定义结构体及任意嵌套 | demo_data_stream | test_data_stream |
+| 结构体打印 | `yypack_struct_str.h` | 纯 C++17：`YY_PACK_STRUCT_STR` + `YY_STRUCT_STR` / `yy::structToStr`，支持嵌套、数组、第三方结构体 | demo_yypack_all | test_struct_str |
+| JSON 编解码 | `yypack_YJson.h`（+ `yypack/`） | 基于 nlohmann/json 的 `YY_PACK_JSON`：O/X/M/A/AF/I/B/C/E 分组，OE/M/EN/SL FLAG，别名/继承/位域/自定义编解码，非抛式 `yypack::json_pack` | demo_yypack_all | test_yypack_json |
 | XML 编解码 | `yypack_xml.h`（+ `yypack/`） | 基于 pugixml 的 `YY_PACK_JSON` XML 后端（与 JSON 共用宏声明）：ATTR/XML_CONTENT FLAG，`xml:vl@elem` 数组元素标签、`sbs` 平铺、`cdata` 别名；`encode(val, root)` 单根，非抛式 `yypack::xml_pack` | — | test_yypack_xml |
 | XML 解析适配层 | `YXml.h` | pugixml v1.16 非抛式适配：`xmlParse/xmlDump/xmlFind/xmlGetStr/xmlGetLong/xmlGetDouble/xmlGetBool/xmlValue`，`"a.b.c"` 点路径下钻 + 末段 `@属性`；`XmlDocument/XmlNode/XmlAttribute` 直接透出 pugi DOM；实现体经 `src/xml_impl.cpp` 唯一编译（`PUGIXML_NO_EXCEPTIONS`） | — | test_xml |
-| TEXT 族 | `yypack_text.h` | `YY_PACK_TEXT`（裸成员）/ `YY_PACK_TEXT_MEMBER`（O+C 分组）；`yy::text::toString` 可读值、`yy::text::toDeclaration` 代码声明；成员级自定义格式化 `C(func, member)` | demo_yypack_text | test_yypack_text |
-| PRINT 族 | `yypack_print.h` | `YY_PACK_PRINT`（裸成员）/ `YY_PACK_PRINT_MEMBER`（O+C 分组）；生成 `operator<<` 单行紧凑打印 | demo_yypack_text | test_yypack_text |
-| BUFFER 族 | `yypack_buffer.h` | `YY_PACK_BUFFER` / `YY_PACK_BUFFER_MEMBER`；指定内存区二进制读写 `yy::buffer::write/read`、`yy::BufferWriter/BufferReader` | demo_yypack_binary | test_yypack_binary |
-| STREAM 族 | `yypack_stream.h` | `YY_PACK_STREAM` / `YY_PACK_STREAM_MEMBER`；`yy::DataStream` 流式序列化、落盘与文件 API | demo_yypack_binary | test_yypack_binary |
+| TEXT 族 | `yypack_text.h` | `YY_PACK_TEXT`（裸成员）/ `YY_PACK_TEXT_MEMBER`（O+C 分组）；`yy::text::toString` 可读值、`yy::text::toDeclaration` 代码声明；成员级自定义格式化 `C(func, member)` | demo_yypack_all | test_yypack_text |
+| PRINT 族 | `yypack_print.h` | `YY_PACK_PRINT`（裸成员）/ `YY_PACK_PRINT_MEMBER`（O+C 分组）；生成 `operator<<` 单行紧凑打印 | demo_yypack_all | test_yypack_text |
+| BUFFER 族 | `yypack_buffer.h` | `YY_PACK_BUFFER` / `YY_PACK_BUFFER_MEMBER`；指定内存区二进制读写 `yy::buffer::write/read`、`yy::BufferWriter/BufferReader` | demo_yypack_all | test_yypack_binary |
+| STREAM 族 | `yypack_stream.h` | `YY_PACK_STREAM` / `YY_PACK_STREAM_MEMBER`；`yy::DataStream` 流式序列化、落盘与文件 API | demo_yypack_all | test_yypack_binary |
 | 容器扩展 | `yypack_fields.h` | `YY_PACK_AS_SEQUENCE` / `YY_PACK_AS_ASSOC` / `YY_PACK_AS_TEXT` / `YY_PACK_AS_BYTES`：把 Qt `QList`/`QMap`/`QString`/`QByteArray` 等类容器接入序列化，**不依赖 Qt**（仅生成 trait 特化） | — | test_yypack_container_ext |
 
 ### 5. 文件系统

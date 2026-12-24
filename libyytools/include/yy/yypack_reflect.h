@@ -27,10 +27,10 @@
  * 等修饰**只在 JSON 族内有效**，其它族不识别。各族元数据容器彼此独立，
  * 修饰语义不会外溢。
  *
- * YY_PACK_REFLECT 的保留用途（仍然可用，行为不变）：
- * - yy::structToStr / YY_STRUCT_STR 的成员来源；
- * - yy::DataStream 对「未声明 STREAM 族」类型的自动序列化（旧路径）；
- * - JSON 族对「未显式声明成员」的自动吸收。
+ * YY_PACK_REFLECT 的当前状态：生成的 YYReflectTraits 元数据仍可使用，
+ * 但各族已不再自动消费它（structToStr / DataStream / JSON 等均已改用
+ * 各自的 traits）。需要对应能力时请用各族宏，或先 YY_PACK_MEMBERS
+ * 登记再派生（见 yy/yypack_member.h）。
  *
  * 细节：
  * - YY_PACK_REFLECT( Type, member1, member2, ... )：在结构体**外部**声明
@@ -44,7 +44,7 @@
  * - 注意：与 standalone/serialize.h 的 XSER_OUT 是两套独立机制。
  *   standalone/serialize.h 为独立单文件实现（C++03 兼容），其成员声明
  *   不能驱动 DataStream/JSON；需要让 DataStream 支持自定义结构体时，
- *   用本头的 YY_PACK_REFLECT 声明，或改用 YY_PACK_STREAM。
+ *   用 YY_PACK_STREAM 声明（见 yy/yypack_stream.h）。
  *
  * 迁移示例：
  *   // 旧：JSON 需要两行，且第二行只能写「差异」
@@ -53,30 +53,27 @@
  *   // 新：一行，列全字段
  *   YY_PACK_JSON( DeviceConfig, O(id), X(F(OE), name), X(F(SL), channels) );
  *
- * 使用示例：
- *   #include "yy/yypack_data_stream.h"
+ * 使用示例（当前推荐写法：用 YY_PACK_STREAM 声明，见 yypack_stream.h）：
+ *   #include "yy/yypack_stream.h"
  *
  *   struct Point { int x; int y; };
  *   struct CameraCfg
  *   {
  *       int         id;
- *       Point       offset;      // 嵌套反射结构体，自动递归
+ *       Point       offset;      // 嵌套结构体，自动递归
  *       float       gains[ 2 ];  // C 数组成员（uint32 长度前缀 + 逐元素）
  *       std::string name;
  *   };
- *   YY_PACK_REFLECT( Point, x, y );
- *   YY_PACK_REFLECT( CameraCfg, id, offset, gains, name );
+ *   YY_PACK_STREAM( Point, x, y );
+ *   YY_PACK_STREAM( CameraCfg, id, offset, gains, name );
  *
  *   CameraCfg cfg { 1, { 2, 3 }, { 1.5F, 2.5F }, "cam0" };
  *   yy::DataStream ds;
  *   ds << cfg;                          // 按成员顺序自动写入
  *
- *   yy::DataStream in( ds.data() );
+ *   yy::DataStream in( ds.dataPtr(), ds.size() );
  *   CameraCfg back;
  *   in >> back;                         // 按同一顺序读回
- *
- *   结构体打印与 JSON 使用同一份 YY_PACK_REFLECT 声明，详见
- *   yypack_struct_str.h 与 yypack_json.h。
  ************************************************************************/
 #ifndef YY_YYPACK_REFLECT_H
 #define YY_YYPACK_REFLECT_H
