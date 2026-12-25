@@ -18,6 +18,7 @@
 #include "catch.hpp"
 
 #include "yy/YFlag.h"
+#include "yy/YOs.h"
 
 namespace {
 
@@ -45,6 +46,8 @@ DEF_FIELD( ratio, g_cfg.ratio, "test double", "r" );
 DEF_FIELD( cfg, g_cfg.cfg, "test string", "c" );
 DEF_FIELD( level, g_cfg.level, "test char" );
 DEF_FIELD( ushort_v, g_cfg.ushort_v, "test uint16" );
+
+BIND_ENV( g_cfg.port, "YY_TEST_FIELD_PORT" );
 
 TEST_CASE( "flag field defaults from struct" )
 {
@@ -205,4 +208,26 @@ TEST_CASE( "flag field help text" )
     // 别名应显示在帮助文本中（coost 风格：-port,-p）
     CHECK( help.find( "-p" ) != std::string::npos );
     CHECK( help.find( "app.conf" ) != std::string::npos );
+    CHECK( help.find( "env=YY_TEST_FIELD_PORT" ) != std::string::npos );
+}
+
+TEST_CASE( "flag field env binding and alias priority" )
+{
+    yy::YOs::envDel( "YY_TEST_FIELD_PORT" );
+    REQUIRE( yy::YOs::envSet( "YY_TEST_FIELD_PORT", "8801" ) );
+
+    // 命令行用别名 -p 指定时同样覆盖环境变量
+    REQUIRE( yy::flag::parseEnv() );
+    CHECK( g_cfg.port == 8801 );
+
+    const char* argv[] = { "prog", "-p", "8802" };
+    REQUIRE( yy::flag::parse( 3, argv ) );
+    CHECK( g_cfg.port == 8802 );
+
+    // 交换顺序：后调用的 parseEnv 覆盖命令行别名设置的值
+    REQUIRE( yy::flag::parseEnv() );
+    CHECK( g_cfg.port == 8801 );
+
+    yy::YOs::envDel( "YY_TEST_FIELD_PORT" );
+    g_cfg.port = 8080;
 }

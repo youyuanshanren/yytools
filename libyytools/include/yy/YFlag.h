@@ -3,11 +3,16 @@
  *            All rights reserved.
  * **********************************************************************
  * @brief   程序启动参数（声明式 flag 宏）
- *
+ * @file    flag.h
+ * @author  yongliang.wang (youyuanshanren@163.com)
+ * @version 0.0.2
+ * @date    2026-12-16
+ * **********************************************************************
+ * @remarks
  * 用法一（独立变量）：在 .cpp 的全局作用域用 DEF_xxx 声明
  * 参数（默认值 + 说明写在一处），然后在 main 里调用 yy::flag::parse()，
  * 直接读 FLG_xxx 即可：
- *
+ * @code
  *   DEF_bool( verbose, false, "输出调试日志" );
  *   DEF_int32( port, 8080, "监听端口" );
  *   DEF_string( cfg, "app.conf", "配置文件路径" );
@@ -23,10 +28,11 @@
  *       std::cout << FLG_port << FLG_cfg << FLG_verbose << std::endl;
  *       for ( const auto& a : yy::flag::args() ) { ... }  // 位置参数
  *   }
+ * @endcode
  *
  * 用法二（模板版 DEF_FIELD，绑定配置结构体成员）：类型由成员自动推导，
  * 默认值取自结构体声明处的初始化，并支持别名（不限个数）：
- *
+ * @code
  *   struct AppConfig { bool verbose = false; int port = 8080; };
  *   AppConfig g_cfg;
  *   DEF_FIELD( port, g_cfg.port, "监听端口", "p" );
@@ -37,31 +43,43 @@
  *       yy::flag::parse( argc, argv );
  *       std::cout << g_cfg.port << g_cfg.verbose << std::endl;
  *   }
+ * @endcode
  *
  * 支持的写法（"-" 与 "--" 等价）：
  *   -port=9000   --port=9000   -port 9000   --port 9000
  *   -verbose     --verbose=false   -verbose 0
  *   --           之后的 token 全部作为位置参数
  *
+ * 用法三（环境变量绑定，与命令行解析相互独立）：用 DEF_ENV_xxx 一次声明
+ * 变量 + 环境变量名（或 BIND_ENV 给已有变量追加环境变量来源），在 main 中
+ * 分别调用 parseEnv / parse；后调用者覆盖先调用者，顺序由调用方决定：
+ * @code
+ *   DEF_ENV_int32( port, "APP_PORT", 8080, "监听端口" );
+ *
+ *   int main( int argc, const char** argv )
+ *   {
+ *       std::string err;
+ *       yy::flag::parseEnv( &err );            // 先读环境变量
+ *       yy::flag::parse( argc, argv, &err );   //
+ *       再读命令行（命令行覆盖环境变量）
+ *   }
+ * @endcode
+ *
  * 解析失败（未知参数 / 值类型不匹配）返回 false 并写 err，**不退出进程**，
  * 便于单测；帮助文本由 yy::flag::helpText() 返回，打印时机交给调用方。
- * @file    flag.h
- * @author  yongliang.wang (youyuanshanren@163.com)
- * @version 0.0.2
- * @date    2026-12-16
- * **********************************************************************
- * @remarks
- * - DEF_xxx / DEF_FIELD 只能在 .cpp 中使用（会定义全局变量或静态注册
- *   对象），不要放进头文件；
- * - DEF_xxx 类型仅覆盖 bool / int32 / int64 / uint32 / uint64 / double /
- *   string；DEF_FIELD 由成员类型推导，覆盖 bool / 8~64 位整数（含 char）/
- *   double / std::string，但不支持 128 位整数与自定义枚举；
- * - 刻意不做：配置文件覆盖、子命令、环境变量绑定、单位后缀
- *   （配置文件用 YIniSettings / json.h，环境变量用 getenv，避免隐式优先级）。
+ * - DEF_xxx / DEF_FIELD / DEF_ENV_xxx / BIND_ENV 只能在 .cpp 中使用
+ *   （会定义全局变量或静态注册对象），不要放进头文件；
+ * - DEF_xxx / DEF_ENV_xxx 类型仅覆盖 bool / int32 / int64 / uint32 / uint64 /
+ *   double / string；DEF_FIELD / BIND_ENV 由成员类型推导，覆盖 bool /
+ *   8~64 位整数（含 char）/ float / double / std::string，但不支持 128 位
+ *   整数与自定义枚举；
+ * - 刻意不做：配置文件覆盖、子命令、单位后缀（配置文件用 YIniSettings /
+ *   json.h）。环境变量只做显式宏绑定，parseEnv 与 parse 互不隐式调用。
  ************************************************************************/
 #pragma once
 
 #include <cstdint>
+#include <sstream>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -140,6 +158,57 @@ constexpr FieldKind fieldKindOf()
     }
 }
 
+/// 供 BIND_ENV 宏调用的非模板入口（按 addr 挂接已有参数或登记仅 env 参数）
+YY_API bool bindEnvVar( unsigned char type,
+                        void* addr,
+                        const std::string& def,
+                        const char* envName );
+
+/// 生成默认值快照字符串（与 DEF_FIELD 帮助文本中的默认值格式一致）
+template <typename T>
+std::string defaultTextOf( const T& v )
+{
+    std::ostringstream os;
+    if constexpr ( std::is_same_v<T, bool> )
+    {
+        os << ( v ? "true" : "false" );
+    }
+    else if constexpr ( std::is_same_v<T, std::string> )
+    {
+        os << v;
+    }
+    else if constexpr ( std::is_floating_point_v<T> )
+    {
+        os << v;
+    }
+    else
+    {
+        os << static_cast<long long>( v );
+    }
+    return os.str();
+}
+
+/// 静态绑定器：宏展开产生的临时对象，构造时完成一次注册
+template <typename T>
+struct EnvBinder
+{
+    static_assert( fieldKindOf<T>() != kUnknown,
+                   "BIND_ENV: unsupported variable type" );
+    static_assert( std::is_same_v<T, std::string> || sizeof( T ) <= 8,
+                   "BIND_ENV: variable type wider than 8 bytes" );
+
+    EnvBinder( T* addr, const char* envName )
+    {
+        if ( addr != nullptr )
+        {
+            bindEnvVar( static_cast<unsigned char>( fieldKindOf<T>() ),
+                        static_cast<void*>( addr ),
+                        defaultTextOf( *addr ),
+                        envName );
+        }
+    }
+};
+
 }  // namespace detail
 
 /************************************************************************
@@ -167,6 +236,17 @@ public:
                 void* addr,
                 const char* def,
                 const char* help );
+
+    /************************************************************************
+     * @brief   登记一个同时绑定环境变量的启动参数（DEF_ENV_xxx 使用）
+     * @param   envName 环境变量名（可为空，表示不绑定环境变量）
+     ************************************************************************/
+    YRegistrar( const char* name,
+                char type,
+                void* addr,
+                const char* def,
+                const char* help,
+                const char* envName );
 
     ~YRegistrar() = default;
 };
@@ -212,6 +292,23 @@ public:
 YY_API bool parse( int argc,
                    const char* const* argv,
                    std::string* err = nullptr );
+
+/************************************************************************
+ * @brief   解析已绑定的环境变量（只处理声明过环境变量名的参数）
+ * @param   err 失败原因输出（可为 nullptr）
+ * @return  true 解析成功；false 某个已设置的环境变量值类型不匹配
+ * **********************************************************************
+ * @remarks
+ * - 与 parse() 相互独立，库内不隐式调用任何一方：先 parseEnv 再 parse 则
+ *   命令行覆盖环境变量；先 parse 再 parseEnv 则环境变量覆盖命令行；
+ * - 环境变量未设置（unset）时跳过，保留目标变量当前值，不重置默认值；
+ * - 值为空串时：std::string 类型视为显式赋空串，数值/bool 类型按解析失败处理；
+ * - 采用两阶段提交：全部命中的环境变量都解析成功后才统一写入目标变量，
+ *   任一失败则本次 parseEnv 不修改任何目标变量；
+ * - 只影响绑定了环境变量名的变量，不清空也不修改位置参数 args()；
+ * - 同一变量只按地址绑定一个环境变量名（重复 BIND_ENV 以最后一次为准）。
+ ************************************************************************/
+YY_API bool parseEnv( std::string* err = nullptr );
 
 /************************************************************************
  * @brief   生成帮助文本（Usage + 每个参数的名称/类型/默认值/说明）
@@ -288,3 +385,59 @@ YY_API char typeOf( const std::string& name );
                               ::std::vector<::std::string> { __VA_ARGS__ }, \
                               &( member ),                                  \
                               help )
+
+#define YY_FLAG_CONCAT_INNER( a, b ) a##b
+#define YY_FLAG_CONCAT( a, b )       YY_FLAG_CONCAT_INNER( a, b )
+
+/// 给已有变量（普通全局变量、FLG_xxx 或结构体成员）追加环境变量来源
+/// 若变量已通过 DEF_xxx / DEF_FIELD / DEF_ENV_xxx 注册，则直接挂到原条目上；
+/// 否则登记为"仅环境变量"参数（只由 parseEnv 读取，不作为命令行参数）。
+/// 默认值取绑定瞬间变量当前值的快照。
+/// BIND_ENV( g_cfg.port, "APP_PORT" );
+#define BIND_ENV( member, envName )                                          \
+    static ::yy::flag::detail::EnvBinder<decltype( member )> YY_FLAG_CONCAT( \
+        _yy_env_binder_, __LINE__ )( &( member ), ( envName ) )
+
+/************************************************************************
+ * @brief   定义一个全局变量 FLG_<name>（可同时在命令行使用）并绑定环境变量
+ *          用法与 DEF_xxx 对应：DEF_ENV_int32( port, "APP_PORT", 8080, "端口" )
+ * @remarks 不要对同一个 name 重复混用 DEF_xxx 与 DEF_ENV_xxx（会重复定义
+ * FLG_xxx）； 若已用 DEF_xxx 定义，请改用 BIND_ENV( FLG_xxx, "ENV_NAME" )。
+ ************************************************************************/
+#define YY_DEF_ENV_FLAG( ctype, name, envName, def, help, typeChar ) \
+    ctype FLG_##name = def;                                          \
+    static ::yy::flag::YRegistrar _yy_env_flag_reg_##name(           \
+        #name,                                                       \
+        typeChar,                                                    \
+        static_cast<void*>( &FLG_##name ),                           \
+        #def,                                                        \
+        help,                                                        \
+        envName )
+
+/// 布尔开关：DEF_ENV_bool( verbose, "APP_VERBOSE", false, "输出调试日志" )
+#define DEF_ENV_bool( name, envName, def, help ) \
+    YY_DEF_ENV_FLAG( bool, name, envName, def, help, 'b' )
+
+/// 32 位有符号整数
+#define DEF_ENV_int32( name, envName, def, help ) \
+    YY_DEF_ENV_FLAG( std::int32_t, name, envName, def, help, 'i' )
+
+/// 64 位有符号整数
+#define DEF_ENV_int64( name, envName, def, help ) \
+    YY_DEF_ENV_FLAG( std::int64_t, name, envName, def, help, 'I' )
+
+/// 32 位无符号整数
+#define DEF_ENV_uint32( name, envName, def, help ) \
+    YY_DEF_ENV_FLAG( std::uint32_t, name, envName, def, help, 'u' )
+
+/// 64 位无符号整数
+#define DEF_ENV_uint64( name, envName, def, help ) \
+    YY_DEF_ENV_FLAG( std::uint64_t, name, envName, def, help, 'U' )
+
+/// 双精度浮点
+#define DEF_ENV_double( name, envName, def, help ) \
+    YY_DEF_ENV_FLAG( double, name, envName, def, help, 'd' )
+
+/// 字符串
+#define DEF_ENV_string( name, envName, def, help ) \
+    YY_DEF_ENV_FLAG( std::string, name, envName, def, help, 's' )

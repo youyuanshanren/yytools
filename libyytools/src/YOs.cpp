@@ -22,8 +22,8 @@
 #ifdef _WIN32
 // MinGW 的 tlhelp32.h 依赖 windows.h 先行定义 HANDLE/DWORD 等基础类型，
 // 必须先包含 windows.h（MSVC 的 SDK 头自带依赖链无此要求）。
-#include <windows.h>
 #include <tlhelp32.h>
+#include <windows.h>
 #else
 #include <cstdlib>
 #include <dirent.h>
@@ -80,6 +80,57 @@ std::string YOs::envGet( const std::string& name )
 #else
     const char* v = ::getenv( name.c_str() );
     return v != nullptr ? std::string( v ) : std::string();
+#endif
+}
+
+bool YOs::envFind( const std::string& name, std::string* value )
+{
+    if ( name.empty() )
+    {
+        return false;
+    }
+#ifdef _WIN32
+    DWORD size = 1024;
+    for ( int retry = 0; retry < 8; ++retry )
+    {
+        std::vector<char> buf( size, '\0' );
+        ::SetLastError( ERROR_SUCCESS );
+        const DWORD n =
+            ::GetEnvironmentVariableA( name.c_str(), buf.data(), size );
+        if ( n == 0 )
+        {
+            if ( ::GetLastError() == ERROR_ENVVAR_NOT_FOUND )
+            {
+                return false;
+            }
+            if ( value != nullptr )
+            {
+                value->clear();
+            }
+            return true;
+        }
+        if ( n < size )
+        {
+            if ( value != nullptr )
+            {
+                *value = std::string( buf.data(), n );
+            }
+            return true;
+        }
+        size = n + 1;
+    }
+    return false;
+#else
+    const char* v = ::getenv( name.c_str() );
+    if ( v == nullptr )
+    {
+        return false;
+    }
+    if ( value != nullptr )
+    {
+        *value = v;
+    }
+    return true;
 #endif
 }
 

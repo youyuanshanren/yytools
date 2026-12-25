@@ -15,11 +15,11 @@
 #include <string>
 #include <vector>
 
+#include "catch.hpp"
+
 #include "yy/YDateTime.h"
 #include "yy/YFs.h"
 #include "yy/YOs.h"
-
-#include "catch.hpp"
 
 using namespace yy;
 
@@ -410,8 +410,7 @@ TEST_CASE( "fs temp file and dir" )
             REQUIRE( td.ok() );
             inner = td.path();
             REQUIRE( yy::makeDirs( yy::pathJoin( inner, "a", "b" ) ) == true );
-            YFile( yy::pathJoin( inner, "a", "b", "keep" ), 'w' )
-                .write( "k" );
+            YFile( yy::pathJoin( inner, "a", "b", "keep" ), 'w' ).write( "k" );
         }  // 析构 removeTree
         CHECK( yy::exists( inner ) == false );
     }
@@ -447,6 +446,15 @@ TEST_CASE( "os module" )
         CHECK( YOs::envDel( "YY_TEST_ENV" ) == true );
         CHECK( YOs::envGet( "YY_TEST_ENV" ).empty() == true );
         CHECK( YOs::envGet( "" ).empty() == true );
+
+        std::string val;
+        CHECK( YOs::envFind( "YY_TEST_ENV", &val ) == false );
+        CHECK( YOs::envFind( "", &val ) == false );
+        CHECK( YOs::envSet( "YY_TEST_ENV", "long_value" ) == true );
+        CHECK( YOs::envFind( "YY_TEST_ENV", &val ) == true );
+        CHECK( val == "long_value" );
+        CHECK( YOs::envFind( "YY_TEST_ENV", nullptr ) == true );
+        CHECK( YOs::envDel( "YY_TEST_ENV" ) == true );
     }
 
     SECTION( "sleepMs" )

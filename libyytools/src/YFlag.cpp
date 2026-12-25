@@ -21,8 +21,12 @@
 #include <cctype>
 #include <charconv>
 #include <cstdlib>
+#include <functional>
 #include <sstream>
+#include <utility>
 #include <vector>
+
+#include "yy/YOs.h"
 
 namespace yy {
 namespace flag {
@@ -32,16 +36,17 @@ namespace {
 /// 单个参数的注册信息
 struct FlagInfo
 {
-    std::string name;                  ///< 参数名（不含前导 '-'）
+    std::string name;  ///< 参数名（不含前导 '-'，空串表示仅环境变量参数）
     std::vector<std::string> aliases;  ///< 别名列表（不含前导 '-'）
     unsigned char type;                ///< 类型标记：b/i/I/u/U/d/s（DEF_xxx）
                          ///< 或 detail::FieldKind 数值（DEF_FIELD）
                          ///< 用 unsigned char：x86-64 上 char 为
                          ///< signed，kUInt64/kDouble/kString 等
                          ///< 128~131 会溢出被 GCC 丢弃 case 标签
-    void* addr;        ///< 参数变量地址
-    std::string def;   ///< 默认值的字符串形式（帮助文本用，可空）
-    std::string help;  ///< 参数说明
+    void* addr;           ///< 参数变量地址
+    std::string def;      ///< 默认值的字符串形式（帮助文本用，可空）
+    std::string help;     ///< 参数说明
+    std::string envName;  ///< 绑定的环境变量名（空表示不绑定环境变量）
 };
 
 /// 最近一次解析得到的位置参数
@@ -63,14 +68,20 @@ void pushFlag( const std::string& name,
                unsigned char type,
                void* addr,
                const std::string& def,
-               const std::string& help )
+               const std::string& help,
+               const std::string& envName = {} )
 {
-    registry().push_back( FlagInfo { name, {}, type, addr, def, help } );
+    registry().push_back(
+        FlagInfo { name, {}, type, addr, def, help, envName } );
 }
 
-/// 按名字查找注册信息（主名或别名都命中同一条目）
+/// 按名字查找注册信息（主名或别名都命中同一条目；仅 env 条目不参与）
 const FlagInfo* findFlag( const std::string& name )
 {
+    if ( name.empty() )
+    {
+        return nullptr;
+    }
     for ( const auto& flag : registry() )
     {
         if ( flag.name == name )
@@ -205,13 +216,54 @@ bool parseFloat( const std::string& value, float& out )
 
 }  // namespace
 
+bool detail::bindEnvVar( unsigned char type,
+                         void* addr,
+                         const std::string& def,
+                         const char* envName )
+{
+    if ( addr == nullptr || envName == nullptr || envName[ 0 ] == '\0' )
+    {
+        return false;
+    }
+
+    bool found = false;
+    for ( auto& flag : registry() )
+    {
+        if ( flag.addr == addr )
+        {
+            flag.envName = envName;
+            found        = true;
+        }
+    }
+    if ( !found )
+    {
+        pushFlag( "", type, addr, def, "", envName );
+    }
+    return true;
+}
+
 YRegistrar::YRegistrar( const char* name,
                         char type,
                         void* addr,
                         const char* def,
                         const char* help )
+    : YRegistrar( name, type, addr, def, help, nullptr )
 {
-    pushFlag( name ? name : "", type, addr, def ? def : "", help ? help : "" );
+}
+
+YRegistrar::YRegistrar( const char* name,
+                        char type,
+                        void* addr,
+                        const char* def,
+                        const char* help,
+                        const char* envName )
+{
+    pushFlag( name ? name : "",
+              type,
+              addr,
+              def ? def : "",
+              help ? help : "",
+              envName ? envName : "" );
 }
 
 template <typename T>
@@ -294,185 +346,140 @@ char typeOf( const std::string& name )
                : 'v';
 }
 
-bool assign( const FlagInfo& flag, const std::string& value, std::string* err )
+namespace {
+
+/// 解析成功则生成写入动作（先不写目标变量），失败返回 false
+template <typename T, typename Parser>
+bool tryPrepare( const FlagInfo& flag,
+                 const std::string& value,
+                 Parser parser,
+                 std::function<void()>& commit )
+{
+    T v {};
+    if ( !parser( value, v ) )
+    {
+        return false;
+    }
+    void* dst = flag.addr;
+    commit    = [ dst, v ]() { *static_cast<T*>( dst ) = v; };
+    return true;
+}
+
+bool prepareAssign( const FlagInfo& flag,
+                    const std::string& value,
+                    const std::string& label,
+                    std::function<void()>& commit,
+                    std::string* err )
 {
     switch ( flag.type )
     {
         case 'b' :
         case detail::kBool :
-        {
-            bool v = false;
-            if ( parseBool( value, v ) )
+            if ( tryPrepare<bool>( flag, value, parseBool, commit ) )
             {
-                *static_cast<bool*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
         case 'i' :
-        {
-            std::int32_t v = 0;
-            if ( parseInteger( value, v ) )
+        case detail::kInt32 :
+            if ( tryPrepare<std::int32_t>(
+                     flag, value, parseInteger<std::int32_t>, commit ) )
             {
-                *static_cast<std::int32_t*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
         case 'I' :
-        {
-            std::int64_t v = 0;
-            if ( parseInteger( value, v ) )
+        case detail::kInt64 :
+            if ( tryPrepare<std::int64_t>(
+                     flag, value, parseInteger<std::int64_t>, commit ) )
             {
-                *static_cast<std::int64_t*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
         case 'u' :
-        {
-            std::uint32_t v = 0;
-            if ( parseInteger( value, v ) )
+        case detail::kUInt32 :
+            if ( tryPrepare<std::uint32_t>(
+                     flag, value, parseInteger<std::uint32_t>, commit ) )
             {
-                *static_cast<std::uint32_t*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
         case 'U' :
-        {
-            std::uint64_t v = 0;
-            if ( parseInteger( value, v ) )
+        case detail::kUInt64 :
+            if ( tryPrepare<std::uint64_t>(
+                     flag, value, parseInteger<std::uint64_t>, commit ) )
             {
-                *static_cast<std::uint64_t*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
         case 'd' :
-        {
-            double v = 0.0;
-            if ( parseDouble( value, v ) )
+        case detail::kDouble :
+            if ( tryPrepare<double>( flag, value, parseDouble, commit ) )
             {
-                *static_cast<double*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
         case 's' :
         case detail::kString :
-            *static_cast<std::string*>( flag.addr ) = value;
+        {
+            void* dst = flag.addr;
+            commit    = [ dst, value ]()
+            { *static_cast<std::string*>( dst ) = value; };
             return true;
+        }
         case detail::kInt8 :
         {
             int v = 0;
             if ( parseInteger( value, v ) )
             {
-                *static_cast<signed char*>( flag.addr ) =
-                    static_cast<signed char>( v );
+                void* dst = flag.addr;
+                commit    = [ dst, v ]()
+                {
+                    *static_cast<signed char*>( dst ) =
+                        static_cast<signed char>( v );
+                };
                 return true;
             }
             break;
         }
         case detail::kInt16 :
-        {
-            std::int16_t v = 0;
-            if ( parseInteger( value, v ) )
+            if ( tryPrepare<std::int16_t>(
+                     flag, value, parseInteger<std::int16_t>, commit ) )
             {
-                *static_cast<std::int16_t*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
-        case detail::kInt32 :
-        {
-            std::int32_t v = 0;
-            if ( parseInteger( value, v ) )
-            {
-                *static_cast<std::int32_t*>( flag.addr ) = v;
-                return true;
-            }
-            break;
-        }
-        case detail::kInt64 :
-        {
-            std::int64_t v = 0;
-            if ( parseInteger( value, v ) )
-            {
-                *static_cast<std::int64_t*>( flag.addr ) = v;
-                return true;
-            }
-            break;
-        }
         case detail::kUInt8 :
-        {
-            std::uint8_t v = 0;
-            if ( parseInteger( value, v ) )
+            if ( tryPrepare<std::uint8_t>(
+                     flag, value, parseInteger<std::uint8_t>, commit ) )
             {
-                *static_cast<std::uint8_t*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
         case detail::kUInt16 :
-        {
-            std::uint16_t v = 0;
-            if ( parseInteger( value, v ) )
+            if ( tryPrepare<std::uint16_t>(
+                     flag, value, parseInteger<std::uint16_t>, commit ) )
             {
-                *static_cast<std::uint16_t*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
-        case detail::kUInt32 :
-        {
-            std::uint32_t v = 0;
-            if ( parseInteger( value, v ) )
-            {
-                *static_cast<std::uint32_t*>( flag.addr ) = v;
-                return true;
-            }
-            break;
-        }
-        case detail::kUInt64 :
-        {
-            std::uint64_t v = 0;
-            if ( parseInteger( value, v ) )
-            {
-                *static_cast<std::uint64_t*>( flag.addr ) = v;
-                return true;
-            }
-            break;
-        }
-        case detail::kDouble :
-        {
-            double v = 0.0;
-            if ( parseDouble( value, v ) )
-            {
-                *static_cast<double*>( flag.addr ) = v;
-                return true;
-            }
-            break;
-        }
         case detail::kFloat :
-        {
-            float v = 0.0f;
-            if ( parseFloat( value, v ) )
+            if ( tryPrepare<float>( flag, value, parseFloat, commit ) )
             {
-                *static_cast<float*>( flag.addr ) = v;
                 return true;
             }
             break;
-        }
         default :
             break;
     }
 
     setError( err,
-              "invalid value for --" + flag.name + ": '" + value + "' (expect "
+              "invalid value for " + label + ": '" + value + "' (expect "
                   + typeName( flag.type ) + ")" );
     return false;
 }
+
+}  // namespace
 
 bool parse( int argc, const char* const* argv, std::string* err )
 {
@@ -504,6 +511,10 @@ bool parse( int argc, const char* const* argv, std::string* err )
     std::vector<void*> assigned;
     for ( const auto& flag : registry() )
     {
+        if ( flag.name.empty() )
+        {
+            continue;  // 仅绑定环境变量的参数不接受命令行赋值
+        }
         if ( std::find( assigned.begin(), assigned.end(), flag.addr )
              != assigned.end() )
         {
@@ -532,14 +543,66 @@ bool parse( int argc, const char* const* argv, std::string* err )
         {
             continue;
         }
-        if ( !assign( flag, *value, err ) )
+        std::function<void()> commit;
+        if ( !prepareAssign( flag, *value, "--" + flag.name, commit, err ) )
         {
             return false;
         }
+        commit();
         assigned.push_back( flag.addr );
     }
 
     argList() = parser.args();
+    return true;
+}
+
+bool parseEnv( std::string* err )
+{
+    if ( err != nullptr )
+    {
+        err->clear();
+    }
+
+    std::vector<std::function<void()>> commits;
+    std::vector<void*> applied;
+
+    for ( const auto& flag : registry() )
+    {
+        if ( flag.envName.empty() || flag.addr == nullptr )
+        {
+            continue;
+        }
+        if ( std::find( applied.begin(), applied.end(), flag.addr )
+             != applied.end() )
+        {
+            continue;
+        }
+
+        std::string value;
+        if ( !YOs::envFind( flag.envName, &value ) )
+        {
+            continue;  // 未设置的环境变量跳过，保留变量当前值
+        }
+
+        std::string label = "env " + flag.envName;
+        if ( !flag.name.empty() )
+        {
+            label += " (bound to --" + flag.name + ")";
+        }
+
+        std::function<void()> commit;
+        if ( !prepareAssign( flag, value, label, commit, err ) )
+        {
+            return false;  // 任一失败则不提交本次已解析的任何修改
+        }
+        commits.push_back( std::move( commit ) );
+        applied.push_back( flag.addr );
+    }
+
+    for ( const auto& commit : commits )
+    {
+        commit();
+    }
     return true;
 }
 
@@ -551,20 +614,26 @@ std::string helpText()
 
     // 按主参数名去重（别名不单独占一行），同名参数取注册顺序靠前的条目
     std::vector<const FlagInfo*> flags;
-    std::vector<std::string> seen;
+    std::vector<const void*> seenAddr;
     for ( const auto& flag : registry() )
     {
-        if ( std::find( seen.begin(), seen.end(), flag.name ) != seen.end() )
+        if ( std::find( seenAddr.begin(), seenAddr.end(), flag.addr )
+             != seenAddr.end() )
         {
             continue;
         }
-        seen.push_back( flag.name );
+        seenAddr.push_back( flag.addr );
         flags.push_back( &flag );
     }
-    std::sort( flags.begin(),
-               flags.end(),
-               []( const FlagInfo* a, const FlagInfo* b )
-               { return a->name < b->name; } );
+    std::sort(
+        flags.begin(),
+        flags.end(),
+        []( const FlagInfo* a, const FlagInfo* b )
+        {
+            const std::string& ka = a->name.empty() ? a->envName : a->name;
+            const std::string& kb = b->name.empty() ? b->envName : b->name;
+            return ka < kb;
+        } );
 
     std::ostringstream os;
     os << "Usage: " << exe << " [options] [args]\n";
@@ -575,14 +644,28 @@ std::string helpText()
     for ( const auto* flag : flags )
     {
         // 主名 + 别名（coost 风格：-port,-p；-- 等价写法不重复展示）
-        os << "  -" << flag->name;
-        for ( const auto& alias : flag->aliases )
+        if ( !flag->name.empty() )
         {
-            os << ",-" << alias;
+            os << "  -" << flag->name;
+            for ( const auto& alias : flag->aliases )
+            {
+                os << ",-" << alias;
+            }
         }
-        os << "  [" << typeName( flag->type ) << ", default=" << flag->def
-           << "]\n"
-           << "      " << flag->help << "\n";
+        else
+        {
+            os << "  [env-only]";
+        }
+        os << "  [" << typeName( flag->type ) << ", default=" << flag->def;
+        if ( !flag->envName.empty() )
+        {
+            os << ", env=" << flag->envName;
+        }
+        os << "]\n";
+        if ( !flag->help.empty() )
+        {
+            os << "      " << flag->help << "\n";
+        }
     }
     return os.str();
 }
