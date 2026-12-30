@@ -222,6 +222,18 @@ target_compile_definitions(yytools PRIVATE
 # standalone/ 下的独立单文件头保留各自原有的多标准兼容逻辑。
 target_compile_features(yytools PUBLIC cxx_std_17)
 
+# ---- 版本与构建信息：git 短码 + __DATE__/__TIME__，每次构建刷新 ----
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/YyBuildInfo.cmake)
+yy_add_build_info(yytools
+    SOURCE_DIR  ${CMAKE_CURRENT_SOURCE_DIR}/..
+    HEADER      yy/YVersion.h
+    GEN_FILE    yytools_build_info.cpp
+    LABEL       yytools
+    NAMESPACE   yy
+    VERSION     ${PROJECT_VERSION}
+    LOG_HEADER  yy/YDebugLog.h
+    LOG_MACRO   yyInfo)
+
 # 未使用函数剔除：库自身按函数/数据分 section；--gc-sections 通过 INTERFACE
 # 传给所有链接本库的目标（xms_service / xms_vlm 等），调用方无需额外配置。
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE)

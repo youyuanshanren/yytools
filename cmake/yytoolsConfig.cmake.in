@@ -10,7 +10,9 @@
 
 include(CMakeFindDependencyMacro)
 
-# UNIX 非 Android/QNX 平台导出目标携带 pthread/rt 链接依赖
+# 统一策略（yy* 系工程包配置一致）：无条件声明 Threads 依赖。
+# FindThreads 在所有目标平台均成功：Linux/macOS 链 pthread；Android(bionic)
+# 与 QNX 的 pthread 内置于 libc；Windows 走系统线程、无需线程库。
 find_dependency(Threads)
 
 include("${CMAKE_CURRENT_LIST_DIR}/yytoolsTargets.cmake")

@@ -166,7 +166,7 @@ echo "[pkg] 生成 MANIFEST.txt ..."
     echo "# 构建配置（各平台均为 Release，shared + static 双模式）："
     echo "#   linux-x64      build-pkg/linux-x64/{shared,static}"
     echo "#   android-arm64  build-pkg/android-arm64/{shared,static}  NDK arm64-v8a $ANDROID_PLATFORM"
-    echo "#   qnx-aarch64    build-pkg/qnx-aarch64/{shared,static}   qcc gcc_ntoaarch64le_gpp（-include qnx_gpp_fix.h）"
+    echo "#   qnx-aarch64    build-pkg/qnx-aarch64/{shared,static}   qcc gcc_ntoaarch64le（LLVM libc++，std::__1；保留 -include qnx_gpp_fix.h 兼容前缀）"
     echo
     echo "# 产物校验（sha256）："
     (cd "$_DIST_DIR" && find lib -type f | sort | xargs sha256sum)
