@@ -42,6 +42,11 @@ if(QNX OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
     set(CMAKE_CXX_EXTENSIONS ON)
 endif()
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/YyBuildEnv.cmake")
+yy_print_build_env(
+    PREFIX "[yytools]"
+    VARS   YYTOOLS_BUILD_SHARED BUILD_DEMO BUILD_TESTS BUILD_BENCH)
+
 add_subdirectory(libyytools)
 
 if(YYTOOLS_BUILD_DOC)
