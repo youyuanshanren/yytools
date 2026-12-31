@@ -2,7 +2,7 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   yy::YTomlSettings 单测：读写、类型、语法错误带行号、save/load 往返
+ * @brief   YToml.h 单测：直接使用 toml++ 解析、取值、错误行号、序列化往返
  * @file    test_toml_settings.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
  * @version 0.0.1
@@ -12,54 +12,18 @@
  ************************************************************************/
 
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 
 #include "yy/YFs.h"
-#include "yy/YTomlSettings.h"
+#include "yy/YToml.h"
 
 #include "catch.hpp"
 
 using namespace yy;
 
-TEST_CASE( "toml settings basic test" )
-{
-    YTomlSettings s;
-
-    // 类型化写入
-    s.setString( "network.addr", "0.0.0.0" );
-    s.setInt( "network.port", 8080 );
-    s.setBool( "network.tls", true );
-    s.setDouble( "ratio", 0.75 );
-    s.setString( "top_level", "root value" );
-
-    CHECK( s.getString( "network.addr" ) == "0.0.0.0" );
-    CHECK( s.getInt( "network.port" ) == 8080 );
-    CHECK( s.getBool( "network.tls" ) == true );
-    CHECK( s.getDouble( "ratio" ) == 0.75 );
-    CHECK( s.getString( "top_level" ) == "root value" );
-
-    // 默认值
-    CHECK( s.getInt( "nope", -1 ) == -1 );
-    CHECK( s.getString( "nope", "x" ) == "x" );
-    CHECK_FALSE( s.getBool( "nope", false ) );
-
-    // contains / remove
-    CHECK( s.contains( "network.port" ) );
-    REQUIRE( s.remove_key( "network.port" ) );
-    CHECK_FALSE( s.contains( "network.port" ) );
-    // 删空节后再取该节其他键
-    CHECK( s.getString( "network.addr" ) == "0.0.0.0" );
-    REQUIRE( s.remove_key( "network.addr" ) );
-    REQUIRE( s.remove_key( "network.tls" ) );
-    // network 节已空被自动移除
-    CHECK_FALSE( s.contains( "network.addr" ) );
-
-    // 非法键（"section." 结尾）被忽略
-    s.setInt( "bad.", 1 );
-    CHECK_FALSE( s.contains( "bad." ) );
-}
-
-TEST_CASE( "toml settings parse test" )
+TEST_CASE( "toml parse and access" )
 {
     const std::string text = R"toml(
 # 注释
@@ -72,65 +36,59 @@ enabled = false
 ratio = 0.5
 )toml";
 
-    // 用 RAII 临时目录隔离
-    yy::YTempDir dir( "", "yy_toml_test_" );
-    REQUIRE_FALSE( dir.path().empty() );
-    const std::string path = dir.path() + "/test.toml";
-    {
-        FILE* f = std::fopen( path.c_str(), "w" );
-        REQUIRE( f != nullptr );
-        std::fwrite( text.data(), 1, text.size(), f );
-        std::fclose( f );
-    }
+    toml::parse_result result = toml::parse( text );
+    REQUIRE_FALSE( result.failed() );
+    TomlTable tbl = std::move( result ).table();
 
-    YTomlSettings s( path );
-    CHECK( s.path() == path );
-    CHECK( s.getInt( "top" ) == 123 );
-    CHECK( s.getString( "network.addr" ) == "127.0.0.1" );
-    CHECK( s.getInt( "network.port" ) == 9000 );
-    CHECK_FALSE( s.getBool( "network.enabled" ) );
-    CHECK( s.getDouble( "network.ratio" ) == 0.5 );
+    CHECK( tbl[ "top" ].value<int64_t>() == 123 );
+    CHECK( tbl[ "network" ][ "addr" ].value<std::string>() == "127.0.0.1" );
+    CHECK( tbl[ "network" ][ "port" ].value<int64_t>() == 9000 );
+    CHECK_FALSE( tbl[ "network" ][ "enabled" ].value_or<bool>( true ) );
+    CHECK( tbl[ "network" ][ "ratio" ].value<double>() == 0.5 );
 
-    // 语法错误：err 必须带行号
-    const std::string bad_path = dir.path() + "/bad.toml";
-    {
-        FILE* f = std::fopen( bad_path.c_str(), "w" );
-        REQUIRE( f != nullptr );
-        // 第 2 行缺 '='
-        std::fprintf( f, "a = 1\nbad line here\nc = 3\n" );
-        std::fclose( f );
-    }
-    std::string err;
-    YTomlSettings s2;
-    REQUIRE_FALSE( s2.load( bad_path, &err ) );
-    CHECK_FALSE( err.empty() );
-    CHECK( err.find( "line" ) != std::string::npos );
-
-    // 文件不存在
-    YTomlSettings s3;
-    REQUIRE_FALSE( s3.load( dir.path() + "/nope.toml", &err ) );
-    CHECK_FALSE( err.empty() );
+    tbl[ "network" ].as_table()->erase( "port" );
+    CHECK_FALSE( tbl[ "network" ][ "port" ].node() );
 }
 
-TEST_CASE( "toml settings save load roundtrip" )
+TEST_CASE( "toml parse error carries line" )
+{
+    toml::parse_result result = toml::parse( "a = 1\nbad line here\nc = 3\n" );
+    REQUIRE( result.failed() );
+    CHECK( result.error().source().begin.line == 2 );
+    CHECK_FALSE( result.error().description().empty() );
+}
+
+TEST_CASE( "toml save load roundtrip" )
 {
     yy::YTempDir dir( "", "yy_toml_save_" );
     const std::string path = dir.path() + "/save.toml";
+
+    TomlTable tbl;
+    TomlTable user;
+    user.insert_or_assign( "name", "wang" );
+    user.insert_or_assign( "age", int64_t( 42 ) );
+    user.insert_or_assign( "admin", true );
+    user.insert_or_assign( "score", 99.5 );
+    tbl.insert_or_assign( "user", std::move( user ) );
+
+    std::ostringstream oss;
+    oss << tbl;
     {
-        // 构造时即绑定 path（与 YIniSettings 语义一致）
-        YTomlSettings s( path );
-        s.setString( "user.name", "wang" );
-        s.setInt( "user.age", 42 );
-        s.setBool( "user.admin", true );
-        s.setDouble( "user.score", 99.5 );
-        std::string err;
-        REQUIRE( s.save( &err ) );
+        std::ofstream out( path );
+        REQUIRE( out.good() );
+        out << oss.str();
     }
-    YTomlSettings s;
-    std::string err;
-    REQUIRE( s.load( path, &err ) );
-    CHECK( s.getString( "user.name" ) == "wang" );
-    CHECK( s.getInt( "user.age" ) == 42 );
-    CHECK( s.getBool( "user.admin" ) == true );
-    CHECK( s.getDouble( "user.score" ) == 99.5 );
+
+    std::ifstream in( path );
+    REQUIRE( in.good() );
+    std::ostringstream loaded;
+    loaded << in.rdbuf();
+    toml::parse_result result = toml::parse( loaded.str() );
+    REQUIRE_FALSE( result.failed() );
+    TomlTable tbl2 = std::move( result ).table();
+
+    CHECK( tbl2[ "user" ][ "name" ].value<std::string>() == "wang" );
+    CHECK( tbl2[ "user" ][ "age" ].value<int64_t>() == 42 );
+    CHECK( tbl2[ "user" ][ "admin" ].value<bool>() == true );
+    CHECK( tbl2[ "user" ][ "score" ].value<double>() == 99.5 );
 }

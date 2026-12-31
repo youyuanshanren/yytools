@@ -7,7 +7,7 @@ yytools 是跨平台 C++ 基础工具库（字符串/编码/日志/线程池/共
 
 ```
 3rd/yytools/
-├── include/yy/            工具库头文件（与库版本一致，见 MANIFEST.txt）
+├── include/yy/            工具库头文件（与库版本一致，见 MANIFEST.txt；含 yy/3rd 第三方头与许可）
 ├── lib/
 │   ├── linux-x64/         libyytools.a + libyytools.so
 │   ├── android-arm64/     libyytools.a + libyytools.so

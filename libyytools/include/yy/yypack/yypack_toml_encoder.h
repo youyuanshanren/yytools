@@ -10,7 +10,7 @@
  * **********************************************************************
  * @remarks
  * - 底层构造 toml::table 节点树，再经 toml++ 的 operator<< 序列化为
- *   TOML 文本；注释与原始格式会丢失（与 YTomlSettings::save 一致，
+ *   TOML 文本；注释与原始格式会丢失（与 toml++ 默认序列化一致，
  *   这是 toml++ 序列化的固有行为）；
  * - 通过 YYEncoder<TomlWriter> 驱动通用编码逻辑（OE/EN 由 YYEncoder
  *   判定）；TOML 无 null 类型，support_net = false，空值字段按
@@ -38,7 +38,7 @@
 #include "yypack_numeric.h"
 #include "yypack_traits.h"
 
-#include "tomlpp/toml.hpp"
+#include "yy/3rd/tomlplusplus/tomlpp/toml.hpp"
 
 namespace yypack {
 

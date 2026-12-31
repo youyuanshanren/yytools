@@ -14,7 +14,7 @@
 
 - **跨平台**：同一套 API，Windows 与 Linux/Android 自动切换底层实现（共享内存、FIFO、线程 ID、进程路径、文件监听等）。
 - **C++17 基线**：全工程统一 C++17（QNX 7.1 libc++8 / Android NDK / MSVC 均可编译）；主目录新增的 `yypack_*` 头全部为纯 C++17 实现，`standalone/` 下保存可独立拷贝使用的多标准兼容单文件头。
-- **第三方依赖仅 4 个**：nlohmann/json（MIT，单头文件，内置）+ toml++（MIT，单头文件，`third_party/tomlplusplus/`，`toml_settings.h` 非抛式适配）+ pugixml（MIT，一 h 一 cpp，实现体经 `src/xml_impl.cpp` 唯一编译进库）+ xpack（Apache-2.0，单头文件，移植改名为 `yypack/`）；加密（AES）、哈希、CSV、缓存、限流等全部自研实现。
+- **第三方依赖仅 4 个**：nlohmann/json（MIT，单头文件，内置）+ toml++（MIT，单头文件，`libyytools/include/yy/3rd/tomlplusplus/`，`toml_settings.h` 非抛式适配）+ pugixml（MIT，一 h 一 cpp，实现体经 `src/xml_impl.cpp` 唯一编译进库）+ xpack（Apache-2.0，单头文件，移植改名为 `yypack/`）；加密（AES）、哈希、CSV、缓存、限流等全部自研实现。
 - **不依赖 std::filesystem**：文件系统能力基于 POSIX / WinAPI 原生 API 实现，以兼容 QNX libc++8。
 - **Pimpl 风格**：头文件稳定、二进制兼容；对外接口与实现解耦。
 - **异步日志 + 文件轮转**：独立的日志线程，支持按大小/日期/序号轮转，支持控制台彩色输出。
@@ -119,7 +119,7 @@ yytools/
 │   │   ├── YSync.h             # 读写锁 YReadWriteLock / 计数信号量 YSemaphore
 │   │   ├── YSysInfo.h          # 内存信息 / 磁盘空间 / 标准路径定位 / 平台标识 YSysInfo
 │   │   ├── YTaskThreadPool.h   # 任务线程池（固定大小，有界队列 + 饱和策略 + 统计）
-│   │   ├── YTomlSettings.h     # TOML 配置读写（toml++ 非抛式适配，接口对齐 IniSettings）
+│   │   ├── YToml.h             # TOML 支持入口（直接透出 toml++，TOML_EXCEPTIONS=0）
 │   │   ├── YDynamicThreadPool.h # 动态线程池（core/max + 空闲回收）
 │   │   ├── YTimer.h            # 队列定时器（单次 / 周期）
 │   │   ├── YTree.h             # 多叉树（迭代器遍历）
@@ -128,6 +128,18 @@ yytools/
 │   │   ├── YUuid.h             # UUID v4 生成
 │   │   ├── YVersion.h          # 版本号比较
 │   │   └── YXml.h              # pugixml 适配层（非抛式解析 + 点路径取值 + 序列化）
+│   │   ├── 3rd/                # 第三方头与许可声明（随 include/yy 一起安装/拷贝）
+│   │   │   ├── nlohmann/       # nlohmann/json（MIT）
+│   │   │   │   ├── LICENSE.MIT
+│   │   │   │   └── nlohmann/json.hpp
+│   │   │   ├── tomlplusplus/   # toml++（MIT，v3.4.0）
+│   │   │   │   ├── LICENSE
+│   │   │   │   └── tomlpp/toml.hpp
+│   │   │   ├── pugixml/        # pugixml（MIT，v1.16）
+│   │   │   │   ├── LICENSE.md
+│   │   │   │   └── pugixml.hpp / pugiconfig.hpp / pugixml.cpp
+│   │   │   └── xpack/          # xpack（Apache-2.0）：仅许可文本，源码已移植入 include/yy/yypack/
+│   │   │       └── LICENSE
 │   │
 │   ├── src/                    # 库实现（全部 .cpp + 内部私有 .h）
 │   │   ├── YAes.cpp
@@ -170,24 +182,10 @@ yytools/
 │   │   ├── YTaskThreadPool.cpp
 │   │   ├── YThread.cpp
 │   │   ├── YTimer.cpp
-│   │   ├── YTomlSettings.cpp
 │   │   ├── YUrl.cpp
 │   │   ├── YVersion.cpp
 │   │   └── xml_impl.cpp                # pugixml 实现体唯一编译单元
 │   └── platform/qnx/qnx_gpp_fix.h     # QNX <yvals.h> _C2 宏冲突修复
-│
-├── third_party/                # 第三方源码与许可声明
-│   ├── nlohmann/               # nlohmann/json（MIT）
-│   │   ├── LICENSE.MIT
-│   │   └── nlohmann/json.hpp
-│   ├── tomlplusplus/           # toml++（MIT，v3.4.0）
-│   │   ├── LICENSE
-│   │   └── tomlpp/toml.hpp
-│   ├── pugixml/                # pugixml（MIT，v1.16）
-│   │   ├── LICENSE.md
-│   │   ├── pugixml.hpp / pugiconfig.hpp / pugixml.cpp
-│   └── xpack/                  # xpack（Apache-2.0）：仅许可文本，源码已移植入 include/yy/yypack/
-│       └── LICENSE
 │
 ├── catch_test/                 # 单元测试（Catch2，单头文件，编译较慢）
 │   ├── catch/catch.hpp         # Catch2 单头文件
@@ -1405,10 +1403,10 @@ Copyright (c) 2023, Wang Yongliang (youyuanshanren@163.com)
 
 | 组件          | 版本    | 许可证     | 位置                                                                                            | 用途                                                                   |
 | ------------- | ------- | ---------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| nlohmann/json | v3.11.3 | MIT        | `third_party/nlohmann/nlohmann/json.hpp`（许可证全文见 `third_party/nlohmann/LICENSE.MIT`） | JSON 解析/生成，`include/yy/YJson.h` 为其非抛式适配层；CBOR 编解码见 `include/yy/YCbor.h` |
-| toml++        | v3.4.0  | MIT        | `third_party/tomlplusplus/tomlpp/toml.hpp`（许可证全文见 `third_party/tomlplusplus/LICENSE`） | TOML 配置解析/序列化，`include/yy/YTomlSettings.h` 为其非抛式适配层（`TOML_EXCEPTIONS=0`） |
-| pugixml       | v1.16   | MIT        | `third_party/pugixml/`（pugixml.hpp / pugiconfig.hpp / pugixml.cpp，许可证全文见 `third_party/pugixml/LICENSE.md`） | XML 解析/序列化，`include/yy/YXml.h` 适配层；实现体经 `src/xml_impl.cpp` 唯一编译进库（`PUGIXML_NO_EXCEPTIONS`） |
-| xpack         | v1.0.6  | Apache-2.0 | `include/yy/yypack/`（许可证全文见 `third_party/xpack/LICENSE`）                            | JSON 编解码内核移植改名为 `yypack/`：宏展开、FLAG/别名、编解码器模板 |
+| nlohmann/json | v3.11.3 | MIT        | `libyytools/include/yy/3rd/nlohmann/nlohmann/json.hpp`（许可证全文见 `libyytools/include/yy/3rd/nlohmann/LICENSE.MIT`） | JSON 解析/生成，`include/yy/YJson.h` 为其非抛式适配层；CBOR 编解码见 `include/yy/YCbor.h` |
+| toml++        | v3.4.0  | MIT        | `libyytools/include/yy/3rd/tomlplusplus/tomlpp/toml.hpp`（许可证全文见 `libyytools/include/yy/3rd/tomlplusplus/LICENSE`） | TOML 解析/序列化，`include/yy/YToml.h` 直接透出 toml++ 原生接口（`TOML_EXCEPTIONS=0` 非抛式） |
+| pugixml       | v1.16   | MIT        | `libyytools/include/yy/3rd/pugixml/`（pugixml.hpp / pugiconfig.hpp / pugixml.cpp，许可证全文见 `libyytools/include/yy/3rd/pugixml/LICENSE.md`） | XML 解析/序列化，`include/yy/YXml.h` 适配层；实现体经 `src/xml_impl.cpp` 唯一编译进库（`PUGIXML_NO_EXCEPTIONS`） |
+| xpack         | v1.0.6  | Apache-2.0 | `include/yy/yypack/`（许可证全文见 `libyytools/include/yy/3rd/xpack/LICENSE`）                            | JSON 编解码内核移植改名为 `yypack/`：宏展开、FLAG/别名、编解码器模板 |
 
 nlohmann/json 版权声明：
 

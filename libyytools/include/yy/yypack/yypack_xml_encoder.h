@@ -11,8 +11,8 @@
  * @remarks
  * - 移植自 xpack（https://github.com/xyz347/xpack）的 xml_encoder.h，
  *   按 Apache License 2.0 使用（原始版权与许可声明见
- *   third_party/xpack/LICENSE）；后端由 rapidxml + 自写序列化改为
- *   pugixml（third_party/pugixml v1.16，MIT），实现体经
+ *   libyytools/include/yy/3rd/xpack/LICENSE）；后端由 rapidxml + 自写序列化改为
+ *   pugixml（libyytools/include/yy/3rd/pugixml v1.16，MIT），实现体经
  *   libyytools/src/xml_impl.cpp 编入 yytools；
  * - 通过 YYEncoder<XmlWriter> 驱动通用编码逻辑（与 JsonWriter 对称），
  *   无需改动 YY_PACK_JSON 宏：宏生成的 __yy_pack_encode_out 本就是

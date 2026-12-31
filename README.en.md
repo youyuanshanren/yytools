@@ -109,6 +109,12 @@ yytools/
 │   │   ├── url.h               # URL parsing and encoding
 │   │   ├── uuid.h              # UUID v4 generation
 │   │   └── version.h           # Version comparison
+│   │   ├── 3rd/                # Third-party headers and license notices (installed/copied with include/yy)
+│   │   │   ├── nlohmann/       # nlohmann/json (MIT)
+│   │   │   │   ├── LICENSE.MIT
+│   │   │   │   └── nlohmann/json.hpp
+│   │   │   └── xpack/          # xpack (Apache-2.0): license text only, source ported into include/yy/yypack/
+│   │   │       └── LICENSE
 │   │
 │   ├── src/                    # Library implementation (all .cpp + internal private .h)
 │   │   ├── aes.cpp
@@ -150,13 +156,6 @@ yytools/
 │   │   ├── url.cpp
 │   │   └── version.cpp
 │   └── platform/qnx/qnx_gpp_fix.h     # QNX <yvals.h> _C2 macro conflict fix
-│
-├── third_party/                # Third-party sources and license notices
-│   ├── nlohmann/               # nlohmann/json (MIT)
-│   │   ├── LICENSE.MIT
-│   │   └── nlohmann/json.hpp
-│   └── xpack/                  # xpack (Apache-2.0): license text only, source ported into include/yy/yypack/
-│       └── LICENSE
 │
 ├── catch_test/                 # Unit tests (Catch2, single header, slow compile)
 │   ├── catch/catch.hpp         # Catch2 single header
@@ -1169,8 +1168,8 @@ This library bundles the following third-party code; license statements:
 
 | Component | Version | License | Location | Purpose |
 |---|---|---|---|---|
-| nlohmann/json | v3.11.3 | MIT | `third_party/nlohmann/nlohmann/json.hpp` (full license text in `third_party/nlohmann/LICENSE.MIT`) | JSON parsing/generation; `include/yy/json.h` is its non-throwing adapter layer |
-| xpack | v1.0.6 | Apache-2.0 | `include/yy/yypack/` (full license text in `third_party/xpack/LICENSE`) | JSON codec core ported and renamed to `yypack/`: macro expansion, FLAG/alias, encoder/decoder templates |
+| nlohmann/json | v3.11.3 | MIT | `libyytools/include/yy/3rd/nlohmann/nlohmann/json.hpp` (full license text in `libyytools/include/yy/3rd/nlohmann/LICENSE.MIT`) | JSON parsing/generation; `include/yy/json.h` is its non-throwing adapter layer |
+| xpack | v1.0.6 | Apache-2.0 | `include/yy/yypack/` (full license text in `libyytools/include/yy/3rd/xpack/LICENSE`) | JSON codec core ported and renamed to `yypack/`: macro expansion, FLAG/alias, encoder/decoder templates |
 
 nlohmann/json copyright notice:
 

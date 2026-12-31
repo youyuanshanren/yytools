@@ -10,7 +10,7 @@
  * **********************************************************************
  * @remarks
  * - 底层复用 nlohmann/json v3.11.3 内置的 `to_cbor()` / `from_cbor()`
- *   （third_party/nlohmann/），本头只做"异常 -> bool+err"封装，
+ *   （libyytools/include/yy/3rd/nlohmann/），本头只做"异常 -> bool+err"封装，
  *   不自研 CborItem 树。
  * - 与 Python `cbor2` 可互通（同一 RFC 8949 子集）。
  * - **JSON 载体下的精度策略（明确写出）**：

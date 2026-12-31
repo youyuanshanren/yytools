@@ -16,7 +16,7 @@
 #   实现源文件 = libyytools/src/*.cpp（含 crash_exit.h 等内部私有头不计）
 #   demo       = demo/demo_*.cpp
 #   Catch2 单测 = catch_test/test_*.cpp
-#   第三方依赖 = third_party/ 下的顶层目录（每个目录算 1 个）
+#   第三方依赖 = libyytools/include/yy/3rd/ 下的顶层目录（每个目录算 1 个）
 # =============================================================================
 set -euo pipefail
 
@@ -42,7 +42,7 @@ _count_public=$((_count_top_headers + _count_yypack_headers + _count_standalone_
 _count_src=$(find "$_PROJ_DIR/libyytools/src" -maxdepth 1 -name "*.cpp" | wc -l)
 _count_demo=$(find "$_PROJ_DIR/demo" -maxdepth 1 -name "demo_*.cpp" | wc -l)
 _count_test=$(find "$_PROJ_DIR/catch_test" -maxdepth 1 -name "test_*.cpp" | wc -l)
-_count_vendor=$(find "$_PROJ_DIR/third_party" -maxdepth 1 -mindepth 1 -type d | wc -l)
+_count_vendor=$(find "$_PROJ_DIR/libyytools/include/yy/3rd" -maxdepth 1 -mindepth 1 -type d | wc -l)
 
 # ---- 文档当前值（抓规模统计表各行）----
 doc_val() {

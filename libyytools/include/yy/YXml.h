@@ -9,9 +9,9 @@
  * @date    2026-12-22
  * **********************************************************************
  * @remarks
- * third_party/pugixml 为 pugixml v1.16 官方源码（pugixml.hpp /
+ * libyytools/include/yy/3rd/pugixml 为 pugixml v1.16 官方源码（pugixml.hpp /
  * pugiconfig.hpp 声明 + pugixml.cpp 实现，MIT 许可证，详见
- * third_party/pugixml/LICENSE.md），版权归 Arseny Kapoulkine 所有。
+ * libyytools/include/yy/3rd/pugixml/LICENSE.md），版权归 Arseny Kapoulkine 所有。
  * 实现体 pugixml.cpp 编入 yytools 库（src/xml_impl.cpp 内部 include），
  * 调用方只包含本适配头，避免每个 TU 重复编译 36 万行实现。
  * 本适配层将 pugixml 的错误路径（parse_result 状态码）封装为返回
@@ -24,12 +24,12 @@
 #include <string>
 #include <utility>
 
-#include "pugixml.hpp"
+#include "yy/3rd/pugixml/pugixml.hpp"
 
 namespace yy {
 
 // pugixml DOM 类型直接透出别名：调用方需要遍历树、建树、写文件等
-// 完整能力，无法像 YTomlSettings 那样把树藏进 .cpp。与
+// 完整能力，与 TomlTable 直接透出 toml::table 的做法一致。
 // yy::json = nlohmann::json 的做法一致。
 using XmlDocument  = pugi::xml_document;
 using XmlNode      = pugi::xml_node;
@@ -296,7 +296,7 @@ inline bool xmlGetDouble( const XmlDocument& doc,
  * @return  bool 取值成功返回 true
  * **********************************************************************
  * @remarks
- * 文本语义与 YIniSettings/YTomlSettings 对齐：true/1/yes/on/y/t
+ * 文本语义与 YIniSettings 对齐：true/1/yes/on/y/t
  * （不分大小写）为真，其余为假
  ************************************************************************/
 inline bool xmlGetBool( const XmlDocument& doc,

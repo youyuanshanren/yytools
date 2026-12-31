@@ -11,8 +11,8 @@
  * @remarks
  * - 移植自 xpack（https://github.com/xyz347/xpack）的 xml_decoder.h，
  *   按 Apache License 2.0 使用（原始版权与许可声明见
- *   third_party/xpack/LICENSE）；解析后端由 rapidxml 改为 pugixml
- *   （third_party/pugixml v1.16，MIT），实现体经
+ *   libyytools/include/yy/3rd/xpack/LICENSE）；解析后端由 rapidxml 改为 pugixml
+ *   （libyytools/include/yy/3rd/pugixml v1.16，MIT），实现体经
  *   libyytools/src/xml_impl.cpp 编入 yytools；
  * - XmlNode 持有 pugi::xml_node（可附属性命中），实现 YYDecoder<Node>
  *   所需接口，与 JsonNode 对称；

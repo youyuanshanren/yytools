@@ -15,7 +15,7 @@
         pip install clang-format cmake-format
     - C/C++ 格式配置固定使用 tools/.clang-format（--style=file:<路径> 显式指定）；
       CMake 格式配置固定使用 tools/cmake-format.json。
-    - 排除第三方库（third_party）与构建产物目录。
+    - 排除第三方库（include/yy/3rd）与构建产物目录。
 """
 
 import os
@@ -30,7 +30,7 @@ import time
 # 生成文件会被逐个格式化，脚本表现为长时间无输出"卡住"。
 EXCLUDED_DIRS = {
     ".git",
-    "third_party",   # nlohmann/json 等第三方源码
+    "3rd",           # nlohmann/json 等第三方源码（libyytools/include/yy/3rd）
     "output",
     "dist",
     "backup",

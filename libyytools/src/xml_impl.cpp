@@ -18,4 +18,4 @@
  * 风格）；PUGIXML_COMPACT 未启用（默认模式内存更省树、速度更快）。
  ************************************************************************/
 
-#include "pugixml.cpp"
+#include "yy/3rd/pugixml/pugixml.cpp"

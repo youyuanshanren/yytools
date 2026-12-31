@@ -37,13 +37,12 @@ set(YYTOOLS_SOURCES
     src/YSysInfo.cpp
     src/YTaskThreadPool.cpp
     src/YTimer.cpp
-    src/YTomlSettings.cpp
     src/YUrl.cpp
     src/YVersion.cpp
     src/YDateTime.cpp
     src/YLibrary.cpp
     src/YThread.cpp
-    # pugixml v1.16 实现体：唯一 TU include third_party/pugixml/pugixml.cpp，
+    # pugixml v1.16 实现体：唯一 TU include yy/3rd/pugixml/pugixml.cpp，
     # 编入 yytools 一次，调用方经 yy/YXml.h 只见声明头（编译负担不外泄）
     src/xml_impl.cpp)
 
@@ -114,7 +113,7 @@ set(YYTOOLS_HEADERS
     include/yy/YSysInfo.h
     include/yy/YTaskThreadPool.h
     include/yy/YTimer.h
-    include/yy/YTomlSettings.h
+    include/yy/YToml.h
     include/yy/standalone/serialize.h
     include/yy/standalone/struct_out_str.h
     include/yy/YTree.h
@@ -179,20 +178,11 @@ endif()
 
 target_include_directories(
     yytools
+    # 第三方头随公共头一起放在 include/yy/3rd/ 下（nlohmann/json、
+    # pugixml、toml++），由公共头以 "yy/3rd/..." 路径包含；同一
+    # include 目录同时服务构建期与安装后消费端，无需额外 include 路径
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-           # nlohmann/json（MIT，v3.11.3，第三方许可证见
-           # ../third_party/nlohmann/LICENSE.MIT），供 include/yy/YJson.h 使用
-           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/nlohmann>
-           # pugixml（MIT，v1.16，许可证见 ../third_party/pugixml/LICENSE.md），
-           # 供 include/yy/YXml.h 使用：只包含声明（pugixml.hpp/pugiconfig.hpp），
-           # 实现（pugixml.cpp）经 src/xml_impl.cpp 唯一编译进 yytools
-           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/pugixml>
-           # toml++（MIT，v3.4.0，第三方许可证见
-           # ../third_party/tomlplusplus/LICENSE）：原仅 src/YTomlSettings.cpp
-           # 私有包含；新增 yypack_toml_decoder/encoder 公共头直接 include
-           # toml.hpp，故提升为 PUBLIC，与 nlohmann/pugixml 同列
-           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../third_party/tomlplusplus>
            $<INSTALL_INTERFACE:include>
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
@@ -292,23 +282,16 @@ install(
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+# include/yy 为公共适配头，include/yy/3rd 为随包分发的第三方头
+# （nlohmann/json、pugixml、toml++、xpack 许可）；3rd 位于 yy 下，
+# 随 include/yy 整目录安装/拷贝，不会遗漏。
 install(DIRECTORY include/yy DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-# json.h / YXml.h / yypack_toml_decoder.h 为纯头文件适配层，安装时需连带
-# 第三方单头文件/声明头，消费端才能 include
-install(DIRECTORY ../third_party/nlohmann/nlohmann
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(FILES ../third_party/pugixml/pugixml.hpp
-        ../third_party/pugixml/pugiconfig.hpp
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-# toml++ 单头文件（yypack_toml_decoder/encoder 公共头直接 include）
-install(DIRECTORY ../third_party/tomlplusplus/tomlpp
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 # 第三方许可文本随包分发：MIT（nlohmann/json、toml++、pugixml）与
 # Apache-2.0（yypack/ 移植自 xpack）
-install(FILES ../third_party/nlohmann/LICENSE.MIT
-        ../third_party/tomlplusplus/LICENSE
-        ../third_party/pugixml/LICENSE.md
-        ../third_party/xpack/LICENSE
+install(FILES include/yy/3rd/nlohmann/LICENSE.MIT
+        include/yy/3rd/tomlplusplus/LICENSE
+        include/yy/3rd/pugixml/LICENSE.md
+        include/yy/3rd/xpack/LICENSE
         DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/licenses/yytools)
 install(FILES src/crash_exit.h src/debug_log_save.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/yy)

@@ -9,8 +9,8 @@
  * @date    2026-12-24
  * **********************************************************************
  * @remarks
- * - 复用 third_party/tomlplusplus/tomlpp/toml.hpp（toml++ v3.4.0，MIT，
- *   单头文件）；与 YTomlSettings 同走 TOML_EXCEPTIONS=0 的 no-exception
+ * - 复用 libyytools/include/yy/3rd/tomlplusplus/tomlpp/toml.hpp（toml++ v3.4.0，MIT，
+ *   单头文件）；与 YToml.h 同走 TOML_EXCEPTIONS=0 的 no-exception
  *   模式，parse 返回 parse_result（含行/列错误描述），与本库
  *   "bool + err 出参"的非抛式风格一致；
  * - TomlNode 持有 const toml::node*，实现 YYDecoder<Node> 所需接口
@@ -46,7 +46,7 @@
 #include "yypack_traits.h"
 #include "yypack_util.h"
 
-#include "tomlpp/toml.hpp"
+#include "yy/3rd/tomlplusplus/tomlpp/toml.hpp"
 
 namespace yypack {
 

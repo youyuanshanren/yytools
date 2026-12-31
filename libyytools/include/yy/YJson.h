@@ -9,8 +9,8 @@
  * @date    2026-11-26 10:56
  * **********************************************************************
  * @remarks
- * third_party/nlohmann/json.hpp 为 nlohmann/json v3.11.3 官方单头文件，
- * 采用 MIT 许可证发布（详见 third_party/nlohmann/LICENSE.MIT），
+ * libyytools/include/yy/3rd/nlohmann/nlohmann/json.hpp 为 nlohmann/json v3.11.3 官方单头文件，
+ * 采用 MIT 许可证发布（详见 libyytools/include/yy/3rd/nlohmann/LICENSE.MIT），
  * 版权归 Niels Lohmann 及其他贡献者所有。
  * 本适配层将 nlohmann/json 的异常接口封装为返回 bool/默认值的非抛式
  * 接口，避免异常外泄到调用方；取值 key 支持 "a.b.c" 点路径逐级下钻
@@ -21,7 +21,7 @@
 #include <string>
 #include <utility>
 
-#include "nlohmann/json.hpp"
+#include "yy/3rd/nlohmann/nlohmann/json.hpp"
 
 namespace yy {
 

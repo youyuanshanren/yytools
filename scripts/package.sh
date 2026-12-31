@@ -7,7 +7,7 @@
 #   ├── CMakeLists.txt            集成包入口（include cmake/yytools/yytoolsConfig.cmake）
 #   ├── README.md                 集成包说明
 #   ├── MANIFEST.txt              来源 commit + sha256 清单（自动生成）
-#   ├── include/yy/               头文件
+#   ├── include/yy/               头文件（含 yy/3rd 第三方头与许可）
 #   ├── lib/<platform>/           libyytools.a + libyytools.so（两种链接模式）
 #   └── cmake/yytools/            find_package(yytools) 配置
 #
