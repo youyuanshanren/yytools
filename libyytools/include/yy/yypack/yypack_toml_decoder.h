@@ -98,7 +98,7 @@ public:
             return TomlNode();
         }
         const toml::table* t = v->as_table();
-        auto               iter = t->find( toml::key( key ) );
+        auto iter            = t->find( toml::key( key ) );
         if ( iter != t->end() )
         {
             return TomlNode( &( iter->second ) );
@@ -167,9 +167,8 @@ public:
         {
             val = v->as_string()->get();
         }
-        else if ( v->is_integer() || v->is_floating_point()
-                  || v->is_boolean() || v->is_date() || v->is_time()
-                  || v->is_date_time() )
+        else if ( v->is_integer() || v->is_floating_point() || v->is_boolean()
+                  || v->is_date() || v->is_time() || v->is_date_time() )
         {
             // 非字符串标量（含日期时间）：经 toml 字面量文本直存。
             // node 本身无 ostream 重载，按类型分派取字面量文本。
@@ -332,7 +331,6 @@ public:
         }
         return this->decode( data, val );
     }
-
 };
 
 }  // namespace yypack

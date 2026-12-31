@@ -13,7 +13,8 @@
  *
  *   YY_PACK_PRINT( TYPE, m1, m2, ... )                  基础宏：裸成员列表
  *   YY_PACK_PRINT_MEMBER( TYPE, C( func, m ), O( m ) )   MEMBER 宏：分组声明
- *   YY_PACK_PRINT_X( TYPE )                              派生宏：复用 YY_PACK_MEMBERS
+ *   YY_PACK_PRINT_X( TYPE )                              派生宏：复用
+ * YY_PACK_MEMBERS
  *
  * 基础宏 —— 全部成员都是常规成员，直接裸写：
  *   YY_PACK_PRINT( DeviceConfig, id, name, channels );
@@ -64,6 +65,7 @@
 #include <string>
 #include <tuple>
 
+#include "yy/YDebugLog.h"
 #include "yy/yypack_text.h"
 
 namespace yy {
@@ -88,6 +90,41 @@ inline void printToStream( std::ostream& os, const T& obj )
                       "",
                       true,
                       "." );
+}
+
+/************************************************************************
+ * @brief   PRINT 族直接输出到日志流式对象（零中间字符串适配）
+ * @param   dbg  日志流式会话对象
+ * @param   obj  结构体引用
+ * @tparam  T    已通过 YY_PACK_PRINT 声明的结构体类型
+ ************************************************************************/
+template <typename T>
+inline void printToDebug( yy::YDebug& dbg, const T& obj )
+{
+    struct DebugStreambuf : std::streambuf
+    {
+        yy::YDebug* owner { nullptr };
+
+        int overflow( int c ) override
+        {
+            if ( c != EOF )
+            {
+                const char ch = static_cast<char>( c );
+                owner->write( &ch, 1 );
+            }
+            return c;
+        }
+
+        std::streamsize xsputn( const char* s, std::streamsize n ) override
+        {
+            owner->write( s, static_cast<size_t>( n ) );
+            return n;
+        }
+    } buf;
+
+    buf.owner = &dbg;
+    std::ostream os( &buf );
+    printToStream( os, obj );
 }
 
 }  // namespace detail
@@ -161,7 +198,9 @@ inline void printToStream( std::ostream& os, const T& obj )
  * **********************************************************************
  * @remarks
  * - 生成 yy::detail::PrintFields<TYPE> 特化与 is_yypack_print<TYPE> 标记；
- * - 同时生成 operator<<(std::ostream&, const TYPE&)；
+ * - 同时生成 operator<<(std::ostream&, const TYPE&) 与
+ *   operator<<(yy::YDebug&, const TYPE&)，后者可直接用于
+ *   yyInfo() << obj 流式日志；
  * - 生成的 operator<< 位于调用宏时所处的命名空间；
  * - 需要成员级自定义时改用 YY_PACK_PRINT_MEMBER；
  * - 本宏**不识别** JSON 族的 FLAG / M / A / I / B；
@@ -183,6 +222,11 @@ inline void printToStream( std::ostream& os, const T& obj )
     {                                                                     \
         yy::detail::printToStream( os, obj );                             \
         return os;                                                        \
+    }                                                                     \
+    inline yy::YDebug& operator<<( yy::YDebug& dbg, const TYPE& obj )     \
+    {                                                                     \
+        yy::detail::printToDebug( dbg, obj );                             \
+        return dbg;                                                       \
     }
 
 /************************************************************************
@@ -208,6 +252,11 @@ inline void printToStream( std::ostream& os, const T& obj )
     {                                                                        \
         yy::detail::printToStream( os, obj );                                \
         return os;                                                           \
+    }                                                                        \
+    inline yy::YDebug& operator<<( yy::YDebug& dbg, const TYPE& obj )        \
+    {                                                                        \
+        yy::detail::printToDebug( dbg, obj );                                \
+        return dbg;                                                          \
     }
 
 /************************************************************************
@@ -244,4 +293,9 @@ inline void printToStream( std::ostream& os, const T& obj )
     {                                                                    \
         yy::detail::printToStream( os, obj );                            \
         return os;                                                       \
+    }                                                                    \
+    inline yy::YDebug& operator<<( yy::YDebug& dbg, const TYPE& obj )    \
+    {                                                                    \
+        yy::detail::printToDebug( dbg, obj );                            \
+        return dbg;                                                      \
     }

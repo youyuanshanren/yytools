@@ -2,14 +2,20 @@
  * @copyright Copyright (c) 2026
  *            All rights reserved.
  * **********************************************************************
- * @brief   此处有意不包含 "yy/standalone/debug_simple.h"，因为其宏（如
- * yyFatal）与
- * @file    debug_log.cpp
+ * @brief   分级日志核心实现（原符号全量重写）
+ * @file    YDebugLog.cpp
  * @author  yongliang.wang (youyuanshanren@163.com)
- * @version 0.0.1
- * @date    2026-12-07
+ * @version 0.2.0
+ * @date    2026-12-31
  * **********************************************************************
  * @remarks
+ * - 调用点采样时间，异步后端只格式化不取当前时间。
+ * - 秒级时间缓存（localtime_r/localtime_s + 手写日期拼接），微秒/毫秒来自
+ *   同一次采样 time_point。
+ * - 级别过滤、输出目标、格式化路径、同步/异步提交均通过函数指针/标志表
+ *   在配置变更时一次性构建，热路径不做逐行分支判断。
+ * - 异步后端：专属后台线程 + 预分配环形槽位 + 批量消费 + notify_one。
+ * - 控制台颜色沿用 standalone/debug_simple.h 的 ANSI 宏与级别配色。
  ************************************************************************/
 
 #include "yy/YDebugLog.h"
@@ -21,18 +27,27 @@
 #include <unistd.h>  // getpid()
 #endif
 
+#include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <exception>
 #include <mutex>
-#include <string_view>
+#include <thread>
+#include <utility>
 #include <vector>
 
+#include "crash_exit.h"
+#include "debug_log_save.h"
+
+#include "yy/YString.h"
 #include "yy/platform_compat.h"
 
-// 此处有意不包含 "yy/standalone/debug_simple.h"，因为其宏（如 yyFatal）与
-// yy/YDebugLog.h 的宏冲突。debug_log.cpp 使用 debug_log.h 中基于
-// YMessageLogger 的宏。从 debug_simple.h 仅需要颜色转义码：
+// 颜色宏：与 standalone/debug_simple.h 保持一致（此处不直接包含该头，
+// 避免其 yy* 宏与 YDebugLog.h 冲突）
 #define RESET       "\033[0m"
 #define BLACK       "\033[30m"
 #define RED         "\033[31m"
@@ -51,87 +66,101 @@
 #define BOLDCYAN    "\033[1m\033[36m"
 #define BOLDWHITE   "\033[1m\033[37m"
 
-#include "crash_exit.h"
-#include "debug_log_save.h"
-
-#include "yy/YString.h"
-#include "yy/YTaskThreadPool.h"
-
 namespace yy {
 
-bool g_bRedefinFile = false;
-bool g_bSyncType    = false;
+#ifndef YY_LOG_NO_FILE_SAVE
+extern LogSaveCtrl& g_ctrl;
+#endif
 
-OutType g_outtype = Out_Console;
-MsgLevel g_level  = Level_All;
+namespace {
 
-// 注意：getCategory / g_ctrl 有意泄漏（永不销毁）。异步日志工作线程和
-// CrashExit 的 atexit 处理函数在静态析构期间仍可能使用它们；销毁它们
-// 会导致退出时的释放后使用 / 双重释放崩溃。
-// getCategory 用函数内静态（Meyers 单例）而非命名空间级引用：init.cpp 的
-// YyToolsInit 静态对象可能在 debug_log.cpp 全局对象构造之前调用
-// setGlobalCategory，命名空间级引用此时尚未完成动态初始化（静态初始化
-// 次序问题），函数内静态可保证首次使用时完成构造。
+constexpr size_t kAsyncQueueCapacity = 8192;
+constexpr size_t kAsyncBatchSize     = 64;
+constexpr uint32_t kLastMsgLevel     = Level_Trace;
+
+//==========================================================================
+// 渲染与记录视图
+//==========================================================================
+
+struct ColorRange
+{
+    size_t begin = 0;
+    size_t end   = 0;
+};
+
+struct RecordView
+{
+    uint32_t level    = 0;
+    const char* model = nullptr;
+    const char* file  = nullptr;
+    const char* func  = nullptr;
+    uint32_t line     = 0;
+    int64_t tid       = 0;
+    TimePoint time_point {};
+    const char* text = nullptr;
+    size_t text_len  = 0;
+};
+
+using FormatFn = void ( * )( const RecordView&,
+                             std::string&,
+                             std::vector<ColorRange>& );
+using WriterFn = void ( * )( const RecordView&,
+                             const std::string&,
+                             const ColorRange*,
+                             size_t );
+using SubmitFn = void ( * )( const RecordView& );
+
+//==========================================================================
+// 全局状态（函数内静态 + 有意泄漏，避免静态析构期打日志崩溃）
+//==========================================================================
+
+struct EnabledTable
+{
+    std::atomic<bool> enabled[ Level_All + 1 ];
+
+    EnabledTable()
+    {
+        for ( uint32_t i = 0; i <= Level_All; ++i )
+        {
+            enabled[ i ].store( i >= Level_Fatal && i <= kLastMsgLevel,
+                                std::memory_order_relaxed );
+        }
+    }
+};
+
+EnabledTable& enabledTable()
+{
+    static EnabledTable* t = new EnabledTable();
+    return *t;
+}
+
+std::atomic<uint8_t> g_level { Level_All };
+std::atomic<uint8_t> g_outtype { Out_Console };
+// 不可变回调对象指针：通过 atomic_load/atomic_store 并发读写，
+// 替换时旧回调对象由已拷贝的 shared_ptr 延长生命周期
+std::shared_ptr<const UserMessageHandler> g_handle;
+std::atomic<FormatFn> g_format_fn { nullptr };
+std::atomic<WriterFn> g_write_fn { nullptr };
+std::atomic<SubmitFn> g_submit_fn { nullptr };
+std::atomic<const struct PatternData*> g_pattern { nullptr };
+std::atomic<bool> g_unknownPlaceholderWarned { false };
+
+// 供 CrashExit 注册/注销使用的稳定句柄地址
+char g_outtypeToken = 0;
+
+// 异步队列指针（全局唯一，惰性创建，永不销毁）
+class AsyncQueue;
+std::atomic<AsyncQueue*> g_async_queue { nullptr };
+std::atomic<bool> g_exitFlushRegistered { false };
+
+//==========================================================================
+// 工具函数
+//==========================================================================
+
 std::string& getCategory()
 {
     static std::string* s = new std::string( YString::getSelfProcessName() );
     return *s;
-}
-
-// YY_LOG_NO_FILE_SAVE：关闭日志落盘（工程关闭 yytools 自带日志宏时由 CMake
-// 定义）。 不实例化 g_ctrl 可让 --gc-sections 剔除整个 LogSaveCtrl 实现与
-// debug_log_save.cpp。
-#ifndef YY_LOG_NO_FILE_SAVE
-LogSaveCtrl& g_ctrl = *( new LogSaveCtrl() );
-#endif
-
-UserMessageHandler g_handle = nullptr;
-
-struct WorkThread
-{
-    static YTaskThreadPool& getTaskThread()
-    {
-        // 注意：有意泄漏（永不销毁）。CrashExit 的 atexit 处理函数可能在
-        // 静态析构期间打日志；若线程池已销毁，退出时打日志会崩溃
-        // （析构顺序未定义行为）。
-        static YTaskThreadPool* pool = new YTaskThreadPool( 1 );
-        return *pool;
-    }
-};
-
-// TODO (wyl): 或许可以加入工作时间统计
-// const auto gSysStart = std::chrono::steady_clock::now();
-
-constexpr char levelStr( uint32_t level )
-{
-    constexpr char strmap[] = {
-        'e',  // 紧急
-        'F',  // 致命
-        'C',  // 严重
-        'E',  // 错误
-        'W',  // 警告
-        'N',  // 通知
-        'I',  // 信息
-        'D',  // 调试
-        'T',  // 跟踪
-    };
-
-    if ( level < Level_All )
-    {
-        return strmap[ level ];
-    }
-
-    return ' ';
-}
-
-inline int64_t getPid()
-{
-#ifdef _WIN32
-    static auto pid = _getpid();
-#else
-    static auto pid = getpid();
-#endif
-    return pid;
 }
 
 inline int64_t getTid()
@@ -139,64 +168,47 @@ inline int64_t getTid()
     return yy::compat::currentThreadId();
 }
 
-/************************************************************************
- * @brief   获取文件名对象
- * @param   file
- * @return  std::string_view
- * **********************************************************************
- * @remarks
- * 如果没有使用cmake重定义FILE_BASE_NAME_，则使用函数来计算文件名
- ************************************************************************/
-std::string_view getFileName( const char* file )
+const char* baseName( const char* path )
 {
-    return g_bRedefinFile ? file : YString::getFileBaseName( file );
+    if ( path == nullptr )
+    {
+        return "";
+    }
+    const char* base = path;
+    for ( const char* p = path; *p != '\0'; ++p )
+    {
+        if ( *p == '/' || *p == '\\' )
+        {
+            base = p + 1;
+        }
+    }
+    return base;
 }
 
-//==========================================================================
-// T-20: spdlog 风格 pattern（只借鉴实现方式，不引入 spdlog 依赖）
-//==========================================================================
-
-/// 片段：字面量或占位符。pattern 在 setPattern 时一次性编译成片段数组，
-/// 每条日志只做顺序格式化，禁止逐条重新解析 pattern。
-struct PatternFragment
+constexpr char levelStr( uint32_t level )
 {
-    bool literal = false;  ///< true 字面量文本 / false 占位符
-    std::string text;      ///< 字面量内容（literal 时）
-    char code = 0;         ///< 占位符字符（如 'Y' 'l' 'v'）
-};
-
-/// 颜色区间（字节偏移，仅控制台输出着色，文件输出忽略）
-struct ColorRange
-{
-    size_t begin = 0;
-    size_t end   = 0;
-};
-
-// 注意：有意泄漏（永不销毁）。异步日志工作线程在静态析构期间仍可能
-// 打日志，销毁编译结果会导致释放后使用。访问一律经 patternMutex() 串行化
-// （同步模式下多线程可能并发打日志）。
-std::mutex& patternMutex()
-{
-    static std::mutex* m = new std::mutex();
-    return *m;
+    switch ( level )
+    {
+        case Level_Fatal :
+            return 'F';
+        case Level_Critica :
+            return 'C';
+        case Level_Error :
+            return 'E';
+        case Level_Warning :
+            return 'W';
+        case Level_Notice :
+            return 'N';
+        case Level_Info :
+            return 'I';
+        case Level_Debug :
+            return 'D';
+        case Level_Trace :
+            return 'T';
+        default :
+            return ' ';
+    }
 }
-
-/// 当前已编译 pattern（空数组 = 默认格式）
-std::vector<PatternFragment>& compiledPattern()
-{
-    static std::vector<PatternFragment>* p = new std::vector<PatternFragment>();
-    return *p;
-}
-
-/// 当前 pattern 的颜色区间（与 compiledPattern 的片段渲染结果对应）
-std::vector<ColorRange>& compiledColorRanges()
-{
-    static std::vector<ColorRange>* p = new std::vector<ColorRange>();
-    return *p;
-}
-
-/// 未知占位符只告警一次
-bool g_unknownPlaceholderWarned = false;
 
 const char* levelName( uint32_t level )
 {
@@ -223,52 +235,233 @@ const char* levelName( uint32_t level )
     }
 }
 
-/// pattern 输出的级别颜色码（与默认 colorPrint 的映射一致）
+/// 控制台级别颜色（沿用 standalone/debug_simple.h 的配色）
 const char* colorCodeFor( uint32_t level )
 {
     switch ( level )
     {
         case Level_Fatal :
-            return BOLDYELLOW;
+            return BOLDRED;
         case Level_Critica :
-            return BOLDCYAN;
+            return BOLDMAGENTA;
         case Level_Error :
             return BOLDRED;
         case Level_Warning :
-            return YELLOW;
+            return BOLDYELLOW;
         case Level_Notice :
-            return BLUE;
+            return BOLDBLUE;
         case Level_Info :
-            return BLUE;
+            return BOLDBLUE;
         case Level_Debug :
-            return GREEN;
+            return BOLDGREEN;
+        case Level_Trace :
+            return BLUE;
         default :
             return "";
     }
 }
 
-/// 本地时间分解：年月日时分秒 + 毫秒
-void fillTimeParts( const TimePoint& tp, std::tm& tmv, int& ms )
+inline void appendU64( std::string& out, uint64_t value )
 {
-    std::time_t t = std::chrono::system_clock::to_time_t( tp );
-#ifdef _WIN32
-    localtime_s( &tmv, &t );
-#else
-    localtime_r( &t, &tmv );
-#endif
-    const long long msSinceEpoch =
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            tp.time_since_epoch() )
-            .count();
-    ms = static_cast<int>( msSinceEpoch % 1000 );
-    if ( ms < 0 )
+    char buf[ 24 ];
+    int n = 0;
+    do
     {
-        ms += 1000;
+        buf[ n++ ] = static_cast<char>( '0' + ( value % 10 ) );
+        value /= 10;
+    }
+    while ( value != 0 );
+    while ( n > 0 )
+    {
+        out.push_back( buf[ --n ] );
     }
 }
 
-/// 编译 pattern 为片段数组；未知占位符按字面量输出并只告警一次。
-/// 颜色标记 %^ / %$ 作为占位符片段保留，渲染期换算为字节区间。
+inline void appendU64Fixed( std::string& out, uint64_t value, int width )
+{
+    char buf[ 24 ];
+    int n = 0;
+    do
+    {
+        buf[ n++ ] = static_cast<char>( '0' + ( value % 10 ) );
+        value /= 10;
+    }
+    while ( value != 0 && n < width );
+    while ( n < width )
+    {
+        buf[ n++ ] = '0';
+    }
+    while ( n > 0 )
+    {
+        out.push_back( buf[ --n ] );
+    }
+}
+
+inline void appendI64( std::string& out, int64_t value )
+{
+    if ( value < 0 )
+    {
+        out.push_back( '-' );
+        appendU64( out, static_cast<uint64_t>( -( value + 1 ) ) + 1 );
+    }
+    else
+    {
+        appendU64( out, static_cast<uint64_t>( value ) );
+    }
+}
+
+//==========================================================================
+// 秒级时间缓存
+//==========================================================================
+
+struct ThreadScratch
+{
+    std::string line;
+    std::vector<ColorRange> ranges;
+    std::vector<size_t> openStack;
+    std::vector<ColorRange> merged;
+
+    bool hasSec     = false;
+    int64_t lastSec = 0;
+    std::tm tm {};
+    char secPrefix[ 24 ] = { 0 };  // "YYYY-MM-DD HH:MM:SS"
+    size_t secPrefixLen  = 0;
+
+    int subSeconds = 0;  // 0..999999 微秒余数
+};
+
+ThreadScratch& scratch()
+{
+    thread_local ThreadScratch s;
+    return s;
+}
+
+void ensureTime( ThreadScratch& s, const TimePoint& tp )
+{
+    const auto us     = std::chrono::duration_cast<std::chrono::microseconds>(
+                            tp.time_since_epoch() )
+                            .count();
+    const int64_t sec = us / 1000000;
+    int64_t rem       = us % 1000000;
+    if ( rem < 0 )
+    {
+        rem += 1000000;
+    }
+    s.subSeconds = static_cast<int>( rem );
+
+    if ( s.hasSec && s.lastSec == sec )
+    {
+        return;
+    }
+
+    s.lastSec           = sec;
+    s.hasSec            = true;
+    const std::time_t t = static_cast<std::time_t>( sec );
+#ifdef _WIN32
+    localtime_s( &s.tm, &t );
+#else
+    localtime_r( &t, &s.tm );
+#endif
+    std::string tmp;
+    tmp.reserve( 24 );
+    appendU64Fixed( tmp, static_cast<uint64_t>( s.tm.tm_year + 1900 ), 4 );
+    tmp.push_back( '-' );
+    appendU64Fixed( tmp, static_cast<uint64_t>( s.tm.tm_mon + 1 ), 2 );
+    tmp.push_back( '-' );
+    appendU64Fixed( tmp, static_cast<uint64_t>( s.tm.tm_mday ), 2 );
+    tmp.push_back( ' ' );
+    appendU64Fixed( tmp, static_cast<uint64_t>( s.tm.tm_hour ), 2 );
+    tmp.push_back( ':' );
+    appendU64Fixed( tmp, static_cast<uint64_t>( s.tm.tm_min ), 2 );
+    tmp.push_back( ':' );
+    appendU64Fixed( tmp, static_cast<uint64_t>( s.tm.tm_sec ), 2 );
+    s.secPrefixLen = std::min( tmp.size(), sizeof( s.secPrefix ) - 1 );
+    std::memcpy( s.secPrefix, tmp.data(), s.secPrefixLen );
+    s.secPrefix[ s.secPrefixLen ] = '\0';
+}
+
+//==========================================================================
+// 默认格式渲染（与历史版本逐字节一致，唯一差别仅来自颜色表）
+//==========================================================================
+
+void formatDefault( const RecordView& r,
+                    std::string& line,
+                    std::vector<ColorRange>& ranges )
+{
+    ThreadScratch& s = scratch();
+    ensureTime( s, r.time_point );
+
+    line.clear();
+    ranges.clear();
+
+    line.reserve( s.secPrefixLen + 96 + r.text_len );
+    line.push_back( ' ' );
+    // [时间戳:微秒]
+    line.push_back( '[' );
+    line.append( s.secPrefix, s.secPrefixLen );
+    line.push_back( ':' );
+    appendU64Fixed( line, static_cast<uint64_t>( s.subSeconds ), 6 );
+    line.push_back( ']' );
+    // [类别]
+    line.push_back( '[' );
+    line.append( getCategory() );
+    line.push_back( ']' );
+    // [模块]
+    line.push_back( '[' );
+    if ( r.model != nullptr )
+    {
+        line.append( r.model );
+    }
+    line.push_back( ']' );
+    // [级别字符]
+    line.push_back( '[' );
+    line.push_back( levelStr( r.level ) );
+    line.push_back( ']' );
+    // [线程 ID]
+    line.push_back( '[' );
+    appendI64( line, r.tid );
+    line.push_back( ']' );
+    // [文件:行]
+    line.push_back( '[' );
+    line.append( baseName( r.file ) );
+    line.push_back( ':' );
+    appendU64( line, r.line );
+    line.push_back( ']' );
+    // [函数]:
+    line.push_back( '[' );
+    if ( r.func != nullptr )
+    {
+        line.append( r.func );
+    }
+    line.append( "]:" );
+
+    const size_t headEnd = line.size();
+    // 头部着色区间（控制台生效，文件忽略）
+    ranges.push_back( ColorRange { 0, headEnd } );
+
+    if ( r.text != nullptr && r.text_len > 0 )
+    {
+        line.append( r.text, r.text_len );
+    }
+    line.push_back( '\n' );
+}
+
+//==========================================================================
+// pattern 编译与渲染
+//==========================================================================
+
+struct PatternFragment
+{
+    bool literal = false;
+    std::string text;
+    char code = 0;
+};
+
+struct PatternData
+{
+    std::vector<PatternFragment> frags;
+};
+
 std::vector<PatternFragment> compilePattern( const std::string& pattern )
 {
     std::vector<PatternFragment> frags;
@@ -278,7 +471,7 @@ std::vector<PatternFragment> compilePattern( const std::string& pattern )
     {
         if ( !lit.empty() )
         {
-            frags.push_back( PatternFragment { true, lit, 0 } );
+            frags.push_back( PatternFragment { true, std::move( lit ), 0 } );
             lit.clear();
         }
     };
@@ -293,7 +486,6 @@ std::vector<PatternFragment> compilePattern( const std::string& pattern )
         }
         if ( i + 1 >= pattern.size() )
         {
-            // 末尾孤立 '%'：按字面量处理
             lit.push_back( '%' );
             break;
         }
@@ -305,10 +497,6 @@ std::vector<PatternFragment> compilePattern( const std::string& pattern )
                 break;
             case '^' :
             case '$' :
-                flushLit();
-                frags.push_back(
-                    PatternFragment { false, std::string(), code } );
-                break;
             case 'Y' :
             case 'm' :
             case 'd' :
@@ -329,13 +517,12 @@ std::vector<PatternFragment> compilePattern( const std::string& pattern )
                     PatternFragment { false, std::string(), code } );
                 break;
             default :
-                // 未知占位符：按原样输出（含 '%'），只告警一次
-                if ( !g_unknownPlaceholderWarned )
+                if ( !g_unknownPlaceholderWarned.exchange(
+                         true, std::memory_order_relaxed ) )
                 {
                     yyError(
                         "debug_log: 未知 pattern 占位符 '%%%c'，按原样输出",
                         code );
-                    g_unknownPlaceholderWarned = true;
                 }
                 lit.push_back( '%' );
                 lit.push_back( code );
@@ -346,124 +533,103 @@ std::vector<PatternFragment> compilePattern( const std::string& pattern )
     return frags;
 }
 
-/// 渲染一行完整日志（头部 + 消息体，含换行）；颜色区间在渲染期就地记录
-void renderPatternLine( const std::vector<PatternFragment>& frags,
-                        const OutputData& data,
-                        std::string& out,
-                        std::vector<ColorRange>& ranges )
+void formatPattern( const RecordView& r,
+                    std::string& line,
+                    std::vector<ColorRange>& ranges )
 {
-    out.clear();
+    ThreadScratch& s = scratch();
+    ensureTime( s, r.time_point );
+
+    line.clear();
     ranges.clear();
+    s.openStack.clear();
 
-    std::tm tmv {};
-    int ms          = 0;
-    bool timeReady  = false;
-    auto ensureTime = [ & ]()
+    const PatternData* data = g_pattern.load( std::memory_order_acquire );
+    if ( data == nullptr )
     {
-        if ( !timeReady )
-        {
-            fillTimeParts( data.time_point, tmv, ms );
-            timeReady = true;
-        }
-    };
+        formatDefault( r, line, ranges );
+        return;
+    }
 
-    char tmp[ 64 ];
-    // 颜色区间配对：遇到 '^' 记录当前位置为区间开始，'$' 闭合最近的开始
-    std::vector<size_t> openStack;
-
-    for ( const auto& f : frags )
+    for ( const auto& f : data->frags )
     {
         if ( f.literal )
         {
-            out.append( f.text );
+            line.append( f.text );
             continue;
         }
         switch ( f.code )
         {
             case 'Y' :
-                ensureTime();
-                snprintf( tmp, sizeof( tmp ), "%04d", tmv.tm_year + 1900 );
-                out.append( tmp );
+                appendU64Fixed(
+                    line, static_cast<uint64_t>( s.tm.tm_year + 1900 ), 4 );
                 break;
             case 'm' :
-                ensureTime();
-                snprintf( tmp, sizeof( tmp ), "%02d", tmv.tm_mon + 1 );
-                out.append( tmp );
+                appendU64Fixed(
+                    line, static_cast<uint64_t>( s.tm.tm_mon + 1 ), 2 );
                 break;
             case 'd' :
-                ensureTime();
-                snprintf( tmp, sizeof( tmp ), "%02d", tmv.tm_mday );
-                out.append( tmp );
+                appendU64Fixed(
+                    line, static_cast<uint64_t>( s.tm.tm_mday ), 2 );
                 break;
             case 'H' :
-                ensureTime();
-                snprintf( tmp, sizeof( tmp ), "%02d", tmv.tm_hour );
-                out.append( tmp );
+                appendU64Fixed(
+                    line, static_cast<uint64_t>( s.tm.tm_hour ), 2 );
                 break;
             case 'M' :
-                ensureTime();
-                snprintf( tmp, sizeof( tmp ), "%02d", tmv.tm_min );
-                out.append( tmp );
+                appendU64Fixed( line, static_cast<uint64_t>( s.tm.tm_min ), 2 );
                 break;
             case 'S' :
-                ensureTime();
-                snprintf( tmp, sizeof( tmp ), "%02d", tmv.tm_sec );
-                out.append( tmp );
+                appendU64Fixed( line, static_cast<uint64_t>( s.tm.tm_sec ), 2 );
                 break;
             case 'e' :
-                ensureTime();
-                snprintf( tmp, sizeof( tmp ), "%03d", ms );
-                out.append( tmp );
+                appendU64Fixed(
+                    line, static_cast<uint64_t>( s.subSeconds / 1000 ), 3 );
                 break;
             case 'l' :
-                out.append( levelName( data.context.level ) );
+                line.append( levelName( r.level ) );
                 break;
             case 'L' :
-                out.push_back( levelStr( data.context.level ) );
+                line.push_back( levelStr( r.level ) );
                 break;
             case 't' :
-                snprintf( tmp,
-                          sizeof( tmp ),
-                          "%lld",
-                          static_cast<long long>( data.tid ) );
-                out.append( tmp );
+                appendI64( line, r.tid );
                 break;
             case 'n' :
-                if ( data.context.model != nullptr )
+                if ( r.model != nullptr )
                 {
-                    out.append( data.context.model );
+                    line.append( r.model );
                 }
                 break;
             case 's' :
-                out.append( getFileName( data.context.file ) );
+                line.append( baseName( r.file ) );
                 break;
             case '#' :
-                snprintf( tmp,
-                          sizeof( tmp ),
-                          "%u",
-                          static_cast<unsigned>( data.context.line ) );
-                out.append( tmp );
+                appendU64( line, r.line );
                 break;
             case '!' :
-                if ( data.context.function != nullptr )
+                if ( r.func != nullptr )
                 {
-                    out.append( data.context.function );
+                    line.append( r.func );
                 }
                 break;
             case 'v' :
-                out.append( data.user_str );
+                if ( r.text != nullptr && r.text_len > 0 )
+                {
+                    line.append( r.text, r.text_len );
+                }
                 break;
             case '^' :
-                openStack.push_back( out.size() );
+                s.openStack.push_back( line.size() );
                 break;
             case '$' :
-                if ( !openStack.empty() )
+                if ( !s.openStack.empty() )
                 {
-                    const size_t b = openStack.back();
-                    openStack.pop_back();
-                    if ( out.size() > b )
+                    const size_t b = s.openStack.back();
+                    s.openStack.pop_back();
+                    if ( line.size() > b )
                     {
-                        ranges.push_back( ColorRange { b, out.size() } );
+                        ranges.push_back( ColorRange { b, line.size() } );
                     }
                 }
                 break;
@@ -471,270 +637,990 @@ void renderPatternLine( const std::vector<PatternFragment>& frags,
                 break;
         }
     }
+
+    if ( line.empty() || line.back() != '\n' )
+    {
+        line.push_back( '\n' );
+    }
 }
 
-/// 控制台按颜色区间着色输出（无区间时整行无色）
-void colorPrintPattern( uint32_t level,
-                        const std::string& line,
-                        const std::vector<ColorRange>& ranges )
+//==========================================================================
+// 输出函数（控制台 / 文件 / 用户回调及其组合）
+//==========================================================================
+
+void writeConsoleLine( const RecordView& r,
+                       const std::string& line,
+                       const ColorRange* ranges,
+                       size_t rangeCount )
 {
-    if ( ranges.empty() )
+    if ( ranges == nullptr || rangeCount == 0 )
     {
-        std::fwrite( line.data(), 1, line.size(), stdout );
+        if ( !line.empty() )
+        {
+            std::fwrite( line.data(), 1, line.size(), stdout );
+        }
         return;
     }
 
-    // 区间可能重叠 / 嵌套：按字节标记合并为若干连续着色段
-    std::vector<uint8_t> colored( line.size(), 0 );
-    for ( const auto& r : ranges )
+    ThreadScratch& s = scratch();
+    s.merged.clear();
+    s.merged.reserve( rangeCount );
+    for ( size_t i = 0; i < rangeCount; ++i )
     {
-        const size_t b = std::min( r.begin, line.size() );
-        const size_t e = std::min( r.end, line.size() );
-        for ( size_t i = b; i < e; ++i )
+        size_t b = std::min( ranges[ i ].begin, line.size() );
+        size_t e = std::min( ranges[ i ].end, line.size() );
+        if ( e > b )
         {
-            colored[ i ] = 1;
+            s.merged.push_back( ColorRange { b, e } );
         }
+    }
+    if ( s.merged.empty() )
+    {
+        if ( !line.empty() )
+        {
+            std::fwrite( line.data(), 1, line.size(), stdout );
+        }
+        return;
     }
 
-    const char* color = colorCodeFor( level );
-    bool inColor      = false;
-    size_t runStart   = 0;
-    for ( size_t i = 0; i <= line.size(); ++i )
+    std::sort( s.merged.begin(),
+               s.merged.end(),
+               []( const ColorRange& a, const ColorRange& b )
+               { return a.begin < b.begin; } );
+
+    // 合并重叠/相邻区间
+    size_t w = 0;
+    for ( size_t i = 0; i < s.merged.size(); ++i )
     {
-        const bool cur = ( i < line.size() ) ? ( colored[ i ] != 0 ) : false;
-        if ( cur != inColor )
+        if ( w > 0 && s.merged[ i ].begin <= s.merged[ w - 1 ].end )
         {
-            std::fwrite( line.data() + runStart, 1, i - runStart, stdout );
-            runStart = i;
-            if ( cur )
-            {
-                std::fputs( color, stdout );
-                inColor = true;
-            }
-            else
-            {
-                std::fputs( RESET, stdout );
-                inColor = false;
-            }
+            s.merged[ w - 1 ].end =
+                std::max( s.merged[ w - 1 ].end, s.merged[ i ].end );
+        }
+        else
+        {
+            s.merged[ w++ ] = s.merged[ i ];
         }
     }
-    // 末尾未着色的尾巴（不在任何区间内）：循环只在与 color 段切换处写出，
-    // 全程无 color 段或尾巴超过最后一段时由这里补写
-    if ( runStart < line.size() && !inColor )
+    s.merged.resize( w );
+
+    const char* color   = colorCodeFor( r.level );
+    const bool hasColor = color[ 0 ] != '\0';
+    size_t pos          = 0;
+    for ( const auto& rng : s.merged )
     {
-        std::fwrite(
-            line.data() + runStart, 1, line.size() - runStart, stdout );
+        if ( rng.begin > pos )
+        {
+            std::fwrite( line.data() + pos, 1, rng.begin - pos, stdout );
+        }
+        if ( hasColor )
+        {
+            std::fputs( color, stdout );
+        }
+        std::fwrite( line.data() + rng.begin, 1, rng.end - rng.begin, stdout );
+        if ( hasColor )
+        {
+            std::fputs( RESET, stdout );
+        }
+        pos = rng.end;
+    }
+    if ( pos < line.size() )
+    {
+        std::fwrite( line.data() + pos, 1, line.size() - pos, stdout );
     }
 }
 
-void colorPrint( uint32_t level, const char* str )
+void writeFileLine( const std::string& line )
 {
-    switch ( level )
+#ifndef YY_LOG_NO_FILE_SAVE
+    g_ctrl.saveMessage( line.data(), line.size() );
+#else
+    (void)line;
+#endif
+}
+
+void writeUserCallback( const RecordView& r )
+{
+    auto holder = std::atomic_load( &g_handle );
+    if ( !holder || !( *holder ) )
     {
-        case Level_Fatal :
-            printf( BOLDYELLOW "%s" RESET, str );
-            break;
+        return;
+    }
+    try
+    {
+        auto data        = std::make_shared<OutputData>();
+        data->time_point = r.time_point;
+        data->tid        = r.tid;
+        data->context =
+            MessageLogContext { r.model, r.file, r.func, r.level, r.line };
+        if ( r.text != nullptr && r.text_len > 0 )
+        {
+            data->user_str.assign( r.text, r.text_len );
+        }
+        data->user_str.push_back( '\n' );
+        ( *holder )( data );
+    }
+    catch ( ... )
+    {
+        // 用户回调异常不得影响业务
+    }
+}
 
-        case Level_Critica :
-            printf( BOLDCYAN "%s" RESET, str );
-            break;
+// 输出目标组合特化（由 setOutType 选择，热路径无位运算分支）
+void writeOutNone( const RecordView&,
+                   const std::string&,
+                   const ColorRange*,
+                   size_t )
+{
+}
 
-        case Level_Error :
-            printf( BOLDRED "%s" RESET, str );
-            break;
+void writeOutConsole( const RecordView& r,
+                      const std::string& line,
+                      const ColorRange* ranges,
+                      size_t n )
+{
+    writeConsoleLine( r, line, ranges, n );
+}
 
-        case Level_Warning :
-            printf( YELLOW "%s" RESET, str );
-            break;
+void writeOutFile( const RecordView&,
+                   const std::string& line,
+                   const ColorRange*,
+                   size_t )
+{
+    writeFileLine( line );
+}
 
-        case Level_Notice :
-            printf( BLUE "%s" RESET, str );
-            break;
+void writeOutUser( const RecordView& r,
+                   const std::string&,
+                   const ColorRange*,
+                   size_t )
+{
+    writeUserCallback( r );
+}
 
-        case Level_Info :
-            printf( BLUE "%s" RESET, str );
-            break;
+void writeOutConsoleFile( const RecordView& r,
+                          const std::string& line,
+                          const ColorRange* ranges,
+                          size_t n )
+{
+    writeConsoleLine( r, line, ranges, n );
+    writeFileLine( line );
+}
 
-        case Level_Debug :
-            printf( GREEN "%s" RESET, str );
-            break;
+void writeOutConsoleUser( const RecordView& r,
+                          const std::string& line,
+                          const ColorRange* ranges,
+                          size_t n )
+{
+    writeConsoleLine( r, line, ranges, n );
+    writeUserCallback( r );
+}
 
-        case Level_Trace :
-            printf( "%s", str );
-            break;
+void writeOutFileUser( const RecordView& r,
+                       const std::string& line,
+                       const ColorRange*,
+                       size_t )
+{
+    writeFileLine( line );
+    writeUserCallback( r );
+}
 
+void writeOutAll( const RecordView& r,
+                  const std::string& line,
+                  const ColorRange* ranges,
+                  size_t n )
+{
+    writeConsoleLine( r, line, ranges, n );
+    writeFileLine( line );
+    writeUserCallback( r );
+}
+
+WriterFn selectWriter( OutType type )
+{
+    switch ( static_cast<uint8_t>( type ) )
+    {
+        case Out_Console :
+            return &writeOutConsole;
+        case Out_File :
+            return &writeOutFile;
+        case Out_User :
+            return &writeOutUser;
+        case Out_ConsoleAndFile :
+            return &writeOutConsoleFile;
+        case ( Out_Console | Out_User ) :
+            return &writeOutConsoleUser;
+        case ( Out_File | Out_User ) :
+            return &writeOutFileUser;
+        case Out_All :
+            return &writeOutAll;
         default :
-            break;
+            return &writeOutNone;
     }
 }
 
-void YMessageLogger::output( const char* format, ... ) const
+//==========================================================================
+// 单条记录处理（同步/异步 worker 共用）
+//==========================================================================
+
+void processRecord( const RecordView& r )
 {
-    if ( _context.level >= g_level )
+    try
+    {
+        ThreadScratch& s = scratch();
+        FormatFn fmt     = g_format_fn.load( std::memory_order_acquire );
+        if ( fmt == nullptr )
+        {
+            fmt = &formatDefault;
+        }
+        fmt( r, s.line, s.ranges );
+
+        WriterFn writer = g_write_fn.load( std::memory_order_acquire );
+        if ( writer == nullptr )
+        {
+            writer = &writeOutConsole;
+        }
+        writer( r, s.line, s.ranges.data(), s.ranges.size() );
+    }
+    catch ( ... )
+    {
+        // 日志失败绝不能传播到业务线程
+    }
+}
+
+//==========================================================================
+// 预分配环形异步队列
+//==========================================================================
+
+struct QueueSlot
+{
+    uint32_t level    = 0;
+    const char* model = nullptr;
+    const char* file  = nullptr;
+    const char* func  = nullptr;
+    uint32_t line     = 0;
+    int64_t tid       = 0;
+    TimePoint time_point {};
+    std::string text;
+};
+
+RecordView makeView( const QueueSlot& slot )
+{
+    RecordView v;
+    v.level      = slot.level;
+    v.model      = slot.model;
+    v.file       = slot.file;
+    v.func       = slot.func;
+    v.line       = slot.line;
+    v.tid        = slot.tid;
+    v.time_point = slot.time_point;
+    v.text       = slot.text.data();
+    v.text_len   = slot.text.size();
+    return v;
+}
+
+class AsyncQueue
+{
+public:
+    explicit AsyncQueue( size_t capacity )
+        : capacity_( capacity > 0 ? capacity : 1 )
+        , slots_( capacity_ )
+        , batch_( std::min( capacity_, kAsyncBatchSize ) )
+    {
+        worker_ = std::thread( [ this ]() { workerLoop(); } );
+        worker_.detach();
+        workerThreadId_.store( workerIdGuess(), std::memory_order_release );
+    }
+
+    ~AsyncQueue() = default;
+
+    void push( const RecordView& v )
+    {
+        std::unique_lock<std::mutex> lk( mutex_ );
+        while ( count_ >= capacity_ )
+        {
+            // 默认 Block 策略：背压等待空槽
+            cv_space_.wait( lk, [ this ]() { return count_ < capacity_; } );
+        }
+
+        QueueSlot& slot = slots_[ tail_ ];
+        slot.level      = v.level;
+        slot.model      = v.model;
+        slot.file       = v.file;
+        slot.func       = v.func;
+        slot.line       = v.line;
+        slot.tid        = v.tid;
+        slot.time_point = v.time_point;
+        slot.text.assign( v.text != nullptr ? v.text : "",
+                          v.text != nullptr ? v.text_len : 0 );
+        tail_ = ( tail_ + 1 ) % capacity_;
+        ++count_;
+        lk.unlock();
+        cv_not_empty_.notify_one();
+    }
+
+    void flush()
+    {
+        if ( isWorkerThread() )
+        {
+            return;
+        }
+        std::unique_lock<std::mutex> lk( mutex_ );
+        cv_done_.wait( lk, [ this ]() { return count_ == 0 && !processing_; } );
+    }
+
+    bool isWorkerThread() const
+    {
+        return workerThreadId_.load( std::memory_order_acquire )
+                   == yy::compat::currentThreadId()
+               && workerThreadId_.load( std::memory_order_acquire ) != 0;
+    }
+
+private:
+    static int64_t workerIdGuess() { return 0; }
+
+    void workerLoop()
+    {
+        workerThreadId_.store( yy::compat::currentThreadId(),
+                               std::memory_order_release );
+        for ( ;; )
+        {
+            size_t n = 0;
+            {
+                std::unique_lock<std::mutex> lk( mutex_ );
+                cv_not_empty_.wait( lk, [ this ]() { return count_ > 0; } );
+                processing_ = true;
+                while ( count_ > 0 && n < batch_.size() )
+                {
+                    QueueSlot& slot        = slots_[ head_ ];
+                    batch_[ n ].level      = slot.level;
+                    batch_[ n ].model      = slot.model;
+                    batch_[ n ].file       = slot.file;
+                    batch_[ n ].func       = slot.func;
+                    batch_[ n ].line       = slot.line;
+                    batch_[ n ].tid        = slot.tid;
+                    batch_[ n ].time_point = slot.time_point;
+                    batch_[ n ].text.swap( slot.text );
+                    head_ = ( head_ + 1 ) % capacity_;
+                    --count_;
+                    ++n;
+                }
+            }
+            cv_space_.notify_all();
+
+            for ( size_t i = 0; i < n; ++i )
+            {
+                try
+                {
+                    processRecord( makeView( batch_[ i ] ) );
+                }
+                catch ( ... )
+                {
+                }
+            }
+
+            {
+                std::lock_guard<std::mutex> lk( mutex_ );
+                for ( size_t i = 0; i < n; ++i )
+                {
+                    batch_[ i ].text.clear();
+                }
+                processing_ = false;
+            }
+            cv_done_.notify_all();
+        }
+    }
+
+    size_t capacity_ { 0 };
+    std::vector<QueueSlot> slots_;
+    std::vector<QueueSlot> batch_;
+    size_t head_ { 0 };
+    size_t tail_ { 0 };
+    size_t count_ { 0 };
+    bool processing_ { false };
+    std::mutex mutex_;
+    std::condition_variable cv_not_empty_;
+    std::condition_variable cv_space_;
+    std::condition_variable cv_done_;
+    std::thread worker_;
+    mutable std::atomic<int64_t> workerThreadId_ { 0 };
+};
+
+void onProcessExit()
+{
+    AsyncQueue* q = g_async_queue.load( std::memory_order_acquire );
+    if ( q != nullptr )
+    {
+        q->flush();
+    }
+#ifndef YY_LOG_NO_FILE_SAVE
+    g_ctrl.flush();
+#endif
+}
+
+void registerExitFlushOnce()
+{
+    if ( !g_exitFlushRegistered.exchange( true, std::memory_order_acq_rel ) )
+    {
+        std::atexit( &onProcessExit );
+    }
+}
+
+std::mutex* queueInitMutex()
+{
+    static std::mutex* m = new std::mutex();
+    return m;
+}
+
+AsyncQueue& asyncQueue()
+{
+    AsyncQueue* q = g_async_queue.load( std::memory_order_acquire );
+    if ( q != nullptr )
+    {
+        return *q;
+    }
+    std::lock_guard<std::mutex> lk( *queueInitMutex() );
+    q = g_async_queue.load( std::memory_order_acquire );
+    if ( q == nullptr )
+    {
+        registerExitFlushOnce();
+        q = new AsyncQueue( kAsyncQueueCapacity );
+        g_async_queue.store( q, std::memory_order_release );
+    }
+    return *q;
+}
+
+void flushAsyncQueue()
+{
+    AsyncQueue* q = g_async_queue.load( std::memory_order_acquire );
+    if ( q != nullptr )
+    {
+        q->flush();
+    }
+}
+
+void submitAsync( const RecordView& v )
+{
+    // 后台线程自身再次打日志（如用户回调内）时直接同步处理，避免满队列自锁
+    AsyncQueue* q = g_async_queue.load( std::memory_order_acquire );
+    if ( q != nullptr && q->isWorkerThread() )
+    {
+        processRecord( v );
+        return;
+    }
+    asyncQueue().push( v );
+}
+
+// 同步提交：直接在当前线程处理
+void submitSync( const RecordView& v )
+{
+    processRecord( v );
+}
+
+//==========================================================================
+// 记录提交与时间戳采样
+//==========================================================================
+
+void commitRecord( const RecordView& v )
+{
+    if ( !YMessageLoggerCtrl::isEnabled( v.level ) )
     {
         return;
     }
-
-    auto data        = std::make_shared<OutputData>();
-    data->time_point = std::chrono::system_clock::now();
-    data->context    = _context;
-    data->tid        = getTid();
-
-    const size_t buffsize              = 1024;
-    thread_local char buff[ buffsize ] = { 0 };
-    va_list args;
-    va_start( args, format );
-    auto size = vsnprintf( buff, buffsize, format, args );
-    va_end( args );
-
-    if ( size < 0 )
+    try
     {
-        size = 0;
-    }
-    else if ( static_cast<size_t>( size ) >= buffsize )
-    {
-        size = buffsize - 1;  // 输出被截断
-    }
-    data->user_str = std::string( buff, size ) + '\n';
-
-    // 在另一个线程中工作
-    auto pf = [ data ]()
-    {
-        if ( g_outtype != Out_User )
+        SubmitFn submit = g_submit_fn.load( std::memory_order_acquire );
+        if ( submit == nullptr )
         {
-            bool usePattern = false;
-            {
-                std::lock_guard<std::mutex> lk( patternMutex() );
-                usePattern = !compiledPattern().empty();
-            }
-
-            if ( usePattern )
-            {
-                // ---- T-20: pattern 路径（一次性编译的片段数组顺序格式化）----
-                std::string line;
-                std::vector<ColorRange> ranges;
-                {
-                    std::lock_guard<std::mutex> lk( patternMutex() );
-                    renderPatternLine( compiledPattern(), *data, line, ranges );
-                }
-
-                if ( ( g_outtype & Out_Console ) != 0 )
-                {
-                    colorPrintPattern( data->context.level, line, ranges );
-                }
-
-#ifndef YY_LOG_NO_FILE_SAVE
-                if ( ( g_outtype & Out_File ) != 0 )
-                {
-                    // 文件输出忽略颜色标记（renderPatternLine 不写入转义码）
-                    g_ctrl.saveMessage( line.data(), line.size() );
-                }
-#endif
-            }
-            else
-            {
-                // ---- 默认路径（与历史版本逐字节一致）----
-                const size_t buff_size       = 2048;
-                char buff_local[ buff_size ] = { 0 };
-                auto len                     = sprintf(
-                    buff_local,
-                    " [%s][%s][%s][%c][%lld][%s:%u][%s]:",
-                    YDateTime::getTimestamp( data->time_point, E_DayTimeUs ),
-                    getCategory().c_str(),
-                    data->context.model,
-                    levelStr( data->context.level ),
-                    static_cast<long long>( data->tid ),
-                    getFileName( data->context.file ).data(),
-                    data->context.line,
-                    data->context.function );
-
-                if ( ( g_outtype & Out_Console ) != 0 )
-                {
-                    colorPrint( data->context.level, buff_local );
-                    std::cout << data->user_str;
-                }
-
-#ifndef YY_LOG_NO_FILE_SAVE
-                if ( ( g_outtype & Out_File ) != 0 )
-                {
-                    memcpy( buff_local + len,
-                            data->user_str.data(),
-                            data->user_str.size() );
-
-                    g_ctrl.saveMessage( buff_local,
-                                        len + data->user_str.size() );
-                }
-#endif
-            }
+            submit = &submitAsync;
         }
-
-        if ( ( g_handle != nullptr ) && ( ( g_outtype & Out_User ) != 0 ) )
-        {
-            g_handle( data );
-        }
-    };
-
-    // 注意：pushBack 返回 bool（有界队列饱和语义），
-    // 此处日志落盘无界池必然入队成功，显式丢弃返回值
-    if ( g_bSyncType )
+        submit( v );
+    }
+    catch ( ... )
     {
-        pf();
+    }
+}
+
+TimePoint nowTimePoint()
+{
+    return std::chrono::system_clock::now();
+}
+
+}  // namespace
+
+//==========================================================================
+// YDebug 实现
+//==========================================================================
+
+YDebug::YDebug() noexcept
+{
+    _data   = _small;
+    _cap    = sizeof( _small );
+    _len    = 0;
+    _active = false;
+}
+
+YDebug::YDebug( uint32_t level,
+                const char* file,
+                uint32_t line,
+                const char* function,
+                const char* name )
+{
+    _data    = _small;
+    _cap     = sizeof( _small );
+    _len     = 0;
+    _context = MessageLogContext { name, file, function, level, line };
+    _active  = YMessageLoggerCtrl::isEnabled( level );
+    if ( _active )
+    {
+        _time_point = nowTimePoint();
+        _tid        = getTid();
+    }
+}
+
+YDebug::~YDebug()
+{
+    try
+    {
+        if ( _active )
+        {
+            RecordView v;
+            v.level      = _context.level;
+            v.model      = _context.model;
+            v.file       = _context.file;
+            v.func       = _context.function;
+            v.line       = _context.line;
+            v.tid        = _tid;
+            v.time_point = _time_point;
+            v.text       = _data;
+            v.text_len   = _len;
+            commitRecord( v );
+        }
+    }
+    catch ( ... )
+    {
+    }
+    if ( _data != nullptr && _data != _small )
+    {
+        delete[] _data;
+    }
+}
+
+void YDebug::grow( size_t need )
+{
+    if ( _len + need <= _cap )
+    {
+        return;
+    }
+    size_t newCap = _cap * 2;
+    while ( newCap < _len + need )
+    {
+        newCap *= 2;
+    }
+    char* newBuf = new char[ newCap ];
+    if ( _len > 0 )
+    {
+        std::memcpy( newBuf, _data, _len );
+    }
+    if ( _data != _small )
+    {
+        delete[] _data;
+    }
+    _data = newBuf;
+    _cap  = newCap;
+}
+
+void YDebug::appendRaw( const char* data, size_t len )
+{
+    if ( !_active || data == nullptr || len == 0 )
+    {
+        return;
+    }
+    grow( len );
+    std::memcpy( _data + _len, data, len );
+    _len += len;
+}
+
+YDebug& YDebug::write( const char* data, size_t len )
+{
+    appendRaw( data, len );
+    return *this;
+}
+
+void YDebug::appendUnsigned( unsigned long long value )
+{
+    char buf[ 24 ];
+    int n = 0;
+    do
+    {
+        buf[ n++ ] = static_cast<char>( '0' + ( value % 10 ) );
+        value /= 10;
+    }
+    while ( value != 0 );
+    char out[ 24 ];
+    for ( int i = 0; i < n; ++i )
+    {
+        out[ i ] = buf[ n - 1 - i ];
+    }
+    appendRaw( out, static_cast<size_t>( n ) );
+}
+
+void YDebug::appendSigned( long long value )
+{
+    if ( value < 0 )
+    {
+        appendRaw( "-", 1 );
+        appendUnsigned( static_cast<unsigned long long>( -( value + 1 ) )
+                        + 1ULL );
     }
     else
     {
-        (void)WorkThread::getTaskThread().pushBack( pf );
+        appendUnsigned( static_cast<unsigned long long>( value ) );
     }
 }
 
-void YMessageLoggerCtrl::setGlobalCategory( const char* category )
+YDebug& YDebug::operator<<( bool value )
 {
-    if ( std::strlen( category ) > 1 )
+    if ( _active )
     {
-        getCategory() = category;
+        appendRaw( value ? "true" : "false", value ? 4 : 5 );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( char value )
+{
+    if ( _active )
+    {
+        appendRaw( &value, 1 );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( signed char value )
+{
+    return ( *this ) << static_cast<int>( value );
+}
+
+YDebug& YDebug::operator<<( unsigned char value )
+{
+    return ( *this ) << static_cast<unsigned int>( value );
+}
+
+YDebug& YDebug::operator<<( short value )
+{
+    return ( *this ) << static_cast<int>( value );
+}
+
+YDebug& YDebug::operator<<( unsigned short value )
+{
+    return ( *this ) << static_cast<unsigned int>( value );
+}
+
+YDebug& YDebug::operator<<( int value )
+{
+    if ( _active )
+    {
+        appendSigned( value );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( unsigned int value )
+{
+    if ( _active )
+    {
+        appendUnsigned( value );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( long value )
+{
+    return ( *this ) << static_cast<long long>( value );
+}
+
+YDebug& YDebug::operator<<( unsigned long value )
+{
+    return ( *this ) << static_cast<unsigned long long>( value );
+}
+
+YDebug& YDebug::operator<<( long long value )
+{
+    if ( _active )
+    {
+        appendSigned( value );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( unsigned long long value )
+{
+    if ( _active )
+    {
+        appendUnsigned( value );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( float value )
+{
+    return ( *this ) << static_cast<double>( value );
+}
+
+YDebug& YDebug::operator<<( double value )
+{
+    if ( _active )
+    {
+        char buf[ 64 ];
+        int n = std::snprintf( buf, sizeof( buf ), "%g", value );
+        if ( n > 0 )
+        {
+            appendRaw( buf, static_cast<size_t>( std::min<int>( n, 63 ) ) );
+        }
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( long double value )
+{
+    if ( _active )
+    {
+        char buf[ 96 ];
+        int n = std::snprintf( buf, sizeof( buf ), "%Lg", value );
+        if ( n > 0 )
+        {
+            appendRaw( buf, static_cast<size_t>( std::min<int>( n, 95 ) ) );
+        }
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( const char* value )
+{
+    if ( _active && value != nullptr )
+    {
+        appendRaw( value, std::strlen( value ) );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( char* value )
+{
+    return ( *this ) << static_cast<const char*>( value );
+}
+
+YDebug& YDebug::operator<<( const std::string& value )
+{
+    if ( _active )
+    {
+        appendRaw( value.data(), value.size() );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( std::string_view value )
+{
+    if ( _active )
+    {
+        appendRaw( value.data(), value.size() );
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( const void* value )
+{
+    if ( _active )
+    {
+        appendRaw( "0x", 2 );
+        const uintptr_t p = reinterpret_cast<uintptr_t>( value );
+        char buf[ 2 * sizeof( uintptr_t ) + 1 ];
+        int n = std::snprintf(
+            buf, sizeof( buf ), "%llx", static_cast<unsigned long long>( p ) );
+        if ( n > 0 )
+        {
+            appendRaw( buf, static_cast<size_t>( n ) );
+        }
+    }
+    return *this;
+}
+
+YDebug& YDebug::operator<<( std::nullptr_t )
+{
+    if ( _active )
+    {
+        appendRaw( "nullptr", 7 );
+    }
+    return *this;
+}
+
+//==========================================================================
+// YMessageLogger 实现
+//==========================================================================
+
+void YMessageLogger::output( const char* format, ... ) const
+{
+    if ( !YMessageLoggerCtrl::isEnabled( _context.level ) )
+    {
+        return;
+    }
+    try
+    {
+        TimePoint tp      = nowTimePoint();
+        const int64_t tid = getTid();
+
+        const char* fmt = ( format != nullptr ) ? format : "";
+        char stackBuf[ 1024 ];
+        va_list args;
+        va_start( args, format );
+        const int needed =
+            std::vsnprintf( stackBuf, sizeof( stackBuf ), fmt, args );
+        va_end( args );
+        if ( needed < 0 )
+        {
+            return;
+        }
+
+        const char* text = stackBuf;
+        size_t textLen   = 0;
+        thread_local std::string tlDynamic;
+        if ( static_cast<size_t>( needed ) < sizeof( stackBuf ) )
+        {
+            textLen = static_cast<size_t>( needed );
+        }
+        else
+        {
+            tlDynamic.resize( static_cast<size_t>( needed ) + 1 );
+            va_list args2;
+            va_start( args2, format );
+            std::vsnprintf( tlDynamic.data(), tlDynamic.size(), fmt, args2 );
+            va_end( args2 );
+            text    = tlDynamic.data();
+            textLen = static_cast<size_t>( needed );
+        }
+
+        RecordView v;
+        v.level      = _context.level;
+        v.model      = _context.model;
+        v.file       = _context.file;
+        v.func       = _context.function;
+        v.line       = _context.line;
+        v.tid        = tid;
+        v.time_point = tp;
+        v.text       = text;
+        v.text_len   = textLen;
+        commitRecord( v );
+    }
+    catch ( ... )
+    {
+    }
+}
+
+YDebug YMessageLogger::output() const
+{
+    return YDebug( _context.level,
+                   _context.file,
+                   _context.line,
+                   _context.function,
+                   _context.model );
+}
+
+YDebug YMessageLogger::stream() const
+{
+    return YDebug( _context.level,
+                   _context.file,
+                   _context.line,
+                   _context.function,
+                   _context.model );
+}
+
+YDebug YMessageLogger::noDebug() const
+{
+    return YDebug();
+}
+
+//==========================================================================
+// YMessageLoggerCtrl 实现
+//==========================================================================
+
+void YMessageLoggerCtrl::setOutType( OutType type )
+{
+    g_outtype.store( static_cast<uint8_t>( type ), std::memory_order_release );
+    g_write_fn.store( selectWriter( type ), std::memory_order_release );
+
+    if ( ( type & Out_File ) != 0 )
+    {
+        auto log_exit = []( int32_t id )
+        { yyFatal( "get signal %d, eixt!", id ); };
+        CrashExit::getCrashExit().regeditSigalWork( &g_outtypeToken,
+                                                    std::move( log_exit ) );
+    }
+    else
+    {
+        flush();
+        CrashExit::getCrashExit().removeSigaWork( &g_outtypeToken );
     }
 }
 
 bool YMessageLoggerCtrl::setPattern( const std::string& pattern )
 {
-    // 空串 = 恢复默认格式（输出与历史版本逐字节一致）
+    if ( pattern.empty() )
+    {
+        g_pattern.store( nullptr, std::memory_order_release );
+        g_format_fn.store( &formatDefault, std::memory_order_release );
+        return true;
+    }
+
     std::vector<PatternFragment> frags = compilePattern( pattern );
-    std::lock_guard<std::mutex> lk( patternMutex() );
-    compiledPattern().swap( frags );
-    compiledColorRanges().clear();
+    if ( frags.empty() )
+    {
+        g_pattern.store( nullptr, std::memory_order_release );
+        g_format_fn.store( &formatDefault, std::memory_order_release );
+        return true;
+    }
+
+    // pattern 编译产物有意泄漏：热路径无锁读取，setPattern 极少调用
+    PatternData* data = new PatternData();
+    data->frags       = std::move( frags );
+    g_pattern.store( data, std::memory_order_release );
+    g_format_fn.store( &formatPattern, std::memory_order_release );
     return true;
+}
+
+void YMessageLoggerCtrl::setGlobalCategory( const char* category )
+{
+    if ( category != nullptr && std::strlen( category ) > 1 )
+    {
+        getCategory() = category;
+    }
 }
 
 void YMessageLoggerCtrl::setLevel( MsgLevel level )
 {
-    g_level = level;
+    g_level.store( static_cast<uint8_t>( level ), std::memory_order_release );
+    EnabledTable& t          = enabledTable();
+    const uint32_t threshold = static_cast<uint32_t>( level );
+    for ( uint32_t i = 0; i <= Level_All; ++i )
+    {
+        const bool on =
+            ( i >= Level_Fatal && i <= kLastMsgLevel && i <= threshold );
+        t.enabled[ i ].store( on, std::memory_order_release );
+    }
 }
 
-void YMessageLoggerCtrl::setUserMessageHandler( UserMessageHandler handle )
+bool YMessageLoggerCtrl::isEnabled( uint32_t level ) noexcept
 {
-    g_handle = handle;
-}
-
-void YMessageLoggerCtrl::setOutType( OutType type )
-{
-    g_outtype = type;
-    if ( ( g_outtype & Out_File ) != 0 )
+    if ( level > kLastMsgLevel )
     {
-        auto log_exit = []( int32_t id )
-        { yyFatal( "get signal %d, eixt!", id ); };
-        CrashExit::getCrashExit().regeditSigalWork( &g_outtype, log_exit );
+        return false;
     }
-    else
-    {
-        flush();
-        CrashExit::getCrashExit().removeSigaWork( &g_outtype );
-    }
+    return enabledTable().enabled[ level ].load( std::memory_order_acquire );
 }
 
 void YMessageLoggerCtrl::setMsgLogCfg( MsgLogCfg& cfg )
 {
 #ifndef YY_LOG_NO_FILE_SAVE
     g_ctrl.setLogCfg( cfg );
-    WorkThread::getTaskThread().pushBack( []() { g_ctrl.init(); } );
+    g_ctrl.init();
 #else
     (void)cfg;
 #endif
@@ -742,17 +1628,64 @@ void YMessageLoggerCtrl::setMsgLogCfg( MsgLogCfg& cfg )
 
 void YMessageLoggerCtrl::flush()
 {
+    flushAsyncQueue();
 #ifndef YY_LOG_NO_FILE_SAVE
     g_ctrl.flush();
 #endif
 }
 
-void YMessageLoggerCtrl::setSyncType()
+std::string YMessageLoggerCtrl::getLastFileLogError()
 {
-    g_bSyncType = true;
+#ifndef YY_LOG_NO_FILE_SAVE
+    return g_ctrl.getLastError();
+#else
+    return std::string();
+#endif
 }
 
-// void YMessageLogger::output(const std::iostream& fs)
-//{}
+void YMessageLoggerCtrl::setSyncType()
+{
+    flushAsyncQueue();
+    g_submit_fn.store( &submitSync, std::memory_order_release );
+}
+
+void YMessageLoggerCtrl::setUserMessageHandler( UserMessageHandler handle )
+{
+    std::shared_ptr<const UserMessageHandler> next;
+    if ( handle )
+    {
+        next = std::make_shared<const UserMessageHandler>( std::move( handle ) );
+    }
+    std::atomic_store( &g_handle, std::move( next ) );
+}
+
+// 进程启动即建立默认函数指针配置（仅静态基础配置，不创建线程/文件）
+namespace {
+struct StaticInitializer
+{
+    StaticInitializer()
+    {
+        g_format_fn.store( &formatDefault, std::memory_order_relaxed );
+        g_write_fn.store( selectWriter( Out_Console ),
+                          std::memory_order_relaxed );
+        g_submit_fn.store( &submitAsync, std::memory_order_relaxed );
+    }
+};
+
+StaticInitializer g_staticInitializer;
+}  // namespace
+
+//==========================================================================
+// LogSaveCtrl 全局实例（保留 YY_LOG_NO_FILE_SAVE 裁剪语义）
+//==========================================================================
+#ifndef YY_LOG_NO_FILE_SAVE
+LogSaveCtrl& getLogSaveCtrl()
+{
+    static LogSaveCtrl* ctrl = new LogSaveCtrl();
+    return *ctrl;
+}
+
+LogSaveCtrl& g_ctrl = getLogSaveCtrl();
+#endif
 
 }  // namespace yy

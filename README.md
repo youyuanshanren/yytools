@@ -28,7 +28,7 @@
 
 ## 文件结构
 
-> 命名约定（2026-12-23 起生效，见 `docs/QtCore类能力评估与Y前缀命名方案.md`）：公开类统一大写 **Y 开头**，**文件名与类同名**（`task_thread_pool.h` → `YTaskThreadPool.h`），参考 Qt 风格。极少数未加前缀的遗留类型（`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` / `CFifoWrite` / `File` / `LibraryGuard` / `CrashExit` / `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` 等）保持不变，避免破坏既有调用方。
+> 命名约定（2026-12-23 起生效，见 `docs/yytools已实现模块.md` §三.33）：公开类统一大写 **Y 开头**，**文件名与类同名**（`task_thread_pool.h` → `YTaskThreadPool.h`），参考 Qt 风格。极少数未加前缀的遗留类型（`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` / `CFifoWrite` / `File` / `LibraryGuard` / `CrashExit` / `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` 等）保持不变，避免破坏既有调用方。
 
 ```
 yytools/
@@ -208,10 +208,8 @@ yytools/
 ├── docs/                       # 设计文档与测试报告
 │   ├── yytools已实现模块.md      # 已落地能力台账（模块/头文件/demo/单测/平台限制）
 │   ├── yytools待实现模块.md      # 待实现能力池（按优先级，实现后移入上一份）
-│   ├── QtCore类能力评估与Y前缀命名方案.md
 │   ├── yypack宏使用指南.md
 │   ├── Windows平台MSVC编译测试报告.md
-│   ├── yytools双端编译测试报告.md
 │   └── doxygen/                 # Doxygen 文档生成
 │       ├── Doxyfile             # Doxygen 配置文件
 │       └── generate_docs.cmake  # CMake 脚本：查找 Doxygen → 配置 → 生成
@@ -299,6 +297,9 @@ int main( int argc, const char** argv )
 - 文件轮转：按固定名 / 序号 / 日期 / 日期时间四种命名策略；支持最大文件大小与最大文件数
 - 崩溃保护：注册 `SIGTERM / SIGSEGV / SIGABRT` 等信号，退出前刷盘
 - 宏：`yyFatal / yyCritica / yyError / yyWarning / yyNotice / yyInfo / yyDebug / yyTrace`，自动注入文件名、行号、函数名
+- 流式输出（Qt `qDebug` 风格）：`yyInfo() << "x=" << x << " name=" << name;`（printf 写法继续兼容）
+- 编译期裁剪：`No_XXX_Output` / `No_Any_Output` / `YY_LOG_ACTIVE_LEVEL`（默认 9），`YYTOOLS_LOG_NO_FILE_SAVE` 可关闭文件落盘
+- 时间戳在调用点采样（微秒精度），异步后端只做格式化，不延迟取时
 - **自定义格式（spdlog 风格 pattern）**：`YMessageLoggerCtrl::setPattern(" [%%Y-%%m-%%d %%H:%%M:%%S.%%e] [%%l] [%%t] [%%s:%%#] %%v")`；
   pattern 一次性编译成片段数组，占位符 `%Y %m %d %H %M %S %e %l %L %t %n %s %# %! %v %^...%$`（颜色区间仅控制台）、
   `%%` 字面量；未知占位符按原样输出并只告警一次；`setPattern("")` 恢复默认格式（输出与历史版本逐字节一致）
@@ -1198,7 +1199,7 @@ int main( int argc, char** argv ) { return yy::bench::main( argc, argv ); }
   `spsc_ring_buffer.push+pop` / `blocking_queue.try_push+try_pop` / `mpsc_queue.push+pop` /
   `mpsc_queue.2p1c.total` / `object_pool.acquire+release` / `lockfree_pool.acquire+release`。
 
-### 47. Qt 风格能力补齐批次（2026-12-23 落地，见 `docs/QtCore类能力评估与Y前缀命名方案.md`）
+### 47. Qt 风格能力补齐批次（2026-12-23 落地）
 
 以下模块补齐了 QtCore 常用类对应的能力，**类名与文件名统一 Y 前缀**：
 
@@ -1351,9 +1352,8 @@ cmake --build build-pc -j
 bash scripts/run_demos.sh build-pc/demo /tmp/yytools_demo_pc   # 若已有该脚本
 ```
 
-> 注：`scripts/` 当前提供 `test.sh` / `package.sh` / `count.sh`（批量 demo 运行脚本 `run_demos.sh`
-> 与 Android 推送脚本 `deploy_android.sh` 已从历史 `temp_scripts/` 迁移/归档，若缺失请按
-> `docs/yytools双端编译测试报告.md` 第六章复现命令执行）。
+> 注：`scripts/` 当前提供 `test.sh` / `package.sh` / `count.sh`；历史 `temp_scripts/` 中的
+> 批量 demo 运行与 Android 推送脚本已归档至 `backup/docs_archive_20261231/yytools双端编译测试报告.md` 第六章。
 
 覆盖的 demo（49 个）：
 
@@ -1378,7 +1378,7 @@ bash scripts/run_demos.sh build-pc/demo /tmp/yytools_demo_pc   # 若已有该脚
 | Windows x86 (MinGW i686)     | ✅ 已验证（2026-12-16 flag 批次）       | mingw 交叉编译（静态链接 PE32）→ 拷到 Win10 Pro 实机执行：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常。注意：与 MSVC 实机回归是两回事，MSVC 侧仍只有编译报告                                                                                                                                                                                                                                                                                                                        |
 | QNX 7.1 (aarch64)            | ⚠️ 仅交叉编译（2026-12-16 flag 批次） | 用 QNX 7.1 SDP（`cmake/qnx-aarch64.toolchain.cmake`）交叉编译 **195/195 目标 0 error / 0 warning**；期间修复 4 处平台缺口（`process.cpp` 的 `pipe2`/`environ`、顶层 CMake 的 `_C2` 前缀头作用域、`iconv`/`socket` 链接库）。无目标机，未实机运行。2026-12-23 命名统一批次（Y 前缀）已交叉编译通过，实机回归待下次批次                                                                                                                                                                                                                |
 
-详见 `docs/yytools双端编译测试报告.md`。
+详见 `docs/yytools已实现模块.md` §五（历史双端报告已归档至 `backup/docs_archive_20261231/`）。
 
 ---
 

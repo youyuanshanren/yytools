@@ -111,17 +111,17 @@ namespace detail {
             static_cast<P&>( __yy_pack_self ), &__yy_pack_tmp_ext ); \
     }
 
-#define YYPACK_DECODE_ACT_B( ARG, B )                                     \
-    {                                                                    \
-        yy_pack_decltype( __yy_pack_self.B ) __yy_pack_tmp = 0;          \
-        __yy_explicit_names.insert( #B );                                \
-        const bool __yy_pack_ok =                                        \
-            __yy_pack_obj.decode( #B, __yy_pack_tmp, &__yy_pack_ext );   \
-        __yy_pack_ret |= __yy_pack_ok;                                   \
-        if ( __yy_pack_ok )                                              \
-        {                                                                \
-            __yy_pack_self.B = __yy_pack_tmp;                            \
-        }                                                                \
+#define YYPACK_DECODE_ACT_B( ARG, B )                                  \
+    {                                                                  \
+        yy_pack_decltype( __yy_pack_self.B ) __yy_pack_tmp = 0;        \
+        __yy_explicit_names.insert( #B );                              \
+        const bool __yy_pack_ok =                                      \
+            __yy_pack_obj.decode( #B, __yy_pack_tmp, &__yy_pack_ext ); \
+        __yy_pack_ret |= __yy_pack_ok;                                 \
+        if ( __yy_pack_ok )                                            \
+        {                                                              \
+            __yy_pack_self.B = __yy_pack_tmp;                          \
+        }                                                              \
     }
 
 /************************************************************************
@@ -275,30 +275,30 @@ namespace detail {
  * 带 _toml 后缀，避免与 JSON 族的 __yy_pack_*_out 冲突；同一类型可同时
  * 声明 YY_PACK_JSON 与 YY_PACK_TOML，两套编解码函数互不干扰。
  ************************************************************************/
-#define YYPACK_TOML_DECODE_BEGIN_OUT( NAME )                          \
-    template <typename __YY_DOC>                                      \
-    bool __yy_pack_toml_decode_out( __YY_DOC& __yy_pack_obj,          \
-                                    NAME& __yy_pack_self,             \
+#define YYPACK_TOML_DECODE_BEGIN_OUT( NAME )                               \
+    template <typename __YY_DOC>                                           \
+    bool __yy_pack_toml_decode_out( __YY_DOC& __yy_pack_obj,               \
+                                    NAME& __yy_pack_self,                  \
                                     const yypack::Extend* __yy_pack_extp ) \
-    {                                                                 \
-        (void)__yy_pack_obj;                                          \
-        (void)__yy_pack_self;                                         \
-        (void)__yy_pack_extp;                                         \
-        bool __yy_pack_ret = false;                                   \
-        std::set<std::string> __yy_explicit_names;                    \
+    {                                                                      \
+        (void)__yy_pack_obj;                                               \
+        (void)__yy_pack_self;                                              \
+        (void)__yy_pack_extp;                                              \
+        bool __yy_pack_ret = false;                                        \
+        std::set<std::string> __yy_explicit_names;                         \
         (void)__yy_explicit_names;
 
-#define YYPACK_TOML_ENCODE_BEGIN_OUT( NAME )                          \
-    template <typename __YY_DOC>                                      \
-    bool __yy_pack_toml_encode_out( __YY_DOC& __yy_pack_obj,          \
-                                    const NAME& __yy_pack_self,        \
+#define YYPACK_TOML_ENCODE_BEGIN_OUT( NAME )                               \
+    template <typename __YY_DOC>                                           \
+    bool __yy_pack_toml_encode_out( __YY_DOC& __yy_pack_obj,               \
+                                    const NAME& __yy_pack_self,            \
                                     const yypack::Extend* __yy_pack_extp ) \
-    {                                                                 \
-        (void)__yy_pack_obj;                                          \
-        (void)__yy_pack_self;                                         \
-        (void)__yy_pack_extp;                                         \
-        bool __yy_pack_ret = false;                                   \
-        std::set<std::string> __yy_explicit_names;                    \
+    {                                                                      \
+        (void)__yy_pack_obj;                                               \
+        (void)__yy_pack_self;                                              \
+        (void)__yy_pack_extp;                                              \
+        bool __yy_pack_ret = false;                                        \
+        std::set<std::string> __yy_explicit_names;                         \
         (void)__yy_explicit_names;
 
 /************************************************************************
@@ -306,21 +306,21 @@ namespace detail {
  * @param   NAME 结构体类型名（须在全局命名空间调用）
  * @param   ... O/M/X/A/AF/I/B/C/E 分组列表
  ************************************************************************/
-#define YY_PACK_JSON( NAME, ... )                                            \
-    namespace yypack {                                                       \
-    template <>                                                              \
-    struct is_yypack_out<NAME>                                               \
-    {                                                                        \
-        static bool const value = true;                                      \
-    };                                                                       \
-    YYPACK_DECODE_BEGIN_OUT( NAME )                                          \
-    YY_PACK_N( YY_PACK_L1, YY_PACK_L1_DECODE, __VA_ARGS__ )                  \
-    return __yy_pack_ret;                                                    \
-    }                                                                        \
-    YYPACK_ENCODE_BEGIN_OUT( NAME )                                          \
-    YY_PACK_N( YY_PACK_L1, YY_PACK_L1_ENCODE, __VA_ARGS__ )                  \
-    return __yy_pack_ret;                                                    \
-    }                                                                        \
+#define YY_PACK_JSON( NAME, ... )                           \
+    namespace yypack {                                      \
+    template <>                                             \
+    struct is_yypack_out<NAME>                              \
+    {                                                       \
+        static bool const value = true;                     \
+    };                                                      \
+    YYPACK_DECODE_BEGIN_OUT( NAME )                         \
+    YY_PACK_N( YY_PACK_L1, YY_PACK_L1_DECODE, __VA_ARGS__ ) \
+    return __yy_pack_ret;                                   \
+    }                                                       \
+    YYPACK_ENCODE_BEGIN_OUT( NAME )                         \
+    YY_PACK_N( YY_PACK_L1, YY_PACK_L1_ENCODE, __VA_ARGS__ ) \
+    return __yy_pack_ret;                                   \
+    }                                                       \
     }
 
 /************************************************************************
@@ -341,21 +341,21 @@ namespace detail {
  *   YY_PACK_TOML( DeviceConfig, O(id), O(name) );
  *   std::string text = yypack::toml_pack::encode( cfg );
  ************************************************************************/
-#define YY_PACK_TOML( NAME, ... )                                             \
-    namespace yypack {                                                       \
-    template <>                                                              \
-    struct is_yypack_toml_out<NAME>                                           \
-    {                                                                        \
-        static bool const value = true;                                      \
-    };                                                                       \
-    YYPACK_TOML_DECODE_BEGIN_OUT( NAME )                                      \
-    YY_PACK_N( YY_PACK_L1, YY_PACK_L1_DECODE, __VA_ARGS__ )                  \
-    return __yy_pack_ret;                                                    \
-    }                                                                        \
-    YYPACK_TOML_ENCODE_BEGIN_OUT( NAME )                                      \
-    YY_PACK_N( YY_PACK_L1, YY_PACK_L1_ENCODE, __VA_ARGS__ )                  \
-    return __yy_pack_ret;                                                    \
-    }                                                                        \
+#define YY_PACK_TOML( NAME, ... )                           \
+    namespace yypack {                                      \
+    template <>                                             \
+    struct is_yypack_toml_out<NAME>                         \
+    {                                                       \
+        static bool const value = true;                     \
+    };                                                      \
+    YYPACK_TOML_DECODE_BEGIN_OUT( NAME )                    \
+    YY_PACK_N( YY_PACK_L1, YY_PACK_L1_DECODE, __VA_ARGS__ ) \
+    return __yy_pack_ret;                                   \
+    }                                                       \
+    YYPACK_TOML_ENCODE_BEGIN_OUT( NAME )                    \
+    YY_PACK_N( YY_PACK_L1, YY_PACK_L1_ENCODE, __VA_ARGS__ ) \
+    return __yy_pack_ret;                                   \
+    }                                                       \
     }
 
 /************************************************************************
@@ -376,57 +376,57 @@ namespace detail {
  *   YY_PACK_MEMBERS( DeviceConfig, id, name, channels );
  *   YY_PACK_JSON_X( DeviceConfig );
  ************************************************************************/
-#define YY_PACK_JSON_X( NAME )                                              \
-    namespace yypack {                                                      \
-    template <>                                                             \
-    struct is_yypack_out<NAME>                                              \
-    {                                                                       \
-        static bool const value = true;                                     \
-    };                                                                      \
-    template <typename __YY_DOC>                                            \
-    bool __yy_pack_decode_out( __YY_DOC& __yy_pack_obj,                     \
-                               NAME& __yy_pack_self,                        \
-                               const yypack::Extend* __yy_pack_extp )       \
-    {                                                                       \
-        (void)__yy_pack_obj;                                                \
-        (void)__yy_pack_self;                                               \
-        (void)__yy_pack_extp;                                               \
-        bool __yy_pack_ret = false;                                         \
-        yypack::Extend __yy_pack_ext( 0, nullptr );                         \
-        (void)__yy_pack_ext;                                                \
-        yy::detail::forEachField(                                           \
-            yy::detail::MemberList<NAME>::fields(),                         \
-            [ & ]( const char* __yy_pack_name, auto __yy_pack_ptr )         \
-            {                                                               \
-                __yy_pack_ret |=                                            \
-                    __yy_pack_obj.decode( __yy_pack_name,                   \
-                                          __yy_pack_self.*__yy_pack_ptr,    \
-                                          &__yy_pack_ext );                 \
-            } );                                                            \
-        return __yy_pack_ret;                                               \
-    }                                                                       \
-    template <typename __YY_DOC>                                            \
-    bool __yy_pack_encode_out( __YY_DOC& __yy_pack_obj,                     \
-                               const NAME& __yy_pack_self,                  \
-                               const yypack::Extend* __yy_pack_extp )       \
-    {                                                                       \
-        (void)__yy_pack_obj;                                                \
-        (void)__yy_pack_self;                                               \
-        (void)__yy_pack_extp;                                               \
-        bool __yy_pack_ret = false;                                         \
-        yypack::Extend __yy_pack_ext( 0, nullptr );                         \
-        (void)__yy_pack_ext;                                                \
-        yy::detail::forEachField(                                           \
-            yy::detail::MemberList<NAME>::fields(),                         \
-            [ & ]( const char* __yy_pack_name, auto __yy_pack_ptr )         \
-            {                                                               \
-                __yy_pack_ret |=                                            \
-                    __yy_pack_obj.encode( __yy_pack_name,                   \
-                                          __yy_pack_self.*__yy_pack_ptr,    \
-                                          &__yy_pack_ext );                 \
-            } );                                                            \
-        return __yy_pack_ret;                                               \
-    }                                                                       \
+#define YY_PACK_JSON_X( NAME )                                           \
+    namespace yypack {                                                   \
+    template <>                                                          \
+    struct is_yypack_out<NAME>                                           \
+    {                                                                    \
+        static bool const value = true;                                  \
+    };                                                                   \
+    template <typename __YY_DOC>                                         \
+    bool __yy_pack_decode_out( __YY_DOC& __yy_pack_obj,                  \
+                               NAME& __yy_pack_self,                     \
+                               const yypack::Extend* __yy_pack_extp )    \
+    {                                                                    \
+        (void)__yy_pack_obj;                                             \
+        (void)__yy_pack_self;                                            \
+        (void)__yy_pack_extp;                                            \
+        bool __yy_pack_ret = false;                                      \
+        yypack::Extend __yy_pack_ext( 0, nullptr );                      \
+        (void)__yy_pack_ext;                                             \
+        yy::detail::forEachField(                                        \
+            yy::detail::MemberList<NAME>::fields(),                      \
+            [ & ]( const char* __yy_pack_name, auto __yy_pack_ptr )      \
+            {                                                            \
+                __yy_pack_ret |=                                         \
+                    __yy_pack_obj.decode( __yy_pack_name,                \
+                                          __yy_pack_self.*__yy_pack_ptr, \
+                                          &__yy_pack_ext );              \
+            } );                                                         \
+        return __yy_pack_ret;                                            \
+    }                                                                    \
+    template <typename __YY_DOC>                                         \
+    bool __yy_pack_encode_out( __YY_DOC& __yy_pack_obj,                  \
+                               const NAME& __yy_pack_self,               \
+                               const yypack::Extend* __yy_pack_extp )    \
+    {                                                                    \
+        (void)__yy_pack_obj;                                             \
+        (void)__yy_pack_self;                                            \
+        (void)__yy_pack_extp;                                            \
+        bool __yy_pack_ret = false;                                      \
+        yypack::Extend __yy_pack_ext( 0, nullptr );                      \
+        (void)__yy_pack_ext;                                             \
+        yy::detail::forEachField(                                        \
+            yy::detail::MemberList<NAME>::fields(),                      \
+            [ & ]( const char* __yy_pack_name, auto __yy_pack_ptr )      \
+            {                                                            \
+                __yy_pack_ret |=                                         \
+                    __yy_pack_obj.encode( __yy_pack_name,                \
+                                          __yy_pack_self.*__yy_pack_ptr, \
+                                          &__yy_pack_ext );              \
+            } );                                                         \
+        return __yy_pack_ret;                                            \
+    }                                                                    \
     }
 
 /************************************************************************
@@ -447,57 +447,57 @@ namespace detail {
  *   YY_PACK_MEMBERS( DeviceConfig, id, name, channels );
  *   YY_PACK_TOML_X( DeviceConfig );
  ************************************************************************/
-#define YY_PACK_TOML_X( NAME )                                              \
-    namespace yypack {                                                      \
-    template <>                                                             \
-    struct is_yypack_toml_out<NAME>                                         \
-    {                                                                       \
-        static bool const value = true;                                     \
-    };                                                                      \
-    template <typename __YY_DOC>                                            \
-    bool __yy_pack_toml_decode_out( __YY_DOC& __yy_pack_obj,                \
-                                    NAME& __yy_pack_self,                   \
-                                    const yypack::Extend* __yy_pack_extp )  \
-    {                                                                       \
-        (void)__yy_pack_obj;                                                \
-        (void)__yy_pack_self;                                               \
-        (void)__yy_pack_extp;                                               \
-        bool __yy_pack_ret = false;                                         \
-        yypack::Extend __yy_pack_ext( 0, nullptr );                         \
-        (void)__yy_pack_ext;                                                \
-        yy::detail::forEachField(                                           \
-            yy::detail::MemberList<NAME>::fields(),                         \
-            [ & ]( const char* __yy_pack_name, auto __yy_pack_ptr )         \
-            {                                                               \
-                __yy_pack_ret |=                                            \
-                    __yy_pack_obj.decode( __yy_pack_name,                   \
-                                          __yy_pack_self.*__yy_pack_ptr,    \
-                                          &__yy_pack_ext );                 \
-            } );                                                            \
-        return __yy_pack_ret;                                               \
-    }                                                                       \
-    template <typename __YY_DOC>                                            \
-    bool __yy_pack_toml_encode_out( __YY_DOC& __yy_pack_obj,                \
-                                    const NAME& __yy_pack_self,             \
-                                    const yypack::Extend* __yy_pack_extp )  \
-    {                                                                       \
-        (void)__yy_pack_obj;                                                \
-        (void)__yy_pack_self;                                               \
-        (void)__yy_pack_extp;                                               \
-        bool __yy_pack_ret = false;                                         \
-        yypack::Extend __yy_pack_ext( 0, nullptr );                         \
-        (void)__yy_pack_ext;                                                \
-        yy::detail::forEachField(                                           \
-            yy::detail::MemberList<NAME>::fields(),                         \
-            [ & ]( const char* __yy_pack_name, auto __yy_pack_ptr )         \
-            {                                                               \
-                __yy_pack_ret |=                                            \
-                    __yy_pack_obj.encode( __yy_pack_name,                   \
-                                          __yy_pack_self.*__yy_pack_ptr,    \
-                                          &__yy_pack_ext );                 \
-            } );                                                            \
-        return __yy_pack_ret;                                               \
-    }                                                                       \
+#define YY_PACK_TOML_X( NAME )                                             \
+    namespace yypack {                                                     \
+    template <>                                                            \
+    struct is_yypack_toml_out<NAME>                                        \
+    {                                                                      \
+        static bool const value = true;                                    \
+    };                                                                     \
+    template <typename __YY_DOC>                                           \
+    bool __yy_pack_toml_decode_out( __YY_DOC& __yy_pack_obj,               \
+                                    NAME& __yy_pack_self,                  \
+                                    const yypack::Extend* __yy_pack_extp ) \
+    {                                                                      \
+        (void)__yy_pack_obj;                                               \
+        (void)__yy_pack_self;                                              \
+        (void)__yy_pack_extp;                                              \
+        bool __yy_pack_ret = false;                                        \
+        yypack::Extend __yy_pack_ext( 0, nullptr );                        \
+        (void)__yy_pack_ext;                                               \
+        yy::detail::forEachField(                                          \
+            yy::detail::MemberList<NAME>::fields(),                        \
+            [ & ]( const char* __yy_pack_name, auto __yy_pack_ptr )        \
+            {                                                              \
+                __yy_pack_ret |=                                           \
+                    __yy_pack_obj.decode( __yy_pack_name,                  \
+                                          __yy_pack_self.*__yy_pack_ptr,   \
+                                          &__yy_pack_ext );                \
+            } );                                                           \
+        return __yy_pack_ret;                                              \
+    }                                                                      \
+    template <typename __YY_DOC>                                           \
+    bool __yy_pack_toml_encode_out( __YY_DOC& __yy_pack_obj,               \
+                                    const NAME& __yy_pack_self,            \
+                                    const yypack::Extend* __yy_pack_extp ) \
+    {                                                                      \
+        (void)__yy_pack_obj;                                               \
+        (void)__yy_pack_self;                                              \
+        (void)__yy_pack_extp;                                              \
+        bool __yy_pack_ret = false;                                        \
+        yypack::Extend __yy_pack_ext( 0, nullptr );                        \
+        (void)__yy_pack_ext;                                               \
+        yy::detail::forEachField(                                          \
+            yy::detail::MemberList<NAME>::fields(),                        \
+            [ & ]( const char* __yy_pack_name, auto __yy_pack_ptr )        \
+            {                                                              \
+                __yy_pack_ret |=                                           \
+                    __yy_pack_obj.encode( __yy_pack_name,                  \
+                                          __yy_pack_self.*__yy_pack_ptr,   \
+                                          &__yy_pack_ext );                \
+            } );                                                           \
+        return __yy_pack_ret;                                              \
+    }                                                                      \
     }
 
 #endif  // YY_YYPACK_MACRO_H

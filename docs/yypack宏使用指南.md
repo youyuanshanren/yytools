@@ -1,7 +1,7 @@
 # yypack 宏使用指南
 
-> 适用版本：yytools（2026-12-21 宏族重构版）
-> 相关头文件：`yy/yypack_json.h`、`yy/yypack_text.h`、`yy/yypack_print.h`、`yy/yypack_buffer.h`、`yy/yypack_stream.h`、`yy/yypack_data_stream.h`
+> 适用版本：yytools（2026-12-31，含 TOML 族与成员注册表派生宏）
+> 相关头文件：`yy/yypack_json.h`、`yy/yypack_xml.h`、`yy/yypack_toml.h`、`yy/yypack_member.h`、`yy/yypack_text.h`、`yy/yypack_print.h`、`yy/yypack_buffer.h`、`yy/yypack_stream.h`、`yy/yypack_struct_str.h`、`yy/yypack_data_stream.h`
 
 ---
 
@@ -24,9 +24,9 @@
 > TEXT / PRINT / BUFFER / STREAM 四族各有**两个二选一**的宏：基础宏（裸成员列表）与 MEMBER 宏（`O(...)` / `C(...)` 分组）。
 > 在非 JSON 族里写 `X(F(OE), name)` 或 `M(id)`，会直接**编译报错**（分组名未定义），而不是被静默忽略。
 
-这样做的收益是：每族的语义边界清晰、编译期即可发现误用；代价是同一个类型要多种用途时，成员列表要写多遍（见 [七、组合使用](#七组合使用)）。
+这样做的收益是：每族的语义边界清晰、编译期即可发现误用；同一个类型需要多种用途时，可用 `YY_PACK_MEMBERS` 登记一份成员列表，再用各族 `_X` 派生宏复用（见 [十五、成员注册表](#十五成员注册表yy_pack_members-与派生宏)）；需要成员级修饰时仍在对应族写完整宏（见 [七、组合使用](#七组合使用)）。
 
-**本期没有复合宏**。也就是说，不存在一个 `YY_PACK_ALL` 之类的宏可以一次声明所有能力；每族各写各的。
+**没有一次性声明所有能力的复合宏**（不存在 `YY_PACK_ALL` 之类）；`YY_PACK_MEMBERS` 只登记普通成员，各族的 `_X` 派生宏按需分别调用。
 
 ---
 
@@ -34,7 +34,10 @@
 
 | 族 | 基础宏 | MEMBER 宏 | 头文件 | 用途 | 分组语法 | API |
 | --- | --- | --- | --- | --- | --- | --- |
-| JSON | `YY_PACK_JSON` | — | `yy/yypack_json.h` | JSON 编解码 | `O(...)` / `X(F(...),...)` / `M(...)` / `A(...)` / `AF(...)` / `I(...)` / `B(...)` / `C(...)` / `E(...)` | `yypack::json_pack::encode` / `decode` / `decode_file` |
+| JSON | `YY_PACK_JSON` | — | `yy/yypack_json.h` | JSON 编解码 | `O(...)` / `X(F(...),...)` / `M(...)` / `A(...)` / `AF(...)` / `I(...)` / `B(...)` / `C(...)` / `E(...)` | `yypack::json_pack::encode` / `decode` / `decode_file` / `decode_default` |
+| XML | 共用 `YY_PACK_JSON` | — | `yy/yypack_xml.h` | XML 编解码（与 JSON 共用声明） | 同 JSON + XML 专属 FLAG/别名（`ATTR` / `XML_CONTENT`、`xml:vl@elem` / `sbs` / `cdata`） | `yypack::xml_pack::encode(val, root)` / `decode` / `decode_file` |
+| TOML | `YY_PACK_TOML` | — | `yy/yypack_toml.h` | TOML 编解码 | 同 JSON（`O` / `X(F(...))` / `M` / `A` / `AF` / `I` / `B` / `C` / `E`） | `yypack::toml_pack::encode` / `decode` / `decode_file` / `decode_default` |
+| 成员注册表 | `YY_PACK_MEMBERS` | — | `yy/yypack_member.h` | 登记普通成员，供各族 `_X` 派生复用 | 裸成员列表 | `YY_PACK_TEXT_X` / `YY_PACK_PRINT_X` / `YY_PACK_JSON_X` / `YY_PACK_TOML_X` / `YY_PACK_STRUCT_STR_X` / `YY_PACK_BUFFER_X` / `YY_PACK_STREAM_X` |
 | TEXT | `YY_PACK_TEXT` | `YY_PACK_TEXT_MEMBER` | `yy/yypack_text.h` | 结构体 → 字符串（可读值 / 代码声明） | 裸成员 / `O(...)` + `C(func, member)` | `yy::text::toString` / `yy::text::toDeclaration` |
 | PRINT | `YY_PACK_PRINT` | `YY_PACK_PRINT_MEMBER` | `yy/yypack_print.h` | 重载 `operator<<`，直接 `std::cout << obj` | 裸成员 / `O(...)` + `C(func, member)` | `std::cout << obj` |
 | BUFFER | `YY_PACK_BUFFER` | `YY_PACK_BUFFER_MEMBER` | `yy/yypack_buffer.h` | 指定内存区二进制读写 | 裸成员 / `O(...)` + `C(encFunc, decFunc, member)` | `yy::buffer::write` / `read`；`yy::BufferWriter` / `yy::BufferReader` |
@@ -977,9 +980,8 @@ YY_PACK_STREAM( DeviceConfig, id, channels, tags, title );
 
 | 示例 | 覆盖内容 |
 | --- | --- |
-| `demo/demo_yypack_all.cpp` | TEXT 族与 PRINT 族：`toString`、`toDeclaration`、`std::cout << obj`、成员自定义格式化、嵌套结构体 |
-| `demo/demo_yypack_all.cpp` | BUFFER 族与 STREAM 族：内存区往返、容量不足的失败处理、`BufferWriter` / `BufferReader`、流式连续写入、`saveToFile` / `loadFromFile`、varint 自定义编解码 |
-| `demo/demo_yypack_all.cpp` | JSON 族：FLAG、紧凑 / pretty 输出、第三方结构体、文件解码 |
+| `demo/demo_yypack_all.cpp` | TEXT / PRINT / BUFFER / STREAM / JSON 族及 TOML / XML 演示 |
+| `demo/demo_yypack_members.cpp` | `YY_PACK_MEMBERS` 一次登记 + 各族 `_X` 派生复用（含 JSON_X 驱动 XML） |
 
 ---
 
@@ -1017,3 +1019,106 @@ yypack::json_pack::decode( "{\"id\":5}", b );          // b.name 仍为 "preset"
 Config c;
 yypack::json_pack::decode_default( "{\"id\":5}", c );  // c.name 为 ""（类型默认值）
 ```
+
+---
+
+## 十五、成员注册表：`YY_PACK_MEMBERS` 与派生宏
+
+若同一个结构体要同时接多个族，可以把成员列表只写一次：
+
+```cpp
+#include "yy/yypack_member.h"
+#include "yy/yypack_text.h"
+#include "yy/yypack_print.h"
+#include "yy/yypack_json.h"
+#include "yy/yypack_toml.h"
+#include "yy/yypack_struct_str.h"
+#include "yy/yypack_buffer.h"
+#include "yy/yypack_stream.h"
+
+struct SensorSample
+{
+    int         id;
+    std::string name;
+    double      value;
+};
+
+// 1. 登记唯一事实源（只登记普通成员，不产生任何族能力）
+YY_PACK_MEMBERS( SensorSample, id, name, value );
+
+// 2. 按需声明各族默认能力（等价于全 O 组 / 裸成员版本的完整宏）
+YY_PACK_TEXT_X( SensorSample );
+YY_PACK_PRINT_X( SensorSample );
+YY_PACK_JSON_X( SensorSample );
+YY_PACK_TOML_X( SensorSample );
+YY_PACK_STRUCT_STR_X( SensorSample );
+YY_PACK_BUFFER_X( SensorSample );
+YY_PACK_STREAM_X( SensorSample );
+```
+
+约束与边界：
+
+- `YY_PACK_MEMBERS` 与各族完整宏**互不冲突**（注册表独立于各族 traits 容器），同一类型可对 A 族用 `_X`、对 B 族用完整宏；
+- **同族内 `_X` 与完整宏（含 MEMBER 宏）二选一**，重复声明会因 traits 特化重复而编译报错；
+- `_X` 派生只覆盖“普通成员”默认语义，**不携带** FLAG / 别名 / 必填 / C 组自定义等修饰；需要修饰时仍写该族的完整宏；
+- 派生顺序严格等于 `YY_PACK_MEMBERS` 的登记顺序；宏须在全局命名空间调用。
+
+---
+
+## 十六、TOML 族：`YY_PACK_TOML`
+
+`yy/yypack_toml.h` 一行 include 同时获得 `YY_PACK_TOML` 宏与 `yypack::toml_pack` API。
+
+```cpp
+#include "yy/yypack_toml.h"
+
+struct DeviceConfig
+{
+    int              id;
+    std::string      name;
+    std::string      serial;
+    std::vector<int> channels;
+};
+YY_PACK_TOML( DeviceConfig, O( id, name ), M( serial ), O( channels ) );
+
+DeviceConfig cfg { 1, "cam0", "SN-001", { 1, 2, 3 } };
+std::string text = yypack::toml_pack::encode( cfg );
+
+DeviceConfig out {};
+std::string  err;
+bool ok = yypack::toml_pack::decode( text, out, &err );
+```
+
+要点：
+
+- TOML 使用**独立 traits**（`is_yypack_toml_out<T>`），与 `YY_PACK_JSON` 互不干扰；同一类型要同时支持 TOML 与 JSON，需分别声明两个宏（或 `YY_PACK_TOML_X` + `YY_PACK_JSON_X`）；
+- 分组语法（`O / M / X / A / AF / I / B / C / E`）与 FLAG（`OE / EN / M / SL`）与 JSON 族一致；
+- 解码缺失字段语义与其他双向族一致：`decode` / `decode_file` 为 merge 语义，`decode_default` / `decode_file_default` 先值初始化再解码；
+- TOML 无 null 类型：`EN` 在 TOML 下退化为不输出；注释与原始格式不保留（toml++ 序列化固有行为）；日期时间按字符串直存，不解构为 TOML 原生日期时间类型；
+- 错误通过 `bool` 返回并写入 `err`（含行/列或 `decode toml fail`），不向调用方抛异常。
+
+---
+
+## 十七、XML 后端：`yypack::xml_pack`
+
+XML 后端与 JSON 族**共用 `YY_PACK_JSON` 宏声明**（同一份声明同时驱动 `json_pack` 与 `xml_pack`），仅需额外 include `yy/yypack_xml.h`：
+
+```cpp
+#include "yy/yypack_xml.h"
+
+// 结构体声明沿用 YY_PACK_JSON（或 YY_PACK_JSON_X 派生）
+std::string xml = yypack::xml_pack::encode( cfg, "DeviceConfig" );  // 必须传根元素名
+DeviceConfig out {};
+std::string  err;
+bool ok = yypack::xml_pack::decode( xml, out, &err );
+```
+
+XML 专属修饰（与 xpack XML 语义一致）：
+
+| 写法 | 含义 |
+| --- | --- |
+| `F(ATTR)` | 编码为元素属性 `<node attr="v">`；解码时元素缺失回退查属性 |
+| `F(XML_CONTENT)` | 编码为当前元素的文本内容 |
+| 别名 `xml:vl@elem` | 数组元素标签（默认与容器同名） |
+| 别名 `xml:...,sbs` | 数组无容器标签、元素平铺 |
+| 别名 `xml:...,cdata` | 值走 CDATA 节点 |

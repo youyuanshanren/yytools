@@ -165,8 +165,8 @@ public:
 
     // YY_PACK_TOML 声明的结构体（TOML 族独立路径，与 JSON 族并列）
     template <class T>
-    inline YYPACK_IS_TOML_XOUT( T ) decode_struct_toml( T& val,
-                                                        const Extend* ext )
+    inline YYPACK_IS_TOML_XOUT( T )
+        decode_struct_toml( T& val, const Extend* ext )
     {
         return __yy_pack_toml_decode_out( *this, val, ext );
     }
@@ -260,24 +260,26 @@ private:
 
     // YY_PACK_JSON 声明的结构体（排除 xtype，保证 xtype 优先）
     template <class T>
-    inline typename yy_enable_if<
-        is_yypack_out<T>::value && !is_yypack_xtype<T>::value
-            && !( is_yypack_toml_out<T>::value
-                  && is_yypack_toml_coder<Node>::value ),
-        bool>::type
-    decode_type( T& val, const Extend* ext )
+    inline
+        typename yy_enable_if<is_yypack_out<T>::value
+                                  && !is_yypack_xtype<T>::value
+                                  && !( is_yypack_toml_out<T>::value
+                                        && is_yypack_toml_coder<Node>::value ),
+                              bool>::type
+        decode_type( T& val, const Extend* ext )
     {
         return decode_struct( val, ext );
     }
 
     // YY_PACK_TOML 声明的结构体（TOML 族独立路径，与 JSON 族并列）
     template <class T>
-    inline typename yy_enable_if<
-        is_yypack_toml_out<T>::value && !is_yypack_xtype<T>::value
-            && !( is_yypack_out<T>::value
-                  && !is_yypack_toml_coder<Node>::value ),
-        bool>::type
-    decode_type( T& val, const Extend* ext )
+    inline
+        typename yy_enable_if<is_yypack_toml_out<T>::value
+                                  && !is_yypack_xtype<T>::value
+                                  && !( is_yypack_out<T>::value
+                                        && !is_yypack_toml_coder<Node>::value ),
+                              bool>::type
+        decode_type( T& val, const Extend* ext )
     {
         return decode_struct_toml( val, ext );
     }

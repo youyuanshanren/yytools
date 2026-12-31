@@ -33,8 +33,8 @@
  *   - 成员顺序即登记顺序，各派生的族顺序一致。
  *
  * 实现说明：
- *   - MemberList<T> 存储最中立形态：std::tuple<PackField<MemberRef<T, &T::M>>...>,
- *     与 STRUCT_STR 族元素同型；
+ *   - MemberList<T> 存储最中立形态：std::tuple<PackField<MemberRef<T,
+ * &T::M>>...>, 与 STRUCT_STR 族元素同型；
  *   - 各族 _X 宏通过 mapMemberFields 把该 tuple 逐元素转成自己族的元素类型
  *     （std::apply + 折叠表达式，纯 C++17），渲染器 / DataStream 零改动。
  ************************************************************************/
@@ -82,12 +82,9 @@ struct is_yypack_members : std::false_type
 template <typename T, typename Fn>
 inline auto mapMemberFields( Fn&& fn )
 {
-    return std::apply(
-        [ & ]( const auto&... f )
-        {
-            return std::make_tuple( fn( f )... );
-        },
-        MemberList<T>::fields() );
+    return std::apply( [ & ]( const auto&... f )
+                       { return std::make_tuple( fn( f )... ); },
+                       MemberList<T>::fields() );
 }
 
 /************************************************************************
@@ -110,8 +107,8 @@ inline PackBinaryField<Ref> binaryFieldFromMember( const PackField<Ref>& f )
 template <typename T>
 inline auto deriveBinaryFields()
 {
-    return mapMemberFields<T>(
-        []( const auto& f ) { return binaryFieldFromMember( f ); } );
+    return mapMemberFields<T>( []( const auto& f )
+                               { return binaryFieldFromMember( f ); } );
 }
 
 }  // namespace detail
@@ -125,10 +122,12 @@ inline auto deriveBinaryFields()
  * @brief   公共成员注册表元素项
  * @param   M 成员名
  ************************************************************************/
-#define YY_PACK_MEMBERS_ITEM_O( M )                            \
-    yy::detail::PackField<yy::detail::MemberRef<T, &T::M>>     \
-    {                                                          \
-        #M, yy::detail::MemberRef<T, &T::M> {}                 \
+#define YY_PACK_MEMBERS_ITEM_O( M )                        \
+    yy::detail::PackField<yy::detail::MemberRef<T, &T::M>> \
+    {                                                      \
+        #M, yy::detail::MemberRef<T, &T::M>                \
+        {                                                  \
+        }                                                  \
     }
 
 /************************************************************************

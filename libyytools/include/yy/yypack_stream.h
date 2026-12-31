@@ -13,7 +13,8 @@
  *
  *   YY_PACK_STREAM( TYPE, m1, m2, ... )                  基础宏：裸成员列表
  *   YY_PACK_STREAM_MEMBER( TYPE, C( e, d, m ), O( m ) )  MEMBER 宏：分组声明
- *   YY_PACK_STREAM_X( TYPE )                             派生宏：复用 YY_PACK_MEMBERS
+ *   YY_PACK_STREAM_X( TYPE )                             派生宏：复用
+ * YY_PACK_MEMBERS
  *
  * 基础宏 —— 全部成员都是常规成员，直接裸写：
  *   YY_PACK_STREAM( DeviceConfig, id, name, channels );
@@ -31,8 +32,8 @@
  *   YY_PACK_STREAM_X( DeviceConfig );
  *
  * 自定义编解码函数签名（底层流 + 成员值 + 字段名）：
- *   bool enc( yy::DataStream& s, const MemberType& value, const char* fieldName );
- *   bool dec( yy::DataStream& s, MemberType& value, const char* fieldName );
+ *   bool enc( yy::DataStream& s, const MemberType& value, const char* fieldName
+ * ); bool dec( yy::DataStream& s, MemberType& value, const char* fieldName );
  *
  * 三个宏生成同一份 traits，重复声明会编译报错。
  *
@@ -180,7 +181,8 @@ namespace detail {
  * @param   ...  分组列表：O( 普通成员 ) / C( 编码函数, 解码函数, 成员 )
  * **********************************************************************
  * @remarks
- * - 与 YY_PACK_STREAM / YY_PACK_STREAM_X 生成**完全相同**的 traits，三者只能选其一；
+ * - 与 YY_PACK_STREAM / YY_PACK_STREAM_X 生成**完全相同**的
+ * traits，三者只能选其一；
  * - **必须列全该类型的全部成员**（定制的写 C 组，其余写 O 组），
  *   漏写的成员不会被序列化；
  * - O 组内可列多个成员，组数最多 30，单组内成员最多 30；

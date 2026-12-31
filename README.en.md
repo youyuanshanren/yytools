@@ -216,7 +216,6 @@ yytools/
 │   ├── yytools已实现模块.md      # Implemented capability ledger (module/header/demo/unit test/platform limits)
 │   ├── yytools待实现模块.md      # Pending capability pool (by priority, moved to above when implemented)
 │   ├── Windows平台MSVC编译测试报告.md
-│   ├── yytools双端编译测试报告.md
 │   └── doxygen/                 # Doxygen documentation generation
 │       ├── Doxyfile             # Doxygen configuration file
 │       └── generate_docs.cmake  # CMake script: find Doxygen → configure → generate
@@ -1144,7 +1143,7 @@ Demos covered (43):
 | Windows (MSVC) | ⚠️ Compile report only | See `docs/Windows平台MSVC编译测试报告.md`; no real-machine regression this round |
 | QNX 7.1 (aarch64) | ⚠️ Not verified | No SDP and target machine in current environment; code isolated by platform macros, needs BSP-environment regression |
 
-See `docs/yytools双端编译测试报告.md` for details.
+See `docs/yytools已实现模块.md` §5 for the current verification ledger (historical dual-platform report archived under `backup/docs_archive_20261231/`).
 
 ---
 

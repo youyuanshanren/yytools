@@ -36,8 +36,8 @@
 #endif
 // MinGW 的 bcrypt.h / dbghelp.h 依赖 windows.h 先行定义的 LONG/ULONG
 // 等基础类型，必须先包含 windows.h（MSVC 的 SDK 头自带依赖链无此要求）。
-#include <windows.h>
 #include <bcrypt.h>
+#include <windows.h>
 #else
 #include <cerrno>
 #include <fcntl.h>

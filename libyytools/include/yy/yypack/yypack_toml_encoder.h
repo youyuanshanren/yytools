@@ -58,9 +58,9 @@ struct is_yypack_toml_coder<TomlWriter>
  ************************************************************************/
 struct TomlContainerFrame
 {
-    toml::table* tbl    = nullptr;
-    toml::array* arr    = nullptr;
-    bool          isArr = false;
+    toml::table* tbl = nullptr;
+    toml::array* arr = nullptr;
+    bool isArr       = false;
 };
 
 /************************************************************************
@@ -258,8 +258,7 @@ private:
         }
         // 父为 table（或顶层）：insert_or_assign 挂入空表
         std::string k( key != nullptr ? key : "" );
-        auto        it = parentTbl->insert_or_assign( std::move( k ),
-                                            toml::table {} );
+        auto it = parentTbl->insert_or_assign( std::move( k ), toml::table {} );
         // it.first->second 是 node&，as_table() 返回 table*
         return it.first->second.as_table();
     }
@@ -280,8 +279,7 @@ private:
             return parentArr->back().as_array();
         }
         std::string k( key != nullptr ? key : "" );
-        auto        it = parentTbl->insert_or_assign( std::move( k ),
-                                            toml::array {} );
+        auto it = parentTbl->insert_or_assign( std::move( k ), toml::array {} );
         return it.first->second.as_array();
     }
 
@@ -308,10 +306,10 @@ private:
         return false;
     }
 
-    toml::table                     _root;
+    toml::table _root;
     std::vector<TomlContainerFrame> _stack;
-    int                             _indentCount;
-    char                            _indentChar;
+    int _indentCount;
+    char _indentChar;
 };
 
 /************************************************************************
@@ -342,7 +340,7 @@ public:
     }
 
 private:
-    int  _indentCount;
+    int _indentCount;
     char _indentChar;
 };
 

@@ -1,11 +1,11 @@
 # yytools 已实现模块台账
 
-> 维护基线：2026-12-23（命名统一批次 + QtCore 风格批次落地；全量回归见「五、验证记录」）
+> 维护基线：2026-12-31（日志模块重写 + `YChunkedFile` + yypack TOML/成员注册表）
 > 用途：yytools **已落地能力**的唯一台账 —— 模块 / 头文件 / 核心能力 / demo / 单测 / 平台限制。
 > 成对文档：《yytools待实现模块.md》。
 >
 > **命名说明**：2026-12-23 起全库公开类统一 **Y 前缀**，文件名与类同名（`task_thread_pool.h` → `YTaskThreadPool.h`，
-> 详见《QtCore类能力评估与Y前缀命名方案.md》）。本文件历史批次记录中的旧文件名/旧类名已按对照表同步改写；
+> 命名裁决见本文件 §三.33）。本文件历史批次记录中的旧文件名/旧类名已同步改写；
 > 少数未加前缀的遗留类型（`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` /
 > `CFifoWrite` / `File` / `LibraryGuard` / `CrashExit` / `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` /
 > `DataStream` 等）保持不变。外部库（coost / yynet）的文件引用不属本库，保留原名。
@@ -22,10 +22,10 @@
 
 | 项 | 数量 | 说明 |
 |---|---|---|
-| 公开头文件 | 101 | 顶层 `libyytools/include/yy/*.h` 83 个（含 `YXml.h`、`yypack_xml.h` 与 12 个 `yypack_*.h` 入口头）+ `yypack/` 15 个 + `standalone/` 3 个 |
-| 实现源文件 | 44 | `libyytools/src/*.cpp`（含内部私有头；`YTomlSettings.cpp` / `xml_impl.cpp`——pugixml 实现体唯一编译单元） |
+| 公开头文件 | 109 | 顶层 `libyytools/include/yy/*.h` 83 个（含 `YXml.h`、`yypack_xml.h` 与 12 个 `yypack_*.h` 入口头）+ `yypack/` 15 个 + `standalone/` 3 个 |
+| 实现源文件 | 47 | `libyytools/src/*.cpp`（含内部私有头；`YTomlSettings.cpp` / `xml_impl.cpp`——pugixml 实现体唯一编译单元） |
 | demo | 49 | `demo/demo_*.cpp` |
-| Catch2 单测 | 82 | `catch_test/test_*.cpp`（含 `test_xml` / `test_yypack_xml` / `test_Y*` QtCore 风格批次 8 个） |
+| Catch2 单测 | 88 | `catch_test/test_*.cpp`（含 `test_xml` / `test_yypack_xml` / `test_Y*` QtCore 风格批次 8 个） |
 | 第三方依赖 | 4 | nlohmann/json v3.11.3（MIT，单头文件）；toml++ v3.4.0（MIT，单头文件）；pugixml v1.16（MIT，一 h 一 cpp，实现体经 `src/xml_impl.cpp` 编入库）；xpack（Apache-2.0，单头文件，已移植改名为 `yypack/`） |
 
 ---
@@ -80,11 +80,13 @@
 | 独立序列化 | `standalone/serialize.h` | 独立单文件，结构体 ↔ 字符串/JSON/XML，自动适配 C++03/14/17/20 | demo_standalone_serialize | test_serialize_standalone |
 | 独立结构体打印 | `standalone/struct_out_str.h` | 独立单文件，`XPACK_EXT_STR` + `STR_STRU`（C++20 输出，C++17 fallback） | demo_standalone_struct_out_str | test_struct_out_str（C++17 下验证 no-op 退化行为） |
 | 成员反射 | `yypack_reflect.h` | 内部头文件，提供 `YYReflectTraits<T>` 基础设施；用户不直接调用，各族宏内部使用 | — | — |
+| 公共成员注册表 | `yypack_member.h` | `YY_PACK_MEMBERS` 一次登记成员作为唯一事实源；各族 `_X` 派生宏（`YY_PACK_TEXT_X` / `_PRINT_X` / `_JSON_X` / `_TOML_X` / `_STRUCT_STR_X` / `_BUFFER_X` / `_STREAM_X`）复用成员列表；仅覆盖普通成员默认语义，成员级修饰仍写完整宏；同族 `_X` 与完整宏二选一 | demo_yypack_members | test_yypack_members |
 | URL | `YUrl.h` | `parseUrl` / `urlToString` / `urlEncode` / `urlDecode` / `buildQuery` / `parseQuery` | demo_url | test_url |
 | 二进制数据流 | `yypack_data_stream.h` | `yy::DataStream`（类 QDataStream）：**流级**连续读写 `<<obj >>obj`、字节序（大端默认/小端）、协议版本 + 流头、状态码与错误串；覆盖全套 STL 容器、`YY_PACK_STREAM` 声明的自定义结构体及任意嵌套 | demo_data_stream | test_data_stream |
 | 结构体打印 | `yypack_struct_str.h` | 纯 C++17：`YY_PACK_STRUCT_STR` + `YY_STRUCT_STR` / `yy::structToStr`，支持嵌套、数组、第三方结构体 | demo_yypack_all | test_struct_str |
 | JSON 编解码 | `yypack_YJson.h`（+ `yypack/`） | 基于 nlohmann/json 的 `YY_PACK_JSON`：O/X/M/A/AF/I/B/C/E 分组，OE/M/EN/SL FLAG，别名/继承/位域/自定义编解码，非抛式 `yypack::json_pack` | demo_yypack_all | test_yypack_json |
 | XML 编解码 | `yypack_xml.h`（+ `yypack/`） | 基于 pugixml 的 `YY_PACK_JSON` XML 后端（与 JSON 共用宏声明）：ATTR/XML_CONTENT FLAG，`xml:vl@elem` 数组元素标签、`sbs` 平铺、`cdata` 别名；`encode(val, root)` 单根，非抛式 `yypack::xml_pack` | — | test_yypack_xml |
+| TOML 编解码 | `yypack_toml.h`（+ `yypack/`） | 独立 `YY_PACK_TOML` 族（独立 traits，与 JSON 互不干扰；分组/FLAG 语义同 JSON）；`yypack::toml_pack::encode` / `decode` / `decode_file` / `decode_default` / `decode_file_default`，非抛式；无 null（EN 退化为不输出），注释/原始格式丢失，日期时间按字符串直存 | demo_yypack_all | test_yypack_toml |
 | XML 解析适配层 | `YXml.h` | pugixml v1.16 非抛式适配：`xmlParse/xmlDump/xmlFind/xmlGetStr/xmlGetLong/xmlGetDouble/xmlGetBool/xmlValue`，`"a.b.c"` 点路径下钻 + 末段 `@属性`；`XmlDocument/XmlNode/XmlAttribute` 直接透出 pugi DOM；实现体经 `src/xml_impl.cpp` 唯一编译（`PUGIXML_NO_EXCEPTIONS`） | — | test_xml |
 | TEXT 族 | `yypack_text.h` | `YY_PACK_TEXT`（裸成员）/ `YY_PACK_TEXT_MEMBER`（O+C 分组）；`yy::text::toString` 可读值、`yy::text::toDeclaration` 代码声明；成员级自定义格式化 `C(func, member)` | demo_yypack_all | test_yypack_text |
 | PRINT 族 | `yypack_print.h` | `YY_PACK_PRINT`（裸成员）/ `YY_PACK_PRINT_MEMBER`（O+C 分组）；生成 `operator<<` 单行紧凑打印 | demo_yypack_all | test_yypack_text |
@@ -103,6 +105,7 @@
 | 原子写文件 | `YSaveFile.h` | `yy::YSaveFile`：写临时文件 → `commit()` 原子 rename，防写坏 | demo_settings | test_save_file |
 | 跨进程文件锁 | `YLockFile.h` | `yy::YLockFile`：O_EXCL + PID 存活检测 + mtime 心跳，陈旧锁自动抢占 | demo_settings | test_lock_file |
 | 文件对象 / 文件信息 | `YFile.h` | `yy::File`（类 QFile）：绑定路径 + `readAll/readLine/writeLine/seek/size/pos/flush/atEnd/errorString`，`FileMode` 可组合；`yy::YFileInfo`（类 QFileInfo）：绑定路径，`exists/isDir/isFile/size/lastModified/baseName/completeBaseName/suffix/completeSuffix/absolutePath/canonicalPath`；底层复用 `yy::fs` | demo_file | test_file |
+| 分块录制文件 | `YChunkedFile.h` | `yy::YChunkedFile`：逻辑文件透明跨块读写（`open/isOpen/read/write/readAt/readAll/seek/size/pos/flush/close/remove/errorString`）；`Write/Append/ReadOnly` 模式；`Sequential`（序号块）/`Indexed`（不透明块名 + `index.yyi` 索引，内存 O(1)）；默认块 4MB；双句柄预打开；非线程安全、不可拷贝可移动 | demo_chunked_file | test_chunked_file |
 
 ### 6. 系统 / 进程 / IPC
 
@@ -143,7 +146,7 @@
 
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
-| 分级日志 | `YDebugLog.h` | `YMessageLogger` / `YMessageLoggerCtrl`：9 级、控制台彩色 / 文件 / 回调、异步线程、轮转（大小/序号/日期）、崩溃信号刷盘、`yyInfo` 等宏；**spdlog 风格 pattern**：`setPattern()` 一次性编译成片段数组（占位符 `%Y %m %d %H %M %S %e %l %L %t %n %s %# %! %v %^…%$`、`%%` 字面量、未知占位符原样输出只告警一次），未设置时输出与历史版本逐字节一致 | demo_debug_log | test_yy_debug_log / test_yy_savelog / test_yy_log_pattern |
+| 分级日志 | `YDebugLog.h` | `YMessageLogger` / `YMessageLoggerCtrl`：9 级、控制台彩色 / 文件 / 回调；**2026-12-31 全量重写**：保留全部旧符号/宏/printf 用法，新增 Qt 风格 `yyInfo() << ...` 流式输出（含 yypack PRINT 反射直写）；调用点级别过滤、函数指针分发表、秒级时间缓存、专属线程预分配环形异步队列；控制台按 `debug_simple.h` 配色且仅终端着色；文件落盘原生 POSIX/Win32（不依赖 `std::filesystem`，QNX 可用），轮转/分片缺陷修复；**spdlog 风格 pattern**（`setPattern()` 编译为片段数组，`%Y %m %d %H %M %S %e %l %L %t %n %s %# %! %v %^…%$`）；编译期开关 `No_XXX_Output` / `YY_LOG_ACTIVE_LEVEL` / `YYTOOLS_LOG_NO_FILE_SAVE`；未设置 pattern 时输出与历史版本逐字节一致；未引入 fmt | demo_debug_log / demo_log_stream | test_yy_debug_log / test_yy_savelog / test_yy_savelog_behavior / test_yy_log_pattern / test_yy_debug_stream |
 | 轻量调试输出 | `standalone/debug_simple.h` | 独立单文件控制台调试打印（线程 ID 已内联，无主库依赖） | — | test_yy_simple_debug |
 | 调用栈回溯 | `YBacktrace.h` | 崩溃现场符号化回溯 | demo_backtrace | test_backtrace |
 | 异常处理 | `YException.h` | `processCatchException()`：分类打印 logic/runtime/system_error、bad_alloc | demo_exception | test_exception |
@@ -160,7 +163,7 @@
 
 ### 10. QtCore 风格类（2026-12-23 批次）
 
-> 依据《QtCore类能力评估与Y前缀命名方案.md》拍板结论（D3 线程库 / D5 字节序 / D7 命名统一）：参考 QThread / QByteArray 等
+> 依据 2026-12-23 QtCore 风格批次拍板结论（D3 线程库 / D5 字节序 / D7 命名统一）：参考 QThread / QByteArray 等
 > 设计理念落地，类名与文件名统一 Y 前缀。全部纯 C++17，不引入 Qt。
 
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
@@ -201,7 +204,7 @@
 
 ## 三、要点与已知限制（按模块）
 
-1. **内存分配器**：`YMemory::alloc/free` 默认直通系统分配器 + 对齐封装，接口按"后端可替换"设计；mimalloc 后端**已评估但未引入**（见《yytools待实现模块.md》第六章"明确不做"）。
+1. **内存分配器**：`YMemory::alloc/free` 默认直通系统分配器 + 对齐封装，接口按"后端可替换"设计；mimalloc 后端**已评估但未引入**（见《yytools待实现模块.md》第五章"明确不做"）。
 2. **编码转换**：标准 C++ 的 `std::codecvt` / `std::wstring_convert` 自 C++17 起废弃且不支持 GBK/本地码页，故完全自研规避，**不新增字符串类，进出统一 `std::string`**。
 3. **AES**：S 盒由 GF(2⁸) 求逆 + 仿射变换**程序化生成**，不硬编码常量表，正确性由 FIPS-197 官方向量背书；CFB 加解密必须拆成两个函数（反馈寄存器两侧都装密文），CTR 仍为单一对称函数。
 4. **YFileCipher**：分段 CTR 计数器起点由 `SHA256(IV ‖ 段序号)` 派生，段间 keystream 独立；相同密钥加密相同明文得到不同密文（随机 IV）；可通过 `FileCipherOptions::cipher` 注入自定义 `StreamCipher`。
@@ -214,27 +217,29 @@
 11. **YIniSettings / YSaveFile / YLockFile**：写入走"临时文件 + 原子 rename"；`YLockFile` 用 PID 存活检测 + mtime 心跳判定陈旧锁，**只在本机有意义**（跨机不适用）。
 12. **SPSC 环形队列 / 无锁队列**：`SpscRingBuffer` 与 `YMpscQueue` 都是"满即失败"契约（丢弃决策交给调用者），与 `YBlockingQueue` 的阻塞语义、`TripleBuffer` 的丢帧语义互补不互替；内存序由槽位序号 acquire/release 承担，游标推进用 relaxed CAS。`YMpscQueue` 成员初始化顺序有坑：`_mask` 必须声明在 `_cells` 之前（构造列表依赖）。
 13. **无锁池 ABA**：`YLockFreePool` 的 freelist 头用 64 位打包值（高 32 位版本号 + 低 32 位槽位索引）单字 CAS，任何 push/pop 都推进版本号；ABA 处理方式写死在头注释（T-21 验收项）。
-14. **日志 pattern**：pattern 在 `setPattern()` 时一次性编译成片段数组（spdlog 的做法），每条日志只做顺序格式化；颜色区间 `%^…%$` 仅控制台着色（文件输出不含转义码）；只借鉴 spdlog 的实现方式，不引入其依赖。
-12. **standalone/struct_out_str**：独立单文件打印工具保持原兼容行为（C++20 完整输出，C++17 下 `STR_STRU` / `XPACK_EXT_STR` 退化为 no-op）；主目录新打印头 `yypack_struct_str.h` 为纯 C++17 实现，不再有此退化。
-13. **YFifo.h 是单向管道**；双向本机控制流请用兄弟工程 yynet 的 `unix_socket`。
-14. **单测覆盖缺口收敛**：`datatime` / `tree` / `triple_buffer` / `struct_str` 等已于 2026-12-11 批次补齐 Catch2；当前剩余缺口清单见"六、单测覆盖缺口"（补齐计划对应《yytools待实现模块.md》P-01）。
-15. **Base64url / Base32**：编码默认分别为"无填充 / 带填充"；解码为严格模式（base32 要求尾部填充位为 0、填充数仅 0/1/3/4/6，字母不区分大小写）。base64url 解码同时接受标准 `+` `/`，便于直接吃标准 base64 输入。解码表改为 **constexpr 编译期生成**（`base64_detail::DecodeTable`），不再使用"函数内静态表 + 运行时懒初始化"，多线程首次解码也安全。
-16. **转义与转码是两件事**：`YString.h` 的 html/xml/shell 转义只处理注入语义，字符集转换仍归 `YEncoding.h`；`xmlEscape` 会丢弃 XML 1.0 非法控制字符，`xmlUnescape` 对解出的非法实体字符整体丢弃。Windows shell 转义无法屏蔽 cmd 延迟展开（`!VAR!`），需调用方禁用 delayed expansion。
-17. **hash_fast 是非加密哈希**：仅用于哈希表 / 分片 / 幂等键，完整性校验请用 `YHash.h`；xxHash 的流式类与一次性函数结果恒等，`digest()` 不修改状态；MurmurHash3 只提供一次性接口。
-18. **enum_str**：`YY_ENUM_DEFINE` 必须在全局作用域展开（特化 `yy::EnumTraits`），条目上限 32 个，名字区分大小写；映射表放在内联成员函数的静态数组里，多编译单元共享同一份。
-19. **进程判活**：POSIX 用 `kill(pid,0)`（EPERM 视为存活），Linux/Android 额外读 `/proc/<pid>/stat` 把僵尸（Z/X）判为已退出；pid 复用无法区分，需结合启动时间等判据。**startDetached 不等待子进程，exec 失败无法回报**，返回 true 只代表派生成功。
-20. **YReadWriteLock / YSemaphore**：`yy::YReadWriteLock` 底层复用 `std::shared_timed_mutex`（**不是** `std::shared_mutex`，因为标准库那个没有超时获取），不自研读写锁算法；因此**不保证写者优先**，读持续涌入时写者可能被延迟。**陷阱**：POSIX 规定「已持写锁的线程再取同锁的读锁」是错误用法（EDEADLK），在 Linux(glibc) 上表现为**立即失败且耗时 0ms**，而非等待超时 —— 带超时语义必须用**另一个线程**持锁来验证。`yy::YSemaphore` 因 C++17 基线无 `std::counting_semaphore`，用 `mutex + condition_variable` 自研。
-21. **DoubleBuffer vs TripleBuffer**：两者**语义不同，不是替代关系**。`TripleBuffer` 是「取最新」（latest-wins，连写两帧时**中间帧被丢弃**），写者**永不阻塞**；`DoubleBuffer` 是「**不丢帧**」，写者提交新帧前必须等读者用完上一帧（会被反压），但读写可流水线重叠。选型：渲染/预览用前者，逐帧消费/录像用后者。
-22. **DataStream vs standalone/serialize.h**：两者定位不同。`standalone/serialize.h` 是**对象级**独立单文件（一次一个结构体 → JSON/XML/二进制包，C++03/14/17/20 多分支兼容）；`yypack_data_stream.h` 是**流级**（往一条字节流连续写多个对象，带字节序与版本，容器覆盖更全）。`DataStream` 默认**大端**（与 QDataStream 一致）；读取容器长度前缀时有 `maxElementCount` 上限（默认 16M）防御伪造数据撑爆内存。
-23. **File / YFileInfo**：`yy::File` / `yy::YFileInfo` 是 `yy::fs` 的**增量层**，底层完全复用 `fs::file` 与 `fs::getInfo`，**未重复实现 fopen/stat**。命名派生严格对齐 Qt 语义（`baseName` 去全部后缀、`completeBaseName` 只去最后一个、`suffix` 最后一个、`completeSuffix` 全部）。所有 I/O 均为**二进制**（不做换行符转换），`readLine()` 会去掉行尾 `\r\n`。本批为 `fs::file` 补了 `position()` 与 `flush()` 两个原语。
-24. **StreamBuffer**：固定槽位、**稳态零分配**（对比 `YBlockingQueue` 用 `std::deque` 运行期仍分配节点），双水位流控（低水位唤醒生产者、槽位占满则阻塞生产者）。**不丢帧** —— 与 `YMessageBus` 的 DropOldest/DropNewest 背压策略相反。`close()` 后已入队元素仍可读完，取空后 `read` 返回 false（与 `YBlockingQueue` 关闭语义一致）。支持多生产者 + 多消费者。
-25. **命令行解析 / flag 宏**：`YCmdLineParser` 支持 `-k=v`、`-k v`、`--` 与值内 `=`；`-8` 这类负数按位置参数处理；`operator[]` 改为返回 `const std::string&`，查询不存在的 key **不再插入空项**（原实现会让随后的 `has()` 变成 true）。`YFlag.h` 的 `DEF_xxx` 只能写在 `.cpp`（会定义全局变量 `FLG_xxx`），默认值与说明只写声明处；`flag::parse()` 失败返回 false + `err`、库内不 `exit`；`-` 与 `--` 等价。2026-12-16 新增模板版 `DEF_FIELD`：绑定结构体成员、类型自动推导、支持不限个数别名（`-p` 与 `--port` 等价，主名优先），注册表 `FlagInfo::type` 用 `unsigned char` 承载 `FieldKind`（120~131）——x86-64 上 `char` 默认 signed，128+ 的值会被 GCC 静默丢弃 switch case 标签（仅警告），导致 double/string 类型解析恒失败；配置文件 / 子命令 / 单位后缀刻意不做。环境变量绑定于后续版本以 `DEF_ENV_xxx` / `BIND_ENV` + `parseEnv()` 显式提供（不做隐式前缀映射，与 `parse()` 的覆盖先后完全由调用顺序决定；`YOs::envFind` 用于区分未设置与空串）。
-26. **TripleBuffer 的并发语义**：写 / 读线程各持有私有索引，唯一共享的是原子 `_state`（低 2 位为中间缓冲索引，第 3 位为「有新数据」标志）。写侧先写数据，再用 release CAS 发布；读侧仅在有新数据时用 acquire CAS 换入最新缓冲。因此**没有新写入时重复 `read()` 返回同一帧**（不会在两帧之间来回跳），模型是**单写单读（SPSC）**，多写或多读需调用方串行化。另：`getMilliSecondsCount()` 用 `steady_clock`，是**单调毫秒计数**而非 Unix 纪元毫秒（超时/耗时用它，墙钟时间用 `getCurrentTimestamp()`）。
-27. **YTaskThreadPool 有界队列与饱和策略**（2026-12-21 升级）：默认 `queue_capacity=0` 无界，行为与旧版完全一致；配置容量后 `pushBack/commit` 队列满时按 `YSaturationPolicy` 处理（kCallerRuns 默认 / kBlock / kDiscardOldest / kDiscardNewest / kAbort）。**语义修正**：旧 worker 循环 `while(!flag_stop)` 在停止后存在"已排队任务不被消费"的竞态，现改为**确定性排空**（tryStop 后 worker 把队列执行完才退出），与 `YMessageBus.cpp` 注释中"waitStop 不排空剩余任务"的旧描述不一致处以现行为准（message_bus 已在 close 里先行等待 inflight 归零再 waitStop，行为兼容）。**注意**：kCallerRuns / kBlock 的饱和路径在**持锁状态**执行任务（与 Java CallerRunsPolicy 一致的取舍，换取无需第二个任务队列），任务体内不得再向同池提交任务，否则死锁；`shutdownNow` 丢弃的 `commit` 任务其 future 以 `broken_promise` 异常呈现，不会永久阻塞。
-28. **YDynamicThreadPool 与 YTaskThreadPool 并存而非合并**：固定大小池保持极简（单 mutex + deque + condition_variable），动态池（core/max + keep_alive 空闲回收）单独成类 —— 线程数模型对锁粒度与 worker 生命周期管理的要求差异太大，folly/tbb/Java 标准库均提供多个池实现。扩容在 pushBack 内联完成（队列占用 ≥ expand_threshold% 且未达 max），缩容由 worker 自判（wait_until(keep_alive) 超时且 total > core 时自行退出）；keep_alive 建议 ≥ 1s 防抖动。`pushFront` 插队语义优先、不受容量约束（这是有意设计：插队本身就是打破队列秩序的操作，再受容量限制会让"紧急任务"在最需要插队时反而进不来）。
-29. **MsgQueue 多后端 + 运行时自动回退**（2026-12-21）：编译时按平台选择后端组合，Linux glibc POSIX mqueue + SysV 双编，运行时优先 POSIX（失败自动 SysV）；Android NDK 仅 SysV（无 mqueue.h），内核禁用 CONFIG_SYSVIPC 时 ENOSYS 直接返回 init=false + 清晰日志；QNX 仅 POSIX mqueue（SysV msg API 在 `__NYI` 守卫下不可编译）；Windows 无 SysV/无 POSIX mq → stub（init=false，不崩链接）。POSIX mqueue 内核默认 `msg_max=10` / `msgsize_max=8192`（`/proc/sys/fs/mqueue/`），init 先按请求值提交 `mq_attr`，EINVAL 自动降级到内核默认值再试；POSIX `mq_setattr` 不开放 `maxmsg/msgsize` 修改，`setCapacity()` 仅 SysV 后端有效（调整 `msg_qbytes`，默认 16384）。队列生命周期：POSIX mq 有引用计数（最后一个描述符关闭时内核销毁），SysV 需创建方 IPC_RMID 手动清理——本类统一按"init(create=true) 的进程负责最终清理"语义执行，多进程序列里创建方应最后退出。命名归一：POSIX mqueue 名称强制 `"/"` 开头、中间无 `"/"`；SysV 用 FNV-1a 哈希转 `key_t`（规避 ftok 依赖文件 inode 的缺陷）。
-30. **命名约定：Y 前缀 + 文件名与类同名**（2026-12-23 起生效，拍板 D7）：新公开类一律大写 Y 开头（`YTaskThreadPool`），头文件与类同名（`YTaskThreadPool.h`）；旧名不同步保留 typedef（拍板 D2，当前自用、用户少）。少数遗留类型刻意不加前缀以保持调用方兼容：`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` / `CFifoWrite` / `CFifoRead` / `File` / `LibraryGuard` / `CrashExit`（内部）/ `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` / `DataStream` / `CsvRow` 等函数族与 POD。宏（`YY_PACK_*` / `DEF_*` / `FLG_*` / `YY_ENUM_*`）与命名空间内的自由函数（`yy::fs::*` / `yy::os::*`）不适用此约定。完整裁决与三方对照见《QtCore类能力评估与Y前缀命名方案.md》。
-31. **YBuffer vs DataStream 分工**（QtCore 风格批次新增）：`YBuffer`（`YBuffer.h`）是**设备层**——对 `YByteArray` 的随机读写视图（seek / atEnd / RAII），不关心编码；`DataStream`（`yypack_data_stream.h`）是**编码层**——往一条字节流连续写读带类型的对象（字节序 / 版本 / 长度前缀防御）。两者可叠加：`DataStream` 的底层容器可以是 `YByteArray`，但各自的生命周期与错误语义独立。
+14. **日志模块（2026-12-31 重写）**：函数指针分发表（级别/输出目标/格式化路径/同步异步配置期一次性构建）+ 调用点级别过滤 + 秒级时间缓存 + 专属线程预分配环形异步队列；默认保持异步，`setSyncType()` 切同步；时间戳在调用点采样。pattern 在 `setPattern()` 时一次性编译成片段数组，颜色区间 `%^…%$` 仅控制台着色（文件不含转义码）。控制台配色沿用 `standalone/debug_simple.h`（仅终端着色，Windows 需 VT 支持）。文件落盘改原生 POSIX/Win32（不依赖 `std::filesystem`，QNX 可正常落盘，`debug_log_save_stub.cpp` 仅作无文件系统平台降级备选），支持跨天切分与大小/数量轮转。`yyInfo() <<` 与 printf 写法共存，超长消息不截断。**未引入 fmt/spdlog**（自研缓冲与格式化，预留可选开关）；旧实现备份于 `backup/log_legacy_20261231/`。
+15. **standalone/struct_out_str**：独立单文件打印工具保持原兼容行为（C++20 完整输出，C++17 下 `STR_STRU` / `XPACK_EXT_STR` 退化为 no-op）；主目录新打印头 `yypack_struct_str.h` 为纯 C++17 实现，不再有此退化。
+16. **YFifo.h 是单向管道**；双向本机控制流请用兄弟工程 yynet 的 `unix_socket`。
+17. **单测覆盖**：历史缺口已于 2026-12-21 P-01 批次补齐，当前已清零（见 §六）；新模块随实现带测试落地，覆盖映射以 §一表格"单测"列为准。
+18. **Base64url / Base32**：编码默认分别为"无填充 / 带填充"；解码为严格模式（base32 要求尾部填充位为 0、填充数仅 0/1/3/4/6，字母不区分大小写）。base64url 解码同时接受标准 `+` `/`，便于直接吃标准 base64 输入。解码表改为 **constexpr 编译期生成**（`base64_detail::DecodeTable`），不再使用"函数内静态表 + 运行时懒初始化"，多线程首次解码也安全。
+19. **转义与转码是两件事**：`YString.h` 的 html/xml/shell 转义只处理注入语义，字符集转换仍归 `YEncoding.h`；`xmlEscape` 会丢弃 XML 1.0 非法控制字符，`xmlUnescape` 对解出的非法实体字符整体丢弃。Windows shell 转义无法屏蔽 cmd 延迟展开（`!VAR!`），需调用方禁用 delayed expansion。
+20. **hash_fast 是非加密哈希**：仅用于哈希表 / 分片 / 幂等键，完整性校验请用 `YHash.h`；xxHash 的流式类与一次性函数结果恒等，`digest()` 不修改状态；MurmurHash3 只提供一次性接口。
+21. **enum_str**：`YY_ENUM_DEFINE` 必须在全局作用域展开（特化 `yy::EnumTraits`），条目上限 32 个，名字区分大小写；映射表放在内联成员函数的静态数组里，多编译单元共享同一份。
+22. **进程判活**：POSIX 用 `kill(pid,0)`（EPERM 视为存活），Linux/Android 额外读 `/proc/<pid>/stat` 把僵尸（Z/X）判为已退出；pid 复用无法区分，需结合启动时间等判据。**startDetached 不等待子进程，exec 失败无法回报**，返回 true 只代表派生成功。
+23. **YReadWriteLock / YSemaphore**：`yy::YReadWriteLock` 底层复用 `std::shared_timed_mutex`（**不是** `std::shared_mutex`，因为标准库那个没有超时获取），不自研读写锁算法；因此**不保证写者优先**，读持续涌入时写者可能被延迟。**陷阱**：POSIX 规定「已持写锁的线程再取同锁的读锁」是错误用法（EDEADLK），在 Linux(glibc) 上表现为**立即失败且耗时 0ms**，而非等待超时 —— 带超时语义必须用**另一个线程**持锁来验证。`yy::YSemaphore` 因 C++17 基线无 `std::counting_semaphore`，用 `mutex + condition_variable` 自研。
+24. **DoubleBuffer vs TripleBuffer**：两者**语义不同，不是替代关系**。`TripleBuffer` 是「取最新」（latest-wins，连写两帧时**中间帧被丢弃**），写者**永不阻塞**；`DoubleBuffer` 是「**不丢帧**」，写者提交新帧前必须等读者用完上一帧（会被反压），但读写可流水线重叠。选型：渲染/预览用前者，逐帧消费/录像用后者。
+25. **DataStream vs standalone/serialize.h**：两者定位不同。`standalone/serialize.h` 是**对象级**独立单文件（一次一个结构体 → JSON/XML/二进制包，C++03/14/17/20 多分支兼容）；`yypack_data_stream.h` 是**流级**（往一条字节流连续写多个对象，带字节序与版本，容器覆盖更全）。`DataStream` 默认**大端**（与 QDataStream 一致）；读取容器长度前缀时有 `maxElementCount` 上限（默认 16M）防御伪造数据撑爆内存。
+26. **File / YFileInfo**：`yy::File` / `yy::YFileInfo` 是 `yy::fs` 的**增量层**，底层完全复用 `fs::file` 与 `fs::getInfo`，**未重复实现 fopen/stat**。命名派生严格对齐 Qt 语义（`baseName` 去全部后缀、`completeBaseName` 只去最后一个、`suffix` 最后一个、`completeSuffix` 全部）。所有 I/O 均为**二进制**（不做换行符转换），`readLine()` 会去掉行尾 `\r\n`。本批为 `fs::file` 补了 `position()` 与 `flush()` 两个原语。
+27. **StreamBuffer**：固定槽位、**稳态零分配**（对比 `YBlockingQueue` 用 `std::deque` 运行期仍分配节点），双水位流控（低水位唤醒生产者、槽位占满则阻塞生产者）。**不丢帧** —— 与 `YMessageBus` 的 DropOldest/DropNewest 背压策略相反。`close()` 后已入队元素仍可读完，取空后 `read` 返回 false（与 `YBlockingQueue` 关闭语义一致）。支持多生产者 + 多消费者。
+28. **命令行解析 / flag 宏**：`YCmdLineParser` 支持 `-k=v`、`-k v`、`--` 与值内 `=`；`-8` 这类负数按位置参数处理；`operator[]` 改为返回 `const std::string&`，查询不存在的 key **不再插入空项**（原实现会让随后的 `has()` 变成 true）。`YFlag.h` 的 `DEF_xxx` 只能写在 `.cpp`（会定义全局变量 `FLG_xxx`），默认值与说明只写声明处；`flag::parse()` 失败返回 false + `err`、库内不 `exit`；`-` 与 `--` 等价。2026-12-16 新增模板版 `DEF_FIELD`：绑定结构体成员、类型自动推导、支持不限个数别名（`-p` 与 `--port` 等价，主名优先），注册表 `FlagInfo::type` 用 `unsigned char` 承载 `FieldKind`（120~131）——x86-64 上 `char` 默认 signed，128+ 的值会被 GCC 静默丢弃 switch case 标签（仅警告），导致 double/string 类型解析恒失败；配置文件 / 子命令 / 单位后缀刻意不做。环境变量绑定于后续版本以 `DEF_ENV_xxx` / `BIND_ENV` + `parseEnv()` 显式提供（不做隐式前缀映射，与 `parse()` 的覆盖先后完全由调用顺序决定；`YOs::envFind` 用于区分未设置与空串）。
+29. **TripleBuffer 的并发语义**：写 / 读线程各持有私有索引，唯一共享的是原子 `_state`（低 2 位为中间缓冲索引，第 3 位为「有新数据」标志）。写侧先写数据，再用 release CAS 发布；读侧仅在有新数据时用 acquire CAS 换入最新缓冲。因此**没有新写入时重复 `read()` 返回同一帧**（不会在两帧之间来回跳），模型是**单写单读（SPSC）**，多写或多读需调用方串行化。另：`getMilliSecondsCount()` 用 `steady_clock`，是**单调毫秒计数**而非 Unix 纪元毫秒（超时/耗时用它，墙钟时间用 `getCurrentTimestamp()`）。
+30. **YTaskThreadPool 有界队列与饱和策略**（2026-12-21 升级）：默认 `queue_capacity=0` 无界，行为与旧版完全一致；配置容量后 `pushBack/commit` 队列满时按 `YSaturationPolicy` 处理（kCallerRuns 默认 / kBlock / kDiscardOldest / kDiscardNewest / kAbort）。**语义修正**：旧 worker 循环 `while(!flag_stop)` 在停止后存在"已排队任务不被消费"的竞态，现改为**确定性排空**（tryStop 后 worker 把队列执行完才退出），与 `YMessageBus.cpp` 注释中"waitStop 不排空剩余任务"的旧描述不一致处以现行为准（message_bus 已在 close 里先行等待 inflight 归零再 waitStop，行为兼容）。**注意**：kCallerRuns / kBlock 的饱和路径在**持锁状态**执行任务（与 Java CallerRunsPolicy 一致的取舍，换取无需第二个任务队列），任务体内不得再向同池提交任务，否则死锁；`shutdownNow` 丢弃的 `commit` 任务其 future 以 `broken_promise` 异常呈现，不会永久阻塞。
+31. **YDynamicThreadPool 与 YTaskThreadPool 并存而非合并**：固定大小池保持极简（单 mutex + deque + condition_variable），动态池（core/max + keep_alive 空闲回收）单独成类 —— 线程数模型对锁粒度与 worker 生命周期管理的要求差异太大，folly/tbb/Java 标准库均提供多个池实现。扩容在 pushBack 内联完成（队列占用 ≥ expand_threshold% 且未达 max），缩容由 worker 自判（wait_until(keep_alive) 超时且 total > core 时自行退出）；keep_alive 建议 ≥ 1s 防抖动。`pushFront` 插队语义优先、不受容量约束（这是有意设计：插队本身就是打破队列秩序的操作，再受容量限制会让"紧急任务"在最需要插队时反而进不来）。
+32. **MsgQueue 多后端 + 运行时自动回退**（2026-12-21）：编译时按平台选择后端组合，Linux glibc POSIX mqueue + SysV 双编，运行时优先 POSIX（失败自动 SysV）；Android NDK 仅 SysV（无 mqueue.h），内核禁用 CONFIG_SYSVIPC 时 ENOSYS 直接返回 init=false + 清晰日志；QNX 仅 POSIX mqueue（SysV msg API 在 `__NYI` 守卫下不可编译）；Windows 无 SysV/无 POSIX mq → stub（init=false，不崩链接）。POSIX mqueue 内核默认 `msg_max=10` / `msgsize_max=8192`（`/proc/sys/fs/mqueue/`），init 先按请求值提交 `mq_attr`，EINVAL 自动降级到内核默认值再试；POSIX `mq_setattr` 不开放 `maxmsg/msgsize` 修改，`setCapacity()` 仅 SysV 后端有效（调整 `msg_qbytes`，默认 16384）。队列生命周期：POSIX mq 有引用计数（最后一个描述符关闭时内核销毁），SysV 需创建方 IPC_RMID 手动清理——本类统一按"init(create=true) 的进程负责最终清理"语义执行，多进程序列里创建方应最后退出。命名归一：POSIX mqueue 名称强制 `"/"` 开头、中间无 `"/"`；SysV 用 FNV-1a 哈希转 `key_t`（规避 ftok 依赖文件 inode 的缺陷）。
+33. **命名约定：Y 前缀 + 文件名与类同名**（2026-12-23 起生效，拍板 D7）：新公开类一律大写 Y 开头（`YTaskThreadPool`），头文件与类同名（`YTaskThreadPool.h`）；旧名不同步保留 typedef（拍板 D2，当前自用、用户少）。少数遗留类型刻意不加前缀以保持调用方兼容：`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` / `CFifoWrite` / `CFifoRead` / `File` / `LibraryGuard` / `CrashExit`（内部）/ `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` / `DataStream` / `CsvRow` 等函数族与 POD。宏（`YY_PACK_*` / `DEF_*` / `FLG_*` / `YY_ENUM_*`）与命名空间内的自由函数（`yy::fs::*` / `yy::os::*`）不适用此约定。本条即命名裁决。
+34. **YBuffer vs DataStream 分工**（QtCore 风格批次新增）：`YBuffer`（`YBuffer.h`）是**设备层**——对 `YByteArray` 的随机读写视图（seek / atEnd / RAII），不关心编码；`DataStream`（`yypack_data_stream.h`）是**编码层**——往一条字节流连续写读带类型的对象（字节序 / 版本 / 长度前缀防御）。两者可叠加：`DataStream` 的底层容器可以是 `YByteArray`，但各自的生命周期与错误语义独立。
+35. **YChunkedFile**：逻辑路径 `<path>` 对应分块目录 `<path>.chunks/`，对外表现为连续文件；`Sequential` 无索引（序号块）、`Indexed` 用 `index.yyi` 索引（内存 O(1)，适合大文件流式录制）；`Write` 清空重建、`Append` 续写、`ReadOnly` 校验结构；非线程安全、不支持多实例并发读写。
+36. **yypack TOML / 成员注册表**：`YY_PACK_TOML` 与 `YY_PACK_JSON` 各自独立 traits，可同时声明互不干扰；TOML 分组/FLAG 同 JSON，无 null（EN 退化为不输出），注释与原始格式会丢失；`YY_PACK_MEMBERS` 仅登记普通成员，派生宏不携带 FLAG/别名/必填/C 组修饰，需要修饰时写完整宏，同族 `_X` 与完整宏二选一。
 
 ---
 
@@ -249,6 +254,7 @@
 | 5 | 文件系统 | 接口参考 coost `fs.h` / `os.h` / `path.h` 与 Qt，实现用 POSIX/WinAPI，**不用 std::filesystem** |
 | 6 | Qt | **不引入 QtCore 依赖**（LGPL/Commercial 且体量大），只参考接口设计 |
 | 7 | 网络 | 不做网络栈、事件循环、字节序、unix socket —— 由 yynet 承担 |
+| 8 | 日志 | 保留全部旧符号与 printf 用法，内部重写为分发表 + 自研缓冲/格式化 + 专属异步环形队列；**不引入 fmt / spdlog**，预留可选编译开关 |
 
 ### 许可证备注
 
@@ -266,9 +272,9 @@
 
 | 日期 | 范围 | 结果 | 报告 |
 |---|---|---|---|
-| 2026-11-26 | P0-1 ~ P1-2 首批模块（语言级/字符串/加密/内存/持久化/文件系统/JSON） | Linux 全量 0 error；12 个新单测通过（4211 断言） | 原《yytools工具类开发任务清单.md》§五（已并入本文） |
+| 2026-11-26 | P0-1 ~ P1-2 首批模块（语言级/字符串/加密/内存/持久化/文件系统/JSON） | Linux 全量 0 error；12 个新单测通过（4211 断言） | 已并入本文 §五 |
 | 2026-11-27 | Windows / MSVC | 库 + 21 demo + 24 单测全生成，**0 error / 0 warning**，24/24 单测通过 | 《Windows平台MSVC编译测试报告.md》 |
-| 2026-12-09 | PC + Android（P1 批次 12 项：AES / mmap / watcher / walk+glob / copyTree / stdPath / mem+disk / CSV / LRU-TTL / 令牌桶 / daemonize / chmod） | 双端 **0 error / 0 warning**，34/34 demo PASS；修复 3 个功能级缺陷（进程超时失效、超时后返回慢、fd 传递失败） | 《yytools双端编译测试报告.md》 |
+| 2026-12-09 | PC + Android（P1 批次 12 项：AES / mmap / watcher / walk+glob / copyTree / stdPath / mem+disk / CSV / LRU-TTL / 令牌桶 / daemonize / chmod） | 双端 **0 error / 0 warning**，34/34 demo PASS；修复 3 个功能级缺陷（进程超时失效、超时后返回慢、fd 传递失败） | 归档 `backup/docs_archive_20261231/yytools双端编译测试报告.md` |
 | 2026-12-09 | **P0 批次**（T-01 ~ T-05：base64url/base32、HTML/XML/shell 转义、进程判活/进程列表、子进程环境+脱离会话、xxHash/MurmurHash3、枚举↔字符串） | PC：**34/34 单测全绿**（新增 `test_os_proc` / `test_hash_fast` / `test_enum_str`）、**37/37 demo 通过**；Android（arm64-v8a / Android 16 实机）：交叉编译 0 error / 0 warning，**37/37 demo PASS、34 个单测 0 失败**（33 通过 + `test_yy_share_memory` 因无 System V 共享内存按平台跳过）；顺带修复 `test_blocking_queue` mpmc 死锁、`test_encoding` 的 Android iconv 用例、`test_yy_share_memory` 的 Android 平台守卫 | 本文件 §五 |
 | 2026-12-11 | **Qt 风格能力补齐批次**（`YSync.h` 读写锁+信号量、`YDoubleBuffer.h` 双缓冲、`yypack_data_stream.h` 二进制数据流、`YFile.h` 文件对象+文件信息、`YSysInfo.h` 的 `yy::YSysInfo`、`YStreamBuffer.h` 流式生产者/消费者缓冲） | PC（GCC 13.3）：库 **0 error / 0 warning**，**6 个新单测全绿**（38 + 522 + 68 + 93 + 1076 + 15 = 1812 断言）、**6 个新 demo 全部 PASS**；**全量回归：40/40 单测通过、42/42 demo 通过**（含全部既有模块，无回归）。顺带为 `fs::file` 补 `position()` / `flush()`；修正 `YFileInfo::completeSuffix` 的多级后缀取点规则（改为第一个点） | 本文件 §五 |
 | 2026-12-11 | **启动参数 flag 批次**（`YCmdLine.h` 扩展 + `YFlag.h` / `src/YFlag.cpp`） | PC（GCC 13.3）：库 **0 error / 0 warning**，新增 `test_flag`（7 用例 / 50 断言）全绿；**全量 41/41 单测通过**；`demo_flag` / `demo_cmd_line` 手工验证通过（默认值、四种写法、`--`、未知参数、`--help`）。顺带修正 `demo_cmd_line` 的 Test 4/5（原 Test 5 因首 token 被当程序名而输出 age=1）与字符串构造的空格分词缺陷 | 本文件 §五 |
@@ -281,28 +287,20 @@
 | 2026-12-22 | **低成本批次**（T-02 CBOR 适配层 `YCbor.h` / T-03 `yy::YStringMatcher` 并入 `YString.h` / T-05 TOML 配置 `YTomlSettings.h` + vendored toml++ v3.4.0 / T-06 浮点转字符串 `YDtoa.h`） | PC（GCC 13.3）：库全量构建 0 error；**全量 ctest 72/72 通过**（新增 `test_cbor` / `test_dtoa` / `test_toml_settings` 全绿，`test_string_ext` 追加 YStringMatcher 用例全绿；YStringMatcher 与 `std::string::find` 逐位置对比含空模式 / 模式长于文本 / 重叠出现 / 含 `\0` / 5000 字节大文本 136 个采样点全过）；**Python cbor2 互通双向验证**：C++ 编码 CBOR → Python `cbor2.loads` 解出全部字段（含中文 / 负数 / 布尔 / null / 嵌套数组），Python 编码 → C++ `cborDecode` 解出完全一致。**Android（NDK r27d arm64-v8a / API 28）交叉编译**：库 + 全部 72 个测试 0 error / 0 warning。**QNX 7.1 aarch64 交叉编译**：库 + 全部测试构建通过（仅 toml++ 自身 alignment 警告，无 error）。toml++ 走 `TOML_EXCEPTIONS=0` no-exception 模式（parse 返回 `parse_result` 含错误状态），与本库"bool + err 出参"风格一致；`YTomlSettings` 用 pimpl 把 48 万行 toml.hpp 隔离在单个 .cpp，消费端 TU 编译时间不受影响 | 本文件 §五 |
 | 2026-12-22 | **P-03 配套脚本**（`scripts/count.sh` 一键刷新规模统计） | 对比模式：真实计数（公开头 89 / 实现源 41 / demo 49 / Catch2 单测 72 / 第三方依赖 3）与文档当前值全部一致（5/5 OK）；`--write` 模式幂等（数字已一致时改写前后 diff 为空）；计数口径与《已实现》规模统计表逐行对齐，落地模块后跑一遍即可防漂移 | 本文件 §五 |
 | 2026-12-23 | **XML 批次**（`YXml.h` pugixml v1.16 非抛式适配层（点路径取值 + `@属性`）+ `yypack_xml.h` XML 编解码后端（与 JSON 共用 `YY_PACK_JSON` 宏声明）；新增 `src/xml_impl.cpp` 唯一编译 pugixml 实现体（`PUGIXML_NO_EXCEPTIONS`）；第三方依赖 3 → 4） | PC（GCC 13.3）：库全量构建 0 error / 0 warning；新增 `test_xml` / `test_yypack_xml` 全绿；XML 后端 FLAG（ATTR / XML_CONTENT / `xml:vl@elem` / `sbs` / `cdata`）与 JSON 宏声明互通验证通过 | 本文件 §五 |
-| 2026-12-23 | **QtCore 风格批次**（依据《QtCore类能力评估与Y前缀命名方案.md》拍板 D3/D4/D5：新增 `YThread.h` 线程封装（优先级/线程名/CPU 亲和/统一线程 ID）、`YEndian.h` 字节序（自 yynet `endian.h` 迁入）、`YByteArray.h` + `YSharedDataPointer.h`（COW 隐式共享）、`YBuffer.h` 内存 IO 设备、`YGeometry.h`（YPoint/YSize/YRect/YLine）、`YDateTime.h` 分量类（YDate/YTime/YDateTime）、`YLibrary.h` 动态库加载；`YString` 自研字符串类仅接口预留未实现（拍板 D4）） | PC（GCC 13.3）：库全量构建 0 error / 0 warning；新增 8 个单测 `test_YThread` / `test_YEndian` / `test_YByteArray` / `test_YSharedDataPointer` / `test_YBuffer` / `test_YGeometry` / `test_YDateTime` / `test_YLibrary` 全绿 | 本文件 §五 |
-| 2026-12-23 | **命名统一批次**（拍板 D7 一次性硬改：全库公开类统一 Y 前缀、文件名与类同名，59 个头文件 + 36 个源文件重命名（另有 11 个 QtCore 批次新头直接以 Y 名新增）（`cmd_line.h` → `YCmdLine.h` 等）；少数遗留类型不加前缀保持兼容（`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` / `CFifoWrite` / `File` / `LibraryGuard` / `CrashExit` / `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` / `DataStream`）；不同步保留旧名 typedef（拍板 D2）） | PC（GCC 13.3）：**全量回归通过**（库 0 error / 0 warning，82/82 单测全绿，49 demo 编译通过）；Android（NDK arm64-v8a）/ QNX 7.1 aarch64 交叉编译通过；本文件与《待实现》《README.md》中的旧文件名/旧类名已按对照表同步改写 | 本文件 §五 / 《QtCore类能力评估与Y前缀命名方案.md》 |
+| 2026-12-23 | **QtCore 风格批次**（拍板 D3/D4/D5：新增 `YThread.h` 线程封装（优先级/线程名/CPU 亲和/统一线程 ID）、`YEndian.h` 字节序（自 yynet `endian.h` 迁入）、`YByteArray.h` + `YSharedDataPointer.h`（COW 隐式共享）、`YBuffer.h` 内存 IO 设备、`YGeometry.h`（YPoint/YSize/YRect/YLine）、`YDateTime.h` 分量类（YDate/YTime/YDateTime）、`YLibrary.h` 动态库加载；`YString` 自研字符串类仅接口预留未实现（拍板 D4）） | PC（GCC 13.3）：库全量构建 0 error / 0 warning；新增 8 个单测 `test_YThread` / `test_YEndian` / `test_YByteArray` / `test_YSharedDataPointer` / `test_YBuffer` / `test_YGeometry` / `test_YDateTime` / `test_YLibrary` 全绿 | 本文件 §五 |
+| 2026-12-23 | **命名统一批次**（拍板 D7 一次性硬改：全库公开类统一 Y 前缀、文件名与类同名，59 个头文件 + 36 个源文件重命名（另有 11 个 QtCore 批次新头直接以 Y 名新增）（`cmd_line.h` → `YCmdLine.h` 等）；少数遗留类型不加前缀保持兼容（`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` / `CFifoWrite` / `File` / `LibraryGuard` / `CrashExit` / `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` / `DataStream`）；不同步保留旧名 typedef（拍板 D2）） | PC（GCC 13.3）：**全量回归通过**（库 0 error / 0 warning，82/82 单测全绿，49 demo 编译通过）；Android（NDK arm64-v8a）/ QNX 7.1 aarch64 交叉编译通过；本文件与《待实现》《README.md》中的旧文件名/旧类名已同步改写 | 本文件 §五 |
+| 2026-12-31 | **工作区批次**（日志模块全量重写：`yyInfo() <<` 流式、分发表/秒级时间缓存/环形异步队列、原生落盘去 `std::filesystem`、分片缺陷修复；新增 `YChunkedFile.h/.cpp`；yypack 新增 `YY_PACK_TOML` 与 `YY_PACK_MEMBERS`/`_X` 派生宏；新增单测 `test_yy_debug_stream` / `test_yy_savelog_behavior` / `test_chunked_file` / `test_yypack_toml` / `test_yypack_members` 与 demo `demo_log_stream` / `demo_chunked_file`） | 已落地（当前工作区未提交）；提交前按 `scripts/test.sh` 做 PC 全量回归，并按需补 Android/QNX 交叉编译 | 本文件 §五 |
 
 > 注（2026-12-21 复核）：上表「Qt 风格能力补齐批次」那行记的"42/42 demo"与当时仓库实际
 > 可执行目标数不一致（另有 `serialize_demo.cpp` 等非 `demo_*.cpp` 命名目标）；
 > 当前 `demo/` 下 `demo_*.cpp` 实数 **49**（见规模统计表，已与本轮 `ls` 核对一致）。
 > 历史行原始记录不改，以规模统计表为准。
 
-复现命令见《yytools双端编译测试报告.md》第六章。
+复现命令见 README「测试」章节与 `scripts/test.sh`（全量或按模块名构建/运行 Catch2 单测）。
 
 ---
 
-## 六、单测覆盖缺口（已实现但无 Catch2）
+## 六、单测覆盖缺口
 
-> 2026-12-21 P-01 批次完成后**本清单已清零**：`YFileSystemWatcher.h`（test_fs_watcher）、
-> `YSysInfo.h` 的 `os::memInfo/diskFree/stdPath`（test_sysinfo 追加）、`YDaemon.h`
-> （test_daemon）、`YMappedFile.h`（test_mapped_file）、`standalone/serialize.h`
-> （test_serialize_standalone）、`standalone/struct_out_str.h`（test_struct_out_str，
-> C++17 下验证 no-op 退化行为；C++20 真实输出需 -std=c++20 构建另行验证）、
-> `YException.h`（test_exception）、`YFifo.h`（test_fifo）、`YLibraryGuard.h`
-> （test_library_guard）全部补齐。
-> 此前批次已补：test_aes / test_cache / test_csv / test_fs_ext / test_rate_limit /
-> test_tree / test_triple_buffer / test_datatime（2026-12-11）、test_os_proc（P0 批次）。
-> 新增模块 object_pool / ring_buffer / lockfree_queue / debug_log pattern 均随实现
-> 同提交带测试落地。
+> 历史缺口已于 2026-12-21 P-01 批次全部清零；此后新模块均随实现带 Catch2 单测落地。
+> 当前覆盖映射以 §一各表格的“单测”列为准，不再单独维护缺口清单。

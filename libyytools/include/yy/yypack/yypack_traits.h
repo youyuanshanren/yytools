@@ -247,10 +247,9 @@ private:
 /************************************************************************
  * @brief   YY_PACK_TOML 声明的结构体的 SFINAE 约束（TOML 族独立路径）
  ************************************************************************/
-#define YYPACK_IS_TOML_XOUT( T )                                    \
-    typename yypack::yy_enable_if<                                  \
-        yypack::is_yypack_toml_out<T>::value                       \
-            && !yypack::is_yypack_xtype<T>::value,                  \
-        bool>::type
+#define YYPACK_IS_TOML_XOUT( T )                                             \
+    typename yypack::yy_enable_if<yypack::is_yypack_toml_out<T>::value       \
+                                      && !yypack::is_yypack_xtype<T>::value, \
+                                  bool>::type
 
 #endif  // YY_YYPACK_TRAITS_H

@@ -1,6 +1,7 @@
 set(YYTOOLS_SOURCES
     src/YAes.cpp
     src/YBacktrace.cpp
+    src/YChunkedFile.cpp
     src/YCmdLine.cpp
     src/crash_exit.cpp
     src/YCsv.cpp
@@ -46,16 +47,11 @@ set(YYTOOLS_SOURCES
     # 编入 yytools 一次，调用方经 yy/YXml.h 只见声明头（编译负担不外泄）
     src/xml_impl.cpp)
 
-# debug_log_save.cpp 依赖 std::filesystem，QNX libc++ 8 无 filesystem_error 的
-# typeinfo（见 3rd/README.md），QNX 上改用空实现 stub 满足 debug_log.cpp 的链接。
+# debug_log_save.cpp 已重写为纯 POSIX/Win32 实现（不再依赖 std::filesystem），
+# 三端（Linux/Android/QNX）统一使用正常落盘实现；debug_log_save_stub.cpp
+# 仅作为无文件系统平台的降级备选保留，不再参与默认构建。
 # crash_exit.cpp 必须保留：share_memory.cpp 强依赖 CrashExit::getCrashExit()。
-if(QNX OR CMAKE_SYSTEM_NAME STREQUAL "QNX")
-    # _C2 前缀头修复与 CMAKE_CXX_EXTENSIONS 已在顶层 CMakeLists.txt 全局设置
-    # （demo/catch_test 同样需要），此处仅保留源文件列表差异。
-    list(APPEND YYTOOLS_SOURCES src/debug_log_save_stub.cpp)
-else()
-    list(APPEND YYTOOLS_SOURCES src/debug_log_save.cpp)
-endif()
+list(APPEND YYTOOLS_SOURCES src/debug_log_save.cpp)
 
 set(YYTOOLS_HEADERS
     include/yy/export.h
@@ -74,6 +70,7 @@ set(YYTOOLS_HEADERS
     include/yy/YBlockingQueue.h
     include/yy/YCache.h
     include/yy/YChecksum.h
+    include/yy/YChunkedFile.h
     include/yy/YCmdLine.h
     include/yy/YCbor.h
     include/yy/YCsv.h
@@ -212,11 +209,13 @@ target_compile_definitions(yytools PUBLIC
     PUGIXML_NO_EXCEPTIONS
 )
 
-target_compile_definitions(yytools PRIVATE
-    # xms 三端都用 LOGI/LOGE（No_*_Output 关掉了 yytools 自带日志宏），
-    # 不实例化 LogSaveCtrl 全局对象，--gc-sections 才能剔除整块日志落盘实现。
-    YY_LOG_NO_FILE_SAVE
-)
+# 日志落盘默认启用（重写后的 debug_log_save.cpp 已不依赖 std::filesystem，
+# QNX 也可正常落盘）；宿主工程若完全不需要文件日志（如 xms），可设
+# YYTOOLS_LOG_NO_FILE_SAVE=ON 以剔除整块 LogSaveCtrl 实现。
+option(YYTOOLS_LOG_NO_FILE_SAVE "Disable yytools built-in file log persistence" OFF)
+if(YYTOOLS_LOG_NO_FILE_SAVE)
+    target_compile_definitions(yytools PRIVATE YY_LOG_NO_FILE_SAVE)
+endif()
 
 # C++17 是硬基线；主目录新增头全部纯 C++17 实现。
 # standalone/ 下的独立单文件头保留各自原有的多标准兼容逻辑。

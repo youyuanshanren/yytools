@@ -30,8 +30,8 @@
 #endif
 // MinGW 的 dbghelp.h 依赖 windows.h 先行定义 LONG/PCSTR 等基础类型，
 // 必须先包含 windows.h（MSVC 的 SDK 头自带依赖链无此要求）。
-#include <windows.h>
 #include <dbghelp.h>
+#include <windows.h>
 #pragma comment( lib, "dbghelp.lib" )
 #else
 #include <cstdlib>

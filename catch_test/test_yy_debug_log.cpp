@@ -91,3 +91,27 @@ TEST_CASE( "setUserMessageHandler" )
 
     CHECK( 1 == 1 );
 }
+
+TEST_CASE( "setUserMessageHandler capture" )
+{
+    YMessageLoggerCtrl::setLevel( Level_All );
+    YMessageLoggerCtrl::setOutType( Out_User );
+
+    int count = 0;
+    std::string last;
+    YMessageLoggerCtrl::setUserMessageHandler(
+        [ &count, &last ]( OutputDataPtr ptr )
+        {
+            ++count;
+            last = ptr->user_str;
+        } );
+
+    yyInfo( "capture test" );
+    YMessageLoggerCtrl::flush();
+
+    CHECK( count == 1 );
+    CHECK( last == "capture test\n" );
+
+    YMessageLoggerCtrl::setUserMessageHandler( nullptr );
+    YMessageLoggerCtrl::setOutType( Out_Console );
+}

@@ -56,7 +56,8 @@ namespace yy {
 namespace detail {
 
 /************************************************************************
- * @brief   STRUCT_STR 族字段元数据容器（主模板为空，由 YY_PACK_STRUCT_STR 生成特化）
+ * @brief   STRUCT_STR 族字段元数据容器（主模板为空，由 YY_PACK_STRUCT_STR
+ * 生成特化）
  * @tparam  T 目标结构体类型
  ************************************************************************/
 template <typename T>
@@ -368,10 +369,12 @@ std::string structToStr( const T& obj, const char* name = nullptr )
  * @brief   STRUCT_STR 族普通成员项
  * @param   M 成员名
  ************************************************************************/
-#define YY_PACK_STRUCT_STR_ITEM_O( M )                               \
-    yy::detail::PackField<yy::detail::MemberRef<T, &T::M>>           \
-    {                                                                \
-        #M, yy::detail::MemberRef<T, &T::M> {}                      \
+#define YY_PACK_STRUCT_STR_ITEM_O( M )                     \
+    yy::detail::PackField<yy::detail::MemberRef<T, &T::M>> \
+    {                                                      \
+        #M, yy::detail::MemberRef<T, &T::M>                \
+        {                                                  \
+        }                                                  \
     }
 
 /************************************************************************
@@ -379,20 +382,20 @@ std::string structToStr( const T& obj, const char* name = nullptr )
  * @param   TYPE    结构体类型名
  * @param   FIELDS  字段元数据表达式
  ************************************************************************/
-#define YY_PACK_STRUCT_STR_DECLARE( TYPE, FIELDS )                      \
-    template <>                                                         \
-    struct yy::detail::StructStrFields<TYPE>                            \
-    {                                                                  \
-        static constexpr const char* typeName() { return #TYPE; }      \
-        static constexpr auto fields()                                    \
-        {                                                              \
-            using T = TYPE;                                            \
-            return std::make_tuple( FIELDS );                          \
-        }                                                              \
-    };                                                                 \
-    template <>                                                         \
-    struct yy::detail::is_struct_str<TYPE> : std::true_type            \
-    {                                                                  \
+#define YY_PACK_STRUCT_STR_DECLARE( TYPE, FIELDS )                \
+    template <>                                                   \
+    struct yy::detail::StructStrFields<TYPE>                      \
+    {                                                             \
+        static constexpr const char* typeName() { return #TYPE; } \
+        static constexpr auto fields()                            \
+        {                                                         \
+            using T = TYPE;                                       \
+            return std::make_tuple( FIELDS );                     \
+        }                                                         \
+    };                                                            \
+    template <>                                                   \
+    struct yy::detail::is_struct_str<TYPE> : std::true_type       \
+    {                                                             \
     };
 
 /************************************************************************
@@ -431,19 +434,19 @@ std::string structToStr( const T& obj, const char* name = nullptr )
  *   YY_PACK_MEMBERS( DeviceConfig, id, name );
  *   YY_PACK_STRUCT_STR_X( DeviceConfig );
  ************************************************************************/
-#define YY_PACK_STRUCT_STR_X( TYPE )                                    \
-    template <>                                                         \
-    struct yy::detail::StructStrFields<TYPE>                            \
-    {                                                                   \
-        static constexpr const char* typeName() { return #TYPE; }       \
-        static constexpr auto fields()                                  \
-        {                                                               \
-            return yy::detail::MemberList<TYPE>::fields();              \
-        }                                                               \
-    };                                                                  \
-    template <>                                                         \
-    struct yy::detail::is_struct_str<TYPE> : std::true_type             \
-    {                                                                   \
+#define YY_PACK_STRUCT_STR_X( TYPE )                              \
+    template <>                                                   \
+    struct yy::detail::StructStrFields<TYPE>                      \
+    {                                                             \
+        static constexpr const char* typeName() { return #TYPE; } \
+        static constexpr auto fields()                            \
+        {                                                         \
+            return yy::detail::MemberList<TYPE>::fields();        \
+        }                                                         \
+    };                                                            \
+    template <>                                                   \
+    struct yy::detail::is_struct_str<TYPE> : std::true_type       \
+    {                                                             \
     };
 
 #endif  // YY_YYPACK_STRUCT_STR_H

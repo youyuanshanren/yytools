@@ -140,8 +140,8 @@ public:
      ************************************************************************/
     template <class T>
     static bool decode_default( const std::string& text,
-                               T& val,
-                               std::string* err = nullptr )
+                                T& val,
+                                std::string* err = nullptr )
     {
         if ( err != nullptr )
         {
