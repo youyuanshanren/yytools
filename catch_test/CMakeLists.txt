@@ -76,3 +76,22 @@ foreach(_var ${_src})
   add_test(NAME ${_file_name} COMMAND $<TARGET_FILE:${_file_name}> -s -r
                                       compact)
 endforeach()
+
+# 生命周期退出场景 helper：不匹配 test_*.cpp，避免被自动注册成 Catch 测试。
+add_executable(yy_exit_scenario_helper exit_scenario_helper.cpp)
+target_link_libraries(yy_exit_scenario_helper PRIVATE ${PROJECT_NAME})
+target_include_directories(yy_exit_scenario_helper PRIVATE
+                           ${CMAKE_CURRENT_SOURCE_DIR}/../libyytools/src)
+if(MSVC)
+  target_compile_options(yy_exit_scenario_helper PRIVATE ${COMMON_COMPILE_OPTIONS})
+endif()
+if(ANDROID)
+  target_link_libraries(yy_exit_scenario_helper PRIVATE log)
+endif()
+
+if(TARGET test_yy_lifecycle_exit)
+  add_dependencies(test_yy_lifecycle_exit yy_exit_scenario_helper)
+  target_compile_definitions(
+    test_yy_lifecycle_exit
+    PRIVATE YY_EXIT_SCENARIO_HELPER="$<TARGET_FILE:yy_exit_scenario_helper>")
+endif()

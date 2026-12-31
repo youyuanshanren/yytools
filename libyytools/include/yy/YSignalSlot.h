@@ -726,26 +726,31 @@ private:
             done = std::make_shared<std::promise<void>>();
         }
 
-        queue->pushBack(
+        TaskWork work =
             [ task, done ]() mutable
+        {
+            if ( !done )
             {
-                if ( !done )
-                {
-                    task();
-                    return;
-                }
-                // 必须保证 promise 一定被兑现：线程池会吞掉任务异常并重启
-                // 工作线程，若此处不 set_exception 则 emit 永久阻塞
-                try
-                {
-                    task();
-                    done->set_value();
-                }
-                catch ( ... )
-                {
-                    done->set_exception( std::current_exception() );
-                }
-            } );
+                task();
+                return;
+            }
+            // 必须保证 promise 一定被兑现：线程池会吞掉任务异常并重启
+            // 工作线程，若此处不 set_exception 则 emit 永久阻塞
+            try
+            {
+                task();
+                done->set_value();
+            }
+            catch ( ... )
+            {
+                done->set_exception( std::current_exception() );
+            }
+        };
+        if ( !queue->pushBack( std::move( work ) ) )
+        {
+            // 停止后 pushBack 拒绝入队时退化为 Direct，保证不丢槽也不死等。
+            work();
+        }
 
         if ( done )
         {

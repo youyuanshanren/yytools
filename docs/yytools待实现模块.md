@@ -24,13 +24,16 @@
 | T-01 | Cron 表达式定时调度                         | P1     | 中   | 无                        |                                                    |
 | P-01 | QNX 实机回归                                | P1     | 中   | SDP + 目标机              | 外部资源依赖，单独成批                             |
 | T-04 | zlib / gzip 压缩封装                       | P2     | 中   | zlib（系统库）            | 触发式；届时评估 zstd                              |
+| P-04 | 既有跨平台构建与测试缺陷清理               | P1     | 中   | QNX SDP / MinGW          | yytools 原始问题，详见 §四；含 YDtoa/YBacktrace 与测试越界 |
+| P-05 | 生命周期遗留边界清理与四端验证             | P2     | 中   | 四端工具链/实机        | 详见 §四；信号安全、定时器并发与 TSan/实机矩阵   |
 
 > 需求方 2026-12-21 点名的「**信号量**」**已实现**（`yy::YSemaphore`，`YSync.h`，`demo_sync` / `test_sync`），不进本清单。
 > 本轮（2026-12-21）需求方点名 P0 已全部落地：T-20 / T-06 / T-21 / T-18 / T-17 / P-02（连同配套 P-01 单测补齐与 P-05 台账同步），见《已实现》验证记录。
 > 本轮（2026-12-22）低成本批次：T-02 / T-03 / T-05 / T-06 已落地，见《已实现》验证记录；P-03 配套脚本 `scripts/count.sh` 已落地，P-03 从总览表移除（纪律本身保留在 §四）。
 > 2026-12-31 日志重写批次：P-02 已落地（`debug_log_save.cpp` 改原生 POSIX/Win32，不再依赖 `std::filesystem`，QNX 可正常落盘），从清单删除。
+> 2026-12-31 静态资源生命周期治理批次：主修复项已落地；未修复的既有缺陷、按设计保留的边界与验证缺口登记为 P-04 / P-05，详见归档方案 `backup/docs_archive_20261231/静态资源生命周期修复方案.md` §十二。
 >
-> 计数：**待实现 2 条**（T-01 / T-04）+ **配套工作 1 条**（P-01）。
+> 计数：**待实现 2 条**（T-01 / T-04）+ **配套工作 3 条**（P-01 / P-04 / P-05）。
 
 ---
 
@@ -66,6 +69,35 @@
 
 - 模块合入主干的那一次提交必须同时完成：本文件删条目、《已实现》加行、README 同步、验证记录追加。
 - 规模统计数字用 [scripts/count.sh](../scripts/count.sh) 刷新：对比真实计数与文档当前值，`--write` 一键改写规模统计表数字列。
+
+### P-04 既有跨平台构建与测试缺陷清理（P1，中）
+
+- **范围**（对应归档方案 `backup/docs_archive_20261231/静态资源生命周期修复方案.md` §12.1 的 U-01~U-05）：
+  - U-01 `test_YByteArray.cpp:206` 5 字节缓冲区 `strcpy` 6 字节导致 ASan heap-buffer-overflow；
+  - U-02 `YDtoa.h` 浮点 `std::to_chars` 在 QNX libc++ 被删除，阻塞 QNX 全量测试构建；
+  - U-03 `YBacktrace.cpp` 与 MinGW `dbghelp.h` 的 `WINBOOL`/`PCSTR` 声明冲突；
+  - U-04 `test_YThread` 启动后立即检查 `isRunning()` 的时序偶发断言；
+  - U-05 `test_lock_file` 静态 ASan 并行全量偶发失败（根因未定位）。
+- **建议接口/改动**：
+  - 明确 `YByteArray::data()` 可写缓冲区是否包含结尾零空间，按语义修库或改测试；
+  - `YDtoa.h` 增加 `#if defined(__QNX__)` 或特性检测降级分支，不调用被删除的浮点 `to_chars`；
+  - `YBacktrace.cpp` 调整 MinGW 下 Windows/dbghelp 头包含与最小类型定义，或对该工具链回退纯地址栈；
+  - 两个时序/竞态测试改用屏障、条件变量或可查询完成状态，不依赖固定 sleep/瞬间时序。
+- **验收**：Linux 普通 Release 全量测试通过；ASan+LSan 静态/共享全量**包含 `test_YByteArray`** 均通过且零泄漏；QNX 全量测试目标交叉编译通过；MinGW 全量库与测试目标交叉编译通过；`test_YThread` / `test_lock_file` 连续并行多轮稳定通过。
+
+### P-05 生命周期遗留边界清理与四端验证（P2，中）
+
+- **范围**（对应上述归档方案 §12.2 的 L-02~L-13 与 §12.3 的 V-01~V-06）：
+  - 信号诊断异步信号安全（`YBacktrace`）、信号注册集合收窄与 `sigaction` 保存/恢复；
+  - `YQueueTimer` 普通实例与调度线程并发析构竞态、`TimerSystem` 自线程停机保护、`YTaskThreadPool::startRun` 非等待重启语义；
+  - 日志 worker 内调用停机、停机后配置接口无错误返回、`CrashExit` 旧接口命名/回调异常诊断；
+  - 普通函数内静态对象 `YFlag`/`YCmdLine` 的退出末期调用约束；多 DSO/`dlclose` 边界；
+  - TSan 数据竞争验证、共享 Release 与 49 demo 全量构建运行、Windows MSVC/Android/QNX 实机运行（QNX 实机与 P-01 衔接）。
+- **建议接口/改动**：
+  - 时间队列统一使用 `std::shared_ptr<YQueueTimerData>`；`TimerSystem::stopAndJoin` 增加自线程延迟回收；`startRun` 在已有 joinable worker 时返回明确失败或先安全停机；
+  - 信号 handler 只使用异步信号安全写调用；文档/接口明确 `releaseInternalResources(Normal)` 在日志 worker 内返回失败或排队到普通线程；
+  - 配置接口评估增加 `bool` 返回值或明确“停机后需重启 `LibraryGuard`”；新增清晰命名的正常退出回调注册接口。
+- **验收**：TSan 无新增数据竞争报告；严格信号安全用例通过；四端实机（至少 Windows、Android、QNX BSP 可用环境）跑完生命周期场景并写入《已实现》验证记录；共享 Release + demo 全量构建通过；所有 L 类条目关闭或在文档中保留明确调用者约束。
 
 ---
 

@@ -20,6 +20,7 @@ set(YYTOOLS_SOURCES
     src/YFileSystemWatcher.cpp
     src/YHash.cpp
     src/YLibraryGuard.cpp
+    src/library_runtime.cpp
     src/YLockFile.cpp
     src/YLoopTaskQueue.cpp
     src/YMappedFile.cpp
@@ -49,7 +50,8 @@ set(YYTOOLS_SOURCES
 # debug_log_save.cpp 已重写为纯 POSIX/Win32 实现（不再依赖 std::filesystem），
 # 三端（Linux/Android/QNX）统一使用正常落盘实现；debug_log_save_stub.cpp
 # 仅作为无文件系统平台的降级备选保留，不再参与默认构建。
-# crash_exit.cpp 必须保留：share_memory.cpp 强依赖 CrashExit::getCrashExit()。
+# crash_exit.cpp 提供正常退出外部清理回调表；内部工具类生命周期由
+# library_runtime.cpp 与各类自身 RAII 管理，不再由 CrashExit 兜底。
 list(APPEND YYTOOLS_SOURCES src/debug_log_save.cpp)
 
 set(YYTOOLS_HEADERS

@@ -13,6 +13,8 @@
 
 #include "yy/YTaskThreadPool.h"
 
+#include "library_runtime.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #elif defined( __GLIBC__ )
@@ -177,6 +179,13 @@ struct YTaskThreadPoolData
 
     void startRun( uint32_t threadNum )
     {
+        std::lock_guard<std::mutex> lifecycleLg( lifecycle_lock );
+        std::lock_guard<std::mutex> lk( mutex_lock );
+        if ( thread_pool.empty() )
+        {
+            flag_stop  = false;
+            flag_clear = false;
+        }
         for ( uint32_t i = static_cast<uint32_t>( thread_pool.size() );
               i < threadNum;
               i++ )
@@ -201,6 +210,7 @@ struct YTaskThreadPoolData
 
     void waitStop()
     {
+        std::lock_guard<std::mutex> lifecycleLg( lifecycle_lock );
         tryStop();
 
         for ( auto& thread : thread_pool )
@@ -249,6 +259,7 @@ struct YTaskThreadPoolData
     mutable std::mutex mutex_lock;
     mutable std::mutex stats_mutex;  // 保护 stat_last_exception
     std::condition_variable condition;
+    std::mutex lifecycle_lock;  // 串行化 startRun 与 waitStop
 
     //==============================================================
     // 统计计数（无锁，relaxed 足够：仅用于观测）
@@ -366,6 +377,10 @@ bool YTaskThreadPool::pushBack( TaskWork&& task )
         {
             // kBlock 需要在锁上等待，必须用 unique_lock
             std::unique_lock<mutex> lg( _pdata->mutex_lock );
+            if ( _pdata->flag_stop.load( std::memory_order_acquire ) )
+            {
+                return false;
+            }
 
             const bool queue_full =
                 _pdata->queue_capacity > 0
@@ -456,6 +471,10 @@ void YTaskThreadPool::pushFront( TaskWork&& task )
 {
     {
         lock_guard<mutex> lg( _pdata->mutex_lock );
+        if ( _pdata->flag_stop.load( std::memory_order_acquire ) )
+        {
+            return;
+        }
         // 插队语义优先：即使队列已满也插入，容量不受 pushFront 约束
         _pdata->task_queue.emplace_front( std::move( task ) );
         _pdata->stat_tasks_submitted.fetch_add( 1, std::memory_order_relaxed );
@@ -477,7 +496,10 @@ ThreadPoolStats YTaskThreadPool::getStats() const
         lock_guard<mutex> lg( _pdata->mutex_lock );
         stats.queue_depth = static_cast<uint32_t>( _pdata->task_queue.size() );
     }
-    stats.total_workers = static_cast<uint32_t>( _pdata->thread_pool.size() );
+    {
+        lock_guard<mutex> lg( _pdata->mutex_lock );
+        stats.total_workers = static_cast<uint32_t>( _pdata->thread_pool.size() );
+    }
     stats.active_workers =
         _pdata->stat_active_workers.load( std::memory_order_relaxed );
     stats.tasks_submitted =
@@ -499,10 +521,7 @@ ThreadPoolStats YTaskThreadPool::getStats() const
 
 YTaskThreadPool& YTaskThreadPool::getDefaultQueue()
 {
-    // 注意：有意泄漏。定时器和 atexit 处理函数可能在静态析构之后
-    // 仍推送任务；若线程池已销毁，退出时会崩溃。
-    static YTaskThreadPool* pool = new YTaskThreadPool( 1 );
-    return *pool;
+    return detail::defaultPoolObject();
 }
 
 }  // namespace yy

@@ -2,21 +2,20 @@
  * @copyright Copyright (c) 2023
  *            All rights reserved.
  * **********************************************************************
- * @brief
+ * @brief   正常退出外部清理回调表与异常信号入口
  * @file    crash_exit.cpp
- * @author  yongliang.wang (youyuanshanren@163.com)
- * @version 0.0.1
- * @date    2023-06-02 13:29
- * **********************************************************************
- * @remarks
- ************************************************************************/
+ * **********************************************************************/
 
 #include "crash_exit.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <mutex>
 
+#include "library_runtime.h"
 #include "yy/YBacktrace.h"
+#include "yy/YLibraryGuard.h"
 
 #ifdef _WIN32
 #include <csignal>
@@ -28,14 +27,12 @@
 
 namespace yy {
 
+CrashExit& CrashExit::getCrashExit()
+{
+    return detail::crashExitObject();
+}
+
 #ifdef _WIN32
-/************************************************************************
- * @brief   SEH 未处理异常回调
- * @param   ep 异常信息
- * @return  EXCEPTION_EXECUTE_HANDLER，交回系统结束进程
- * @remarks 见头文件声明：必须是 __stdcall 静态成员函数，不能用
- *          无捕获 lambda 隐式转换（GCC 不允许忽略调用约定）
- ************************************************************************/
 LONG WINAPI CrashExit::uncaughtExceptionFilter( EXCEPTION_POINTERS* ep )
 {
     std::fprintf(
@@ -45,108 +42,128 @@ LONG WINAPI CrashExit::uncaughtExceptionFilter( EXCEPTION_POINTERS* ep )
     YBacktrace::printBacktrace( stderr, 2 );
     std::fflush( stderr );
 
-    auto& crash = CrashExit::getCrashExit();
-    crash.doWork( static_cast<int32_t>( ep->ExceptionRecord->ExceptionCode ) );
+    // 只收敛库内静态资源状态，不执行用户任务表或释放用户对象。
+    releaseInternalResources( InternalReleaseMode::SignalHandler );
     return EXCEPTION_EXECUTE_HANDLER;
 }
 #endif
 
 void CrashExit::regeditSigalWork( void* handle, ExitTask&& task )
 {
-    std::scoped_lock ul( _mutex );
-    _listTask.emplace( handle, task );
+    std::lock_guard<std::mutex> lock( _mutex );
+    const auto found = std::find_if(
+        _listTask.begin(),
+        _listTask.end(),
+        [ handle ]( const auto& item ) { return item.first == handle; } );
+    if ( found == _listTask.end() )
+    {
+        _listTask.emplace_back( handle, std::move( task ) );
+    }
 }
 
 void CrashExit::removeSigaWork( void* handle )
 {
-    std::lock_guard<std::mutex> ul( _mutex );
-    _listTask.erase( handle );
+    std::lock_guard<std::mutex> lock( _mutex );
+    _listTask.erase(
+        std::remove_if(
+            _listTask.begin(),
+            _listTask.end(),
+            [ handle ]( const auto& item )
+            { return item.first == handle; } ),
+        _listTask.end() );
 }
 
-CrashExit::~CrashExit() = default;
+CrashExit::~CrashExit()
+{
+    for ( const auto& item : _previousSignals )
+    {
+        ::signal( item.first, item.second );
+    }
+#if defined( _WIN32 )
+    if ( _filterRegistered )
+    {
+        ::SetUnhandledExceptionFilter( _previousFilter );
+    }
+#endif
+
+    std::vector<std::pair<void*, ExitTask>> remaining;
+    {
+        std::lock_guard<std::mutex> lock( _mutex );
+        remaining.swap( _listTask );
+    }
+    remaining.clear();
+}
 
 void CrashExit::doWork( int32_t id )
 {
-    // 在持锁状态下把任务移出，随后在不持锁时执行
-    // （任务内部可能调用 removeSigaWork，否则会导致死锁）
-    std::map<void*, ExitTask> tasks;
+    // 仅供正常退出 atexit 路径调用；换出后无锁执行，允许回调内部注销。
+    std::vector<std::pair<void*, ExitTask>> tasks;
     {
-        std::lock_guard<std::mutex> ul( _mutex );
+        std::lock_guard<std::mutex> lock( _mutex );
         tasks.swap( _listTask );
     }
 
-    for ( auto& it : tasks )
+    for ( auto& item : tasks )
     {
-        it.second( id );
+        try
+        {
+            if ( item.second )
+            {
+                item.second( id );
+            }
+        }
+        catch ( ... )
+        {
+            // 单个外部清理回调异常不能阻断后续资源释放。
+        }
     }
 }
 
 CrashExit::CrashExit()
 {
-    auto normalExit = []()
-    {
-        auto& crash = CrashExit::getCrashExit();
-        crash.doWork();
-    };
-
-    ::atexit( normalExit );
-
+    // 统一 atexit 由 library_runtime.cpp 在核心对象构造完成后注册，避免
+    // ~CrashExit 先于 normalExit 执行。此处只登记信号入口并保存原 handler。
     auto abnormalExit = []( int32_t id )
     {
-        // 尽力打印调用栈，便于定位崩溃点（信号上下文中 dladdr/demangle 并非
-        // 严格异步信号安全，此处为诊断用途，失败也不影响后续退出流程）
+        // 尽力打印调用栈；诊断失败不影响后续状态收敛和退出。
         std::fprintf( stderr, "crash: received signal %d, backtrace:\n", id );
         YBacktrace::printBacktrace( stderr, 2 );
         std::fflush( stderr );
 
-        auto& crash = CrashExit::getCrashExit();
-        crash.doWork( id );
-        exit( id );
+        releaseInternalResources( InternalReleaseMode::SignalHandler );
+#if defined( _WIN32 )
+        ::_exit( id );
+#else
+        ::_Exit( 128 + id );
+#endif
     };
 
 #ifdef _WIN32
-    // Windows：注册本平台支持的信号处理函数
-    uint8_t exit_group[] = {
+    const int exitGroup[] = {
         SIGINT, SIGILL, SIGFPE, SIGSEGV, SIGTERM, SIGABRT,
     };
-
-    for ( auto i : exit_group )
-    {
-        ::signal( i, abnormalExit );
-    }
-
-    // 通过 SetUnhandledExceptionFilter 注册 Windows 结构化异常处理
-    // 函数，用于捕获访问违例等无法映射到 C 信号的异常
-    ::SetUnhandledExceptionFilter( uncaughtExceptionFilter );
 #else
-    // Linux：注册所有 POSIX 信号的处理函数
-    uint8_t exit_group[] = {
-        SIGHUP,
-        SIGINT,
-        SIGQUIT,
-        SIGILL,
-        SIGTRAP,
-        SIGBUS,
-        SIGSEGV,
-        SIGFPE,
-        SIGIOT,
-        SIGKILL,
-        /*SIGPIPE,*/ SIGTERM,
-        SIGSTOP,
-        SIGTSTP,
-        SIGTTOU,
-        SIGTTIN,
-        SIGXFSZ,
-        SIGPROF,
-        SIGUSR1,
-        SIGUSR2,
-        SIGVTALRM,
+    // 不注册不可捕获的 SIGKILL / SIGSTOP。
+    const int exitGroup[] = {
+        SIGHUP, SIGINT,  SIGQUIT, SIGILL, SIGTRAP, SIGBUS,  SIGSEGV,
+        SIGFPE, SIGIOT,  SIGTERM, SIGTSTP, SIGTTOU, SIGTTIN, SIGXFSZ,
+        SIGPROF, SIGUSR1, SIGUSR2, SIGVTALRM,
     };
+#endif
 
-    for ( auto i : exit_group )
+    for ( const int sig : exitGroup )
     {
-        ::signal( i, abnormalExit );
+        const auto previous = ::signal( sig, abnormalExit );
+        if ( previous != SIG_ERR )
+        {
+            _previousSignals.emplace_back( sig, previous );
+        }
     }
+
+#ifdef _WIN32
+    _previousFilter    = ::SetUnhandledExceptionFilter( uncaughtExceptionFilter );
+    _filterRegistered  = true;
 #endif
 }
+
 }  // namespace yy

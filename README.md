@@ -203,11 +203,10 @@ yytools/
 │   ├── CMakeLists.txt          # file(GLOB) 自动纳入全部 demo_*.cpp
 │   └── demo_*.cpp
 │
-├── docs/                       # 设计文档与测试报告
+├── docs/                       # 模块台账、使用指南与 API 文档
 │   ├── yytools已实现模块.md      # 已落地能力台账（模块/头文件/demo/单测/平台限制）
 │   ├── yytools待实现模块.md      # 待实现能力池（按优先级，实现后移入上一份）
-│   ├── yypack宏使用指南.md
-│   ├── Windows平台MSVC编译测试报告.md
+│   ├── yypack宏使用指南.md       # yypack 各族序列化宏完整用法
 │   └── doxygen/                 # Doxygen 文档生成
 │       ├── Doxyfile             # Doxygen 配置文件
 │       └── generate_docs.cmake  # CMake 脚本：查找 Doxygen → 配置 → 生成
@@ -326,8 +325,9 @@ int main( int argc, const char** argv )
   `kDiscardOldest` / `kDiscardNewest` / `kAbort`（抛异常）；`pushFront` 插队语义优先，不受容量约束
 - **运行统计**：`getStats()` 返回 `ThreadPoolStats`（队列深度、活跃 worker 数、提交/完成/饱和计数、
   worker 异常重启次数与最近异常描述；任务异常被 worker 捕获，不拖垮线程）
-- 生命周期：默认池对象有意泄漏、不 delete（定时器和 atexit 处理函数可能在静态析构之后仍推送任务）；
-  工作线程由 `yy::LibraryGuard` 析构时统一 join（见 §21）
+- 生命周期：默认池由库内运行时正常持有，停止并 `join` 工作线程后不再接收异步任务
+  （`pushBack` 返回 `false`、`pushFront` 不入队；`commit` 仍按原约定同步执行）；`startRun()` 重启时复位停止标志。
+  `yy::LibraryGuard` 按引用计数管理最后一个实例的停机，进程正常退出由统一 `atexit` 协调器释放池对象（见 §21）
 - 使用注意：`kCallerRuns / kBlock` 饱和路径在持锁状态执行任务，任务体内不得再向同池提交任务（会死锁）；
   `shutdownNow` 丢弃的 `commit` 任务其 future 以 `broken_promise` 异常呈现
 
@@ -364,7 +364,7 @@ int main( int argc, const char** argv )
   各自 mmap 即共享，无需传 fd）、`initFromFd()` 接管 gralloc/AHardwareBuffer/V4L2 导出的外部 fd；Windows 不支持
 - `YShmFdTransfer`：跨进程 fd 传递（AF_UNIX + SCM_RIGHTS），用于匿名段 / DMA 段这类没有全局名字的共享内存；
   地址 `"@name"` 为抽象 socket，`"/path/sock"` 为文件系统 socket
-- 自动注册 `CrashExit` 回调，进程异常退出时释放映射
+- 生命周期由调用者按 RAII 管理：析构函数与显式 `release()` 只清理本实例资源，**不注册 `CrashExit` 回调**。进程强杀/崩溃时 OS 回收映射和 fd；创建者的命名 POSIX 段 / SysV 段持久命名项按业务策略清理
 
 ### 9. 命名管道 `CFifoWrite / CFifoRead`（`YFifo.h`）
 
@@ -516,11 +516,26 @@ std::string txt2 = yy::structToStr( p, "p" );
 - 支持 `major.minor.patch.build` 四段版本
 - 重载 `< > ==`，便于比较
 
-### 17. 崩溃清理 `CrashExit`（`src/crash_exit.h`）
+### 17. 退出清理回调 `CrashExit` 与内部资源释放（`crash_exit.h` / `YLibraryGuard.h`）
 
-- 注册 `atexit` 与 POSIX 信号回调
-- 进程退出（正常或异常）时按注册顺序执行清理任务
-- 用于日志刷盘、共享内存释放等
+- `CrashExit` 是普通静态生命周期对象管理的**正常退出外部清理回调表**，自身不泄漏堆对象，也不负责释放库内工具类或用户 `new` 出来的对象。
+- `regeditSigalWork(handle, task)` 为兼容保留旧名，但现在只注册**正常退出 `atexit` 阶段**的清理回调；同一 `handle` 重复注册忽略。回调真正按注册顺序执行，只执行一次，回调内注销不会死锁。库内日志和共享内存均不再使用它。
+- 正常退出（`main` 返回或 `exit`）由库内统一注册的单个 `atexit` 协调器执行：外部清理回调 → 停并 join 定时器 → 停并回收默认池 → 排空并 join 日志 worker、释放文件日志与智能指针快照。对象在这些回调运行时尚未析构。
+- **异常信号路径绝不执行 `ExitTask` 任务表，也不释放用户对象。** 内建异常信号 handler 在尽力打印诊断后显式调用 `yy::releaseInternalResources(SignalHandler)` 并以 `_Exit` 结束，不再调用 `exit()` 触发完整全局析构。应用自定义信号 handler 时由程序员显式调用同一个函数：
+
+```cpp
+#include <cstdlib>
+#include "yy/YLibraryGuard.h"
+
+void mySignalHandler( int sig )
+{
+    // 只管理 yytools 内部静态资源状态；不执行用户回调，不释放用户对象。
+    yy::releaseInternalResources( yy::InternalReleaseMode::SignalHandler );
+    std::_Exit( 128 + sig );  // 进程终止后由 OS 回收未析构的内存/fd/映射
+}
+```
+
+- 信号处理器中的 `SignalHandler` 模式只做 lock-free 原子状态收敛，不加锁、不 `join`、不 `delete`；若进程未立即终止而之后走到正常清理，`releaseInternalResources(Normal)` 会幂等完成真正的唤醒、`join` 和物理释放。
 
 ### 18. 进程内消息总线 `yy::YMessageBus`（`YMessageBus.h`）
 
@@ -693,12 +708,10 @@ int main()
 }
 ```
 
-- 构造（init）：日志默认配置（全局分类 / 级别）；预先创建默认线程池。
-- 析构（shutdown，幂等）：停止全局定时器系统（晚到任务的源头）→ 停止并 join
-  默认线程池全部工作线程 → 冲刷日志缓冲。
-- 析构发生在 `main` 内、所有其它栈对象之前，释放顺序确定；`main` 返回后的
-  静态析构不受其管辖，由泄漏的默认池兜底（晚到任务只入队、不崩溃）。
-- 不创建 `YLibraryGuard` 时行为与旧版一致：资源惰性创建、有意泄漏，无崩溃风险。
+- 构造（init）：增加内部服务引用计数；首个实例应用默认日志配置并预启动默认线程池，嵌套实例不改运行状态。
+- 析构（shutdown，按引用计数幂等）：只有最后一个实例析构才按固定顺序停机——停并同步 join 定时器 → 停止并 join 默认池 worker、清空剩余任务 → 排空并 join 异步日志 worker → 释放文件日志状态与用户回调/pattern 快照。默认池壳在进程正常退出时由运行时释放。
+- 所有 `LibraryGuard` 析构后，默认池处于停止态：`pushBack` 返回 `false`、`pushFront` 不入队（`commit` 保持同步执行）；再次构造 `LibraryGuard` 会重新启动服务。
+- 不创建 `LibraryGuard` 时，资源按需惰性创建，由统一的 `atexit` 协调器在正常退出时完整释放，**不再有意泄漏**。普通上下文也可显式调用 `yy::releaseInternalResources(yy::InternalReleaseMode::Normal)` 主动停机（注意它只管理库内静态服务，不执行 `CrashExit` 外部任务）。
 
 ### 22. 递归遍历与通配符 `yy::fs::walkDir` / `glob`（`YFsExt.h`）
 
@@ -1372,7 +1385,7 @@ bash scripts/run_demos.sh build-pc/demo /tmp/yytools_demo_pc   # 若已有该脚
 | ---------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Linux x86-64 (GCC 13)        | ✅ 已验证                               | 0 error / 0 warning，49 个 demo 全部通过，82 个单测全绿（2026-12-23 命名统一批次后全量回归通过）                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Android arm64-v8a (NDK r27d) | ✅ 已验证（截至 2026-12-16 flag 批次）  | 0 error / 0 warning，43 个 demo 全部通过，40 个单测 0 失败（`test_yy_share_memory` 的 SysV 用例无 shmget，平台内跳过但进程正常退出）（实机 Android 16）。2026-12-11 新增的 6 个模块（`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`）已完成实机回归；期间修复 NDK libc++ 下 `vector<bool>` 写路径代理引用导致的编译失败。`flag` 模块（DEF_FIELD 批次）已完成 Android 实机回归：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常。2026-12-23 命名统一批次（Y 前缀）已交叉编译通过，实机回归待下次批次 |
-| Windows (MSVC)               | ⚠️ 仅编译报告                         | 见 `docs/Windows平台MSVC编译测试报告.md`，本轮未做实机回归                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Windows (MSVC)               | ⚠️ 仅编译报告                         | 历史编译报告已归档至 `backup/docs_archive_20261231/Windows平台MSVC编译测试报告.md`，尚未在 MSVC 侧做实机回归                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Windows x86 (MinGW i686)     | ✅ 已验证（2026-12-16 flag 批次）       | mingw 交叉编译（静态链接 PE32）→ 拷到 Win10 Pro 实机执行：`test_flag` 50 断言、`test_flag_field` 60 断言全绿，`demo_flag_field` 解析正常。注意：与 MSVC 实机回归是两回事，MSVC 侧仍只有编译报告                                                                                                                                                                                                                                                                                                                        |
 | QNX 7.1 (aarch64)            | ⚠️ 仅交叉编译（2026-12-16 flag 批次） | 用 QNX 7.1 SDP（`cmake/qnx-aarch64.toolchain.cmake`）交叉编译 **195/195 目标 0 error / 0 warning**；期间修复 4 处平台缺口（`process.cpp` 的 `pipe2`/`environ`、顶层 CMake 的 `_C2` 前缀头作用域、`iconv`/`socket` 链接库）。无目标机，未实机运行。2026-12-23 命名统一批次（Y 前缀）已交叉编译通过，实机回归待下次批次                                                                                                                                                                                                                |
 

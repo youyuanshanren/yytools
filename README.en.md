@@ -211,10 +211,10 @@ yytools/
 │   ├── demo_yypack_all.cpp
 │   └── demo_yypack_all.cpp
 │
-├── docs/                       # Design docs and test reports
+├── docs/                       # Module ledgers, usage guide and API docs
 │   ├── yytools已实现模块.md      # Implemented capability ledger (module/header/demo/unit test/platform limits)
 │   ├── yytools待实现模块.md      # Pending capability pool (by priority, moved to above when implemented)
-│   ├── Windows平台MSVC编译测试报告.md
+│   ├── yypack宏使用指南.md       # Complete usage guide for yypack macro families
 │   └── doxygen/                 # Doxygen documentation generation
 │       ├── Doxyfile             # Doxygen configuration file
 │       └── generate_docs.cmake  # CMake script: find Doxygen → configure → generate
@@ -294,7 +294,7 @@ No file write, console only, suitable for temporary debugging.
 - `waitStop()`: request stop and join
 - `clearTask()`: clear task queue
 - `getDefaultQueue()`: global default single-thread pool (for internal use by logging, timers, etc.)
-- Lifecycle: default pool object intentionally leaked, not deleted (timers and atexit handlers may push tasks after static destruction); worker threads joined by `yy::LibraryGuard` destructor (see §20)
+- Lifecycle: the default pool is owned by the library runtime instead of intentionally leaked. After workers stop and join, `pushBack` returns `false` and `pushFront` enqueues nothing (`commit` keeps its synchronous stopped-pool behavior); `startRun()` resets stop flags on restart. `yy::LibraryGuard` reference-counts shutdown, and the unified `atexit` coordinator releases the pool object on normal process exit (see §20).
 
 ### 7. Queue Timer `yy::QueueTimer` (`timer.h`)
 
@@ -310,7 +310,7 @@ No file write, console only, suitable for temporary debugging.
 - `AnonymousShareMemory`: anonymous segment — Linux `memfd_create`, Android `ASharedMemory_create` (API < 26 auto dlopen compat), QNX `shm_open` then immediately `shm_unlink`, Windows unnamed file mapping; segment reclaimed by kernel when last fd/mapping closes; cross-process via `getFd()` + `initFromFd()` with fd passing
 - `DmaShareMemory`: DMA segment — Linux/Android allocates dmabuf from dma-heap (default `/dev/dma_heap/system`, dmabuf fd directly usable by Vulkan/EGL/V4L2/DSP zero-copy), QNX typed memory (`init(size, "/dev/mem/ram/contig-4M")`, `posix_typed_mem_open + MAP_PHYS` physically contiguous memory, peers mmap the same path independently, no fd passing needed), `initFromFd()` takes over externally exported fd (gralloc/AHardwareBuffer/V4L2); Windows not supported
 - `ShmFdTransfer`: cross-process fd passing (AF_UNIX + SCM_RIGHTS), for anonymous / DMA segments without global names; address `"@name"` is abstract socket, `"/path/sock"` is filesystem socket
-- Auto-registers `CrashExit` callback, releases mappings on abnormal process exit
+- Caller-owned RAII lifecycle: destructor and explicit `release()` clean only this instance and **do not register `CrashExit` callbacks**. On forced kill/crash, the OS reclaims mappings and fds; persistent POSIX names / SysV segment entries follow the caller's own business cleanup policy.
 
 ### 9. Named Pipes `CFifoWrite / CFifoRead` (`fifo.h`)
 
@@ -422,11 +422,26 @@ std::string txt2 = yy::structToStr( p, "p" );
 - Supports `major.minor.patch.build` four-segment version
 - Overloads `< > ==`, convenient for comparison
 
-### 16. Crash Cleanup `CrashExit` (`crash_exit.h`)
+### 16. Exit Cleanup Callbacks (`CrashExit`) and Internal Release (`crash_exit.h` / `YLibraryGuard.h`)
 
-- Registers `atexit` and POSIX signal callbacks
-- Executes cleanup tasks in registration order on process exit (normal or abnormal)
-- Used for log flushing, shared memory release, etc.
+- `CrashExit` is a **normal-exit external cleanup callback registry** owned with normal static lifetime. It never leaks a heap instance and does not own internal yytools objects or objects allocated by callers with `new`.
+- `regeditSigalWork(handle, task)` keeps its legacy name but now registers callbacks for the **normal `atexit` path only**; duplicate `handle` registration is ignored. Callbacks execute once in true registration order, and removing a callback from inside a callback does not deadlock. Built-in logging and shared memory no longer use it.
+- On normal exit (`main` return or `exit`), a single library-registered `atexit` coordinator runs: external cleanup callbacks → stop and join timers → stop and reap default pool workers → drain and join the log worker and release file-log and smart-pointer snapshots. Objects are still alive while these callbacks run.
+- **Abnormal signals never run the `ExitTask` table or release caller-owned objects.** The built-in signal handler prints best-effort diagnostics, explicitly calls `yy::releaseInternalResources(SignalHandler)`, and terminates with `_Exit` instead of `exit()` (which would run full global destructors). Applications using their own signal handlers must explicitly call the same function:
+
+```cpp
+#include <cstdlib>
+#include "yy/YLibraryGuard.h"
+
+void mySignalHandler( int sig )
+{
+    // Only manages internal yytools runtime state; no user callbacks or objects.
+    yy::releaseInternalResources( yy::InternalReleaseMode::SignalHandler );
+    std::_Exit( 128 + sig );  // The OS reclaims remaining memory, fds, and mappings
+}
+```
+
+- `SignalHandler` mode uses only lock-free atomic state transitions—no mutex locks, `join`, or `delete`. If the process survives and later reaches normal cleanup, `releaseInternalResources(Normal)` performs the actual wake-up, `join`, and physical release exactly once.
 
 ### 17. In-Process Message Bus `yy::MessageBus` (`message_bus.h`)
 
@@ -596,10 +611,10 @@ int main()
 }
 ```
 
-- Construct (init): log default config (global category / level); pre-create default thread pool.
-- Destruct (shutdown, idempotent): stop global timer system (source of late tasks) → stop and join all default thread pool workers → flush log buffer.
-- Destruct happens inside `main`, before all other stack objects, deterministic release order; static destructors after `main` return not governed, covered by intentionally leaked default pool (late tasks only enqueue, no crash).
-- Without `LibraryGuard`, behavior identical to old version: resources lazily created, intentionally leaked, no crash risk.
+- Construct (init): increments the internal service reference count; the first guard applies default log config and pre-starts the default pool, while nested guards leave running services untouched.
+- Destruct (shutdown, reference-counted and idempotent): only the last guard stops services in fixed order—stop and join timers → stop and join default pool workers and clear remaining tasks → drain and join the async log worker → release file-log state and callback/pattern snapshots. The default pool shell is released by the runtime on normal process exit.
+- After all guards are destroyed, the default pool is stopped: `pushBack` returns `false` and `pushFront` does not enqueue (`commit` still runs synchronously). Constructing a new guard restarts services.
+- Without `LibraryGuard`, resources are created lazily and released by the unified `atexit` coordinator on normal exit—**never intentionally leaked**. In ordinary (non-signal) context, callers may also call `yy::releaseInternalResources(yy::InternalReleaseMode::Normal)` explicitly; it manages only internal runtime services and does not run `CrashExit` external tasks.
 
 ### 21. Recursive Traversal and Glob `yy::fs::walkDir` / `glob` (`fs_ext.h`)
 
@@ -1139,7 +1154,7 @@ Demos covered (43):
 | --- | --- | --- |
 | Linux x86-64 (GCC 13) | ✅ Verified | 0 error / 0 warning, all 44 demos pass, 49 unit tests green |
 | Android arm64-v8a (NDK r27d) | ✅ Verified (as of the 2026-12-11 batch) | 0 error / 0 warning, all 43 demos pass, 40 unit tests 0 failures (`test_yy_share_memory` skips its SysV case on this platform but exits normally) (real device Android 16). The 6 modules added on 2026-12-11 (`data_stream` / `double_buffer` / `file` / `stream_buffer` / `sync` / `member_reflect`) have been re-validated on device; a `vector<bool>` write-path fix was required for NDK libc++ proxy references. The `flag` module and the 8 P-01 batch-1 unit tests were added on PC only and have not been validated on an Android device yet |
-| Windows (MSVC) | ⚠️ Compile report only | See `docs/Windows平台MSVC编译测试报告.md`; no real-machine regression this round |
+| Windows (MSVC) | ⚠️ Compile report only | Historical compile report archived under `backup/docs_archive_20261231/Windows平台MSVC编译测试报告.md`; no real-machine regression yet |
 | QNX 7.1 (aarch64) | ⚠️ Not verified | No SDP and target machine in current environment; code isolated by platform macros, needs BSP-environment regression |
 
 See `docs/yytools已实现模块.md` §5 for the current verification ledger (historical dual-platform report archived under `backup/docs_archive_20261231/`).

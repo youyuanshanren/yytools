@@ -59,8 +59,6 @@
 #include <dlfcn.h>
 #endif
 
-#include "crash_exit.h"
-
 #include "yy/YDebugLog.h"
 
 namespace yy {
@@ -81,7 +79,6 @@ struct YPosixShareMemoryData
 
     ~YPosixShareMemoryData()
     {
-        CrashExit::getCrashExit().removeSigaWork( this );
         release();
     }
 
@@ -137,12 +134,6 @@ struct YPosixShareMemoryData
             return nullptr;
         }
 
-        if ( _shmptr != nullptr )
-        {
-            auto shm_exit = [ this ]( int ) { release(); };
-            CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
-        }
-
         return _shmptr;
     }
 
@@ -186,10 +177,8 @@ struct YPosixShareMemoryData
     int _fd          = -1;
     bool _bCreate    = true;
 
-    static std::mutex mMutex;
+    std::mutex mutex;
 };
-
-std::mutex YPosixShareMemoryData::mMutex;
 
 //==============================================================================
 
@@ -202,7 +191,7 @@ YPosixShareMemory::~YPosixShareMemory() = default;
 
 void* YPosixShareMemory::init( const char* name, size_t size )
 {
-    std::lock_guard<std::mutex> lg( YPosixShareMemoryData::mMutex );
+    std::lock_guard<std::mutex> lg( _pdata->mutex );
     auto* ptr = _pdata->init( name, size );
     return ptr;
 }
@@ -224,7 +213,7 @@ int YPosixShareMemory::getFd() const
 
 void YPosixShareMemory::release()
 {
-    std::lock_guard<std::mutex> lg( YPosixShareMemoryData::mMutex );
+    std::lock_guard<std::mutex> lg( _pdata->mutex );
     _pdata->release();
 }
 
@@ -250,7 +239,6 @@ struct YSysvShareMemoryData
 
     ~YSysvShareMemoryData()
     {
-        CrashExit::getCrashExit().removeSigaWork( this );
         release();
     }
 
@@ -281,12 +269,6 @@ struct YSysvShareMemoryData
         {
             yyError( "shmat error:%s", strerror( errno ) );
             return nullptr;
-        }
-
-        if ( _shmptr != nullptr )
-        {
-            auto shm_exit = [ this ]( int ) { release(); };
-            CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
         }
 
         return _shmptr;
@@ -558,7 +540,6 @@ struct YAnonymousShareMemoryData
 
     ~YAnonymousShareMemoryData()
     {
-        CrashExit::getCrashExit().removeSigaWork( this );
         release();
     }
 
@@ -633,8 +614,6 @@ struct YAnonymousShareMemoryData
             return nullptr;
         }
 
-        auto shm_exit = [ this ]( int ) { release(); };
-        CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
 
         return _shmptr;
     }
@@ -669,8 +648,6 @@ struct YAnonymousShareMemoryData
             return nullptr;
         }
 
-        auto shm_exit = [ this ]( int ) { release(); };
-        CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
 
         return _shmptr;
     }
@@ -777,7 +754,6 @@ struct YDmaShareMemoryData
 
     ~YDmaShareMemoryData()
     {
-        CrashExit::getCrashExit().removeSigaWork( this );
         release();
     }
 
@@ -881,8 +857,6 @@ struct YDmaShareMemoryData
         _buffSize = mapped;
 #endif
 
-        auto shm_exit = [ this ]( int ) { release(); };
-        CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
 
         return _shmptr;
     }
@@ -918,8 +892,6 @@ struct YDmaShareMemoryData
             return nullptr;
         }
 
-        auto shm_exit = [ this ]( int ) { release(); };
-        CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
 
         return _shmptr;
     }
@@ -1206,8 +1178,6 @@ int YShmFdTransfer::recvFd( int connFd )
 #include <string>
 #include <windows.h>
 
-#include "crash_exit.h"
-
 #include "yy/YDebugLog.h"
 
 namespace yy {
@@ -1228,7 +1198,6 @@ struct YSysvShareMemoryData
 
     ~YSysvShareMemoryData()
     {
-        CrashExit::getCrashExit().removeSigaWork( this );
         release();
     }
 
@@ -1278,12 +1247,6 @@ struct YSysvShareMemoryData
             ::CloseHandle( _hMap );
             _hMap = nullptr;
             return nullptr;
-        }
-
-        if ( _shmptr != nullptr )
-        {
-            auto shm_exit = [ this ]( int ) { release(); };
-            CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
         }
 
         return _shmptr;
@@ -1366,7 +1329,6 @@ struct YAnonymousShareMemoryData
 
     ~YAnonymousShareMemoryData()
     {
-        CrashExit::getCrashExit().removeSigaWork( this );
         release();
     }
 
@@ -1406,8 +1368,6 @@ struct YAnonymousShareMemoryData
             return nullptr;
         }
 
-        auto shm_exit = [ this ]( int ) { release(); };
-        CrashExit::getCrashExit().regeditSigalWork( this, shm_exit );
 
         return _shmptr;
     }
@@ -1482,7 +1442,6 @@ struct YDmaShareMemoryData
 
     ~YDmaShareMemoryData()
     {
-        CrashExit::getCrashExit().removeSigaWork( this );
         release();
     }
 

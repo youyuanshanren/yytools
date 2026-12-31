@@ -17,6 +17,8 @@
 #include "yy/standalone/debug_simple.h"
 #include "yy/YTimer.h"
 
+#include "yy/YTaskThreadPool.h"
+
 #include "catch.hpp"
 
 using namespace std;
@@ -54,4 +56,31 @@ TEST_CASE( "timer basic test" )
         CHECK( count >= 2 );
         CHECK( count <= 4 );
     }
+}
+
+TEST_CASE( "timer custom pool reset restores default pool" )
+{
+    struct PoolResetGuard
+    {
+        ~PoolResetGuard() { YQueueTimer::setDefaultThreadPool( nullptr ); }
+    } resetGuard;
+
+    YQueueTimer::setDefaultThreadPool( nullptr );
+    atomic<int> count { 0 };
+    {
+        YTaskThreadPool customPool( 1 );
+        YQueueTimer::setDefaultThreadPool( &customPool );
+        customPool.waitStop();
+        YQueueTimer::setDefaultThreadPool( nullptr );
+    }
+
+    {
+        YQueueTimer timer( 20, [ &count ]() { ++count; }, false );
+        timer.start();
+        for ( int i = 0; i < 100 && count.load() == 0; ++i )
+        {
+            this_thread::sleep_for( chrono::milliseconds( 5 ) );
+        }
+    }
+    CHECK( count.load() == 1 );
 }

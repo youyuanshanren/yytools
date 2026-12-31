@@ -1,6 +1,6 @@
 # yytools 已实现模块台账
 
-> 维护基线：2026-12-31（日志模块重写 + `YChunkedFile` + yypack TOML/成员注册表）
+> 维护基线：2026-12-31（日志模块重写 + `YChunkedFile` + yypack TOML/成员注册表；静态资源生命周期治理）
 > 用途：yytools **已落地能力**的唯一台账 —— 模块 / 头文件 / 核心能力 / demo / 单测 / 平台限制。
 > 成对文档：《yytools待实现模块.md》。
 >
@@ -23,9 +23,9 @@
 | 项 | 数量 | 说明 |
 |---|---|---|
 | 公开头文件 | 109 | 顶层 `libyytools/include/yy/*.h` 83 个（含 `YXml.h`、`yypack_xml.h` 与 12 个 `yypack_*.h` 入口头）+ `yypack/` 15 个 + `standalone/` 3 个 |
-| 实现源文件 | 46 | `libyytools/src/*.cpp`（含内部私有头；`xml_impl.cpp`——pugixml 实现体唯一编译单元） |
+| 实现源文件 | 47 | `libyytools/src/*.cpp`（含内部私有头；`xml_impl.cpp`——pugixml 实现体唯一编译单元；`library_runtime.cpp`——静态资源生命周期协调） |
 | demo | 49 | `demo/demo_*.cpp` |
-| Catch2 单测 | 88 | `catch_test/test_*.cpp`（含 `test_xml` / `test_yypack_xml` / `test_Y*` QtCore 风格批次 8 个） |
+| Catch2 单测 | 89 | `catch_test/test_*.cpp`（含 `test_xml` / `test_yypack_xml` / `test_Y*` QtCore 风格批次 8 个、`test_yy_lifecycle_exit`） |
 | 第三方依赖 | 4 | nlohmann/json v3.11.3（MIT，单头文件）；toml++ v3.4.0（MIT，单头文件）；pugixml v1.16（MIT，一 h 一 cpp，实现体经 `src/xml_impl.cpp` 编入库）；xpack（Apache-2.0，单头文件，已移植改名为 `yypack/`） |
 
 ---
@@ -46,7 +46,7 @@
 | 令牌桶限流 | `YRateLimit.h` | `yy::YTokenBucket`（rate / capacity / tryAcquire / acquire），内部加锁线程安全 | demo_rate_limit | test_rate_limit |
 | 校验和 | `YChecksum.h` | CRC32、CRC16-CCITT-FALSE、CRC16-Modbus、Adler-32；一次性 + 流式 | — | test_checksum |
 | 计时器 | `YStopWatch.h` | RAII 作用域计时 | — | test_stop_watch |
-| 库生命周期 | `YLibraryGuard.h` | `yy::LibraryGuard`：main 栈上构造初始化、析构按序释放（定时器 → 线程池 → 日志刷盘） | demo_small_tools | test_library_guard |
+| 库生命周期 | `YLibraryGuard.h` | `yy::LibraryGuard`：引用计数嵌套、析构按序停机（定时器 → 线程池 → 日志排空与释放）、可重启；`yy::releaseInternalResources(InternalReleaseMode)` 供普通/信号上下文显式释放内部静态资源 | demo_small_tools | test_library_guard / test_yy_lifecycle_exit |
 | 枚举字符串映射 | `YEnumStr.h` | `YY_ENUM_DEFINE(Name, (A,1), (B,2) ...)` 一条宏生成 `enum class` + `EnumTraits` 特化；`enumToString` / `stringToEnum` / `enumFromString` / `enumCount`；未注册值返回 `""` / `nullopt`，纯头文件、多 TU 无 ODR 问题 | demo_enum_str | test_enum_str |
 | 基础设施 | `export.h` / `global_macro.h` / `platform_compat.h` | `YY_API` 导出（静态/动态双分支）、Pimpl / 禁拷贝宏、平台兼容宏与 `NOMINMAX` 兜底 | — | — |
 
@@ -116,7 +116,7 @@
 | 平台标识信息 | `YSysInfo.h` | `yy::YSysInfo`（类 QSysInfo，全静态）：`kernelType/kernelVersion/productType/productVersion/prettyProductName/machineUniqueId/hostName/currentCpuArchitecture/buildAbi` | demo_platform_info | test_sysinfo |
 | 守护进程化 | `YDaemon.h` | `YDaemon::daemonize(DaemonOptions)`：double-fork + setsid + chdir + umask + stdio 重定向 + pidfile | demo_daemon | test_daemon |
 | 子进程 | `YProcess.h` | `yy::YProcess`：start / 管道捕获 stdout+stderr / `waitForFinished(timeout)` / `terminate` / `kill`（**按进程组终止整棵树**）；`setEnvironment` / `clearEnvironment` / `setWorkingDir`（只影响子进程）、`startDetached`（POSIX double-fork / Windows `DETACHED_PROCESS`） | demo_process | test_process |
-| 共享内存 | `YShareMemory.h` | `PosixShareMemory` / `SysvShareMemory` / `AnonymousShareMemory` / `DmaShareMemory`（dma-heap、QNX typed memory）/ `ShmFdTransfer`（SCM_RIGHTS 传 fd） | demo_share_memory | test_yy_share_memory |
+| 共享内存 | `YShareMemory.h` | `YPosixShareMemory` / `YSysvShareMemory` / `YAnonymousShareMemory` / `YDmaShareMemory`（dma-heap、QNX typed memory）/ `YShmFdTransfer`（SCM_RIGHTS 传 fd）；调用者 RAII，析构/显式 `release()` 自清理，不依赖 `CrashExit` | demo_share_memory | test_yy_share_memory |
 | 命名管道 | `YFifo.h` | `CFifoWrite` / `CFifoRead`：**单向** FIFO / Windows 命名管道，读端独立线程 | — | test_fifo |
 | 消息队列 | `YMsgQueue.h` | `yy::MsgQueue`：跨平台带边界报文 IPC；Linux 优先 POSIX mqueue（失败自动回退 SysV）、Android 仅 SysV（内核禁用时 init=false 优雅降级）、QNX 仅 POSIX mqueue、Windows stub；`send/trySend/recv/tryRecv` 阻塞/非阻塞双模式 + `setCapacity`（仅 SysV 后端可调） | — | test_msg_queue |
 
@@ -124,9 +124,9 @@
 
 | 模块 | 头文件 | 核心能力 | demo | 单测 |
 |---|---|---|---|---|
-| 任务线程池 | `YTaskThreadPool.h` | `pushBack/pushFront`、`startRun(n)`、`tryStop/waitStop`、`clearTask`、`getDefaultQueue()` 全局默认池；有界队列 + 5 种饱和策略（`YSaturationPolicy`）、`getStats()` 运行统计、`shutdown/shutdownNow/awaitTermination` 两层关闭语义 | demo_task_thread_pool | test_yy_task_thread_pool |
+| 任务线程池 | `YTaskThreadPool.h` | `pushBack/pushFront`、`startRun(n)`、`tryStop/waitStop`、`clearTask`、`getDefaultQueue()` 全局默认池（运行时持有，停机后拒绝异步入队、可重启）；有界队列 + 5 种饱和策略（`YSaturationPolicy`）、`getStats()` 运行统计、`shutdown/shutdownNow/awaitTermination` 两层关闭语义 | demo_task_thread_pool | test_yy_task_thread_pool |
 | 动态线程池 | `YDynamicThreadPool.h` | `yy::YDynamicThreadPool`：core/max 线程数模型、队列占用超阈值自动扩容、空闲超过 keep_alive 自动缩容回 core、有界队列 + 饱和策略、扩缩容全程任务不丢不重 | — | test_dynamic_thread_pool |
-| 队列定时器 | `YTimer.h` | `yy::YQueueTimer`：单次 / 周期，到期投递线程池；`laterWorkOnce(task, ms)` | demo_timer | test_yy_timer |
+| 队列定时器 | `YTimer.h` | `yy::YQueueTimer`：单次 / 周期，到期投递线程池；`laterWorkOnce(task, ms)`；`stopTimerSystem()` 同步 join；`setDefaultThreadPool(nullptr)` 恢复默认池 | demo_timer | test_yy_timer |
 | 循环任务队列 | `YLoopTaskQueue.h` | `yy::YLoopTaskQueue`：常驻任务单线程轮询、每任务独立最小间隔、动态增删 | demo_loop_task_queue | test_yy_loop_task_queue |
 | 阻塞队列 | `YBlockingQueue.h` | 生产者-消费者阻塞队列（带关闭语义） | — | test_blocking_queue |
 | 消息总线 | `YMessageBus.h` | topic 路由、零拷贝扇出、每订阅串行 FIFO、丢帧背压（DropOldest/Newest）、统计快照、回调可重入 | demo_message_bus | test_yy_message_bus |
@@ -239,6 +239,7 @@
 33. **命名约定：Y 前缀 + 文件名与类同名**（2026-12-23 起生效，拍板 D7）：新公开类一律大写 Y 开头（`YTaskThreadPool`），头文件与类同名（`YTaskThreadPool.h`）；旧名不同步保留 typedef（拍板 D2，当前自用、用户少）。少数遗留类型刻意不加前缀以保持调用方兼容：`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` / `CFifoWrite` / `CFifoRead` / `File` / `LibraryGuard` / `CrashExit`（内部）/ `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` / `DataStream` / `CsvRow` 等函数族与 POD。宏（`YY_PACK_*` / `DEF_*` / `FLG_*` / `YY_ENUM_*`）与命名空间内的自由函数（`yy::fs::*` / `yy::os::*`）不适用此约定。本条即命名裁决。
 34. **YBuffer vs DataStream 分工**（QtCore 风格批次新增）：`YBuffer`（`YBuffer.h`）是**设备层**——对 `YByteArray` 的随机读写视图（seek / atEnd / RAII），不关心编码；`DataStream`（`yypack_data_stream.h`）是**编码层**——往一条字节流连续写读带类型的对象（字节序 / 版本 / 长度前缀防御）。两者可叠加：`DataStream` 的底层容器可以是 `YByteArray`，但各自的生命周期与错误语义独立。
 35. **YChunkedFile**：逻辑路径 `<path>` 对应分块目录 `<path>.chunks/`，对外表现为连续文件；`Sequential` 无索引（序号块）、`Indexed` 用 `index.yyi` 索引（内存 O(1)，适合大文件流式录制）；`Write` 清空重建、`Append` 续写、`ReadOnly` 校验结构；非线程安全、不支持多实例并发读写。
+36. **静态资源生命周期治理（2026-12-31）**：库内不再使用 `static T* p = new T()` 有意泄漏（`CrashExit`、默认池、日志内部对象、pattern 均改为正常所有权/快照）；`CrashExit` 仅管理正常退出外部清理回调且按真实注册顺序执行，异常信号不执行任务表、不释放用户对象，程序员需显式调用 `yy::releaseInternalResources(InternalReleaseMode::SignalHandler)` 后 `_Exit`；`YShareMemory` 各实现按调用者 RAII 自清理，崩溃时命名持久项由业务策略处理；`YTaskThreadPool` 停止后 `pushBack` 返回 `false`/`pushFront` 不入队、`commit` 仍同步执行；`YQueueTimer` 自定义池为非拥有指针，销毁前须 `setDefaultThreadPool(nullptr)`；`LibraryGuard` 按引用计数管理启停，支持嵌套与重启。
 36. **yypack TOML / 成员注册表**：`YY_PACK_TOML` 与 `YY_PACK_JSON` 各自独立 traits，可同时声明互不干扰；TOML 分组/FLAG 同 JSON，无 null（EN 退化为不输出），注释与原始格式会丢失；`YY_PACK_MEMBERS` 仅登记普通成员，派生宏不携带 FLAG/别名/必填/C 组修饰，需要修饰时写完整宏，同族 `_X` 与完整宏二选一。
 
 ---
@@ -273,7 +274,7 @@
 | 日期 | 范围 | 结果 | 报告 |
 |---|---|---|---|
 | 2026-11-26 | P0-1 ~ P1-2 首批模块（语言级/字符串/加密/内存/持久化/文件系统/JSON） | Linux 全量 0 error；12 个新单测通过（4211 断言） | 已并入本文 §五 |
-| 2026-11-27 | Windows / MSVC | 库 + 21 demo + 24 单测全生成，**0 error / 0 warning**，24/24 单测通过 | 《Windows平台MSVC编译测试报告.md》 |
+| 2026-11-27 | Windows / MSVC | 库 + 21 demo + 24 单测全生成，**0 error / 0 warning**，24/24 单测通过 | `backup/docs_archive_20261231/Windows平台MSVC编译测试报告.md` |
 | 2026-12-09 | PC + Android（P1 批次 12 项：AES / mmap / watcher / walk+glob / copyTree / stdPath / mem+disk / CSV / LRU-TTL / 令牌桶 / daemonize / chmod） | 双端 **0 error / 0 warning**，34/34 demo PASS；修复 3 个功能级缺陷（进程超时失效、超时后返回慢、fd 传递失败） | 归档 `backup/docs_archive_20261231/yytools双端编译测试报告.md` |
 | 2026-12-09 | **P0 批次**（T-01 ~ T-05：base64url/base32、HTML/XML/shell 转义、进程判活/进程列表、子进程环境+脱离会话、xxHash/MurmurHash3、枚举↔字符串） | PC：**34/34 单测全绿**（新增 `test_os_proc` / `test_hash_fast` / `test_enum_str`）、**37/37 demo 通过**；Android（arm64-v8a / Android 16 实机）：交叉编译 0 error / 0 warning，**37/37 demo PASS、34 个单测 0 失败**（33 通过 + `test_yy_share_memory` 因无 System V 共享内存按平台跳过）；顺带修复 `test_blocking_queue` mpmc 死锁、`test_encoding` 的 Android iconv 用例、`test_yy_share_memory` 的 Android 平台守卫 | 本文件 §五 |
 | 2026-12-11 | **Qt 风格能力补齐批次**（`YSync.h` 读写锁+信号量、`YDoubleBuffer.h` 双缓冲、`yypack_data_stream.h` 二进制数据流、`YFile.h` 文件对象+文件信息、`YSysInfo.h` 的 `yy::YSysInfo`、`YStreamBuffer.h` 流式生产者/消费者缓冲） | PC（GCC 13.3）：库 **0 error / 0 warning**，**6 个新单测全绿**（38 + 522 + 68 + 93 + 1076 + 15 = 1812 断言）、**6 个新 demo 全部 PASS**；**全量回归：40/40 单测通过、42/42 demo 通过**（含全部既有模块，无回归）。顺带为 `fs::file` 补 `position()` / `flush()`；修正 `YFileInfo::completeSuffix` 的多级后缀取点规则（改为第一个点） | 本文件 §五 |
@@ -290,6 +291,7 @@
 | 2026-12-23 | **QtCore 风格批次**（拍板 D3/D4/D5：新增 `YThread.h` 线程封装（优先级/线程名/CPU 亲和/统一线程 ID）、`YEndian.h` 字节序（自 yynet `endian.h` 迁入）、`YByteArray.h` + `YSharedDataPointer.h`（COW 隐式共享）、`YBuffer.h` 内存 IO 设备、`YGeometry.h`（YPoint/YSize/YRect/YLine）、`YDateTime.h` 分量类（YDate/YTime/YDateTime）、`YLibrary.h` 动态库加载；`YString` 自研字符串类仅接口预留未实现（拍板 D4）） | PC（GCC 13.3）：库全量构建 0 error / 0 warning；新增 8 个单测 `test_YThread` / `test_YEndian` / `test_YByteArray` / `test_YSharedDataPointer` / `test_YBuffer` / `test_YGeometry` / `test_YDateTime` / `test_YLibrary` 全绿 | 本文件 §五 |
 | 2026-12-23 | **命名统一批次**（拍板 D7 一次性硬改：全库公开类统一 Y 前缀、文件名与类同名，59 个头文件 + 36 个源文件重命名（另有 11 个 QtCore 批次新头直接以 Y 名新增）（`cmd_line.h` → `YCmdLine.h` 等）；少数遗留类型不加前缀保持兼容（`TripleBuffer` / `DoubleBuffer` / `StreamBuffer` / `SpscRingBuffer` / `MsgQueue` / `CFifoWrite` / `File` / `LibraryGuard` / `CrashExit` / `Frame` / `ThreadPoolConfig` / `ThreadPoolStats` / `DataStream`）；不同步保留旧名 typedef（拍板 D2）） | PC（GCC 13.3）：**全量回归通过**（库 0 error / 0 warning，82/82 单测全绿，49 demo 编译通过）；Android（NDK arm64-v8a）/ QNX 7.1 aarch64 交叉编译通过；本文件与《待实现》《README.md》中的旧文件名/旧类名已同步改写 | 本文件 §五 |
 | 2026-12-31 | **工作区批次**（日志模块全量重写：`yyInfo() <<` 流式、分发表/秒级时间缓存/环形异步队列、原生落盘去 `std::filesystem`、分片缺陷修复；新增 `YChunkedFile.h/.cpp`；yypack 新增 `YY_PACK_TOML` 与 `YY_PACK_MEMBERS`/`_X` 派生宏；新增单测 `test_yy_debug_stream` / `test_yy_savelog_behavior` / `test_chunked_file` / `test_yypack_toml` / `test_yypack_members` 与 demo `demo_log_stream` / `demo_chunked_file`） | 已落地（当前工作区未提交）；提交前按 `scripts/test.sh` 做 PC 全量回归，并按需补 Android/QNX 交叉编译 | 本文件 §五 |
+| 2026-12-31 | **静态资源生命周期治理**（移除 `CrashExit`/默认池/日志内部对象/pattern 的有意泄漏；新增内部 `library_runtime.h/.cpp`、公开 `yy::releaseInternalResources(InternalReleaseMode)`、可停止 join 的 `AsyncQueue`、引用计数 `LibraryGuard`、同步 join 定时器与可信注册顺序；新增 `test_yy_lifecycle_exit` 与子进程 helper，增强 Guard/Timer/ThreadPool 用例；同步 README 中英文与头文件注释） | PC（GCC 13.3）：普通 Release **89/89 通过**（新增 6 用例 / 211 断言）；静态库与共享库 ASan+LSan 各 **88/88 通过且零泄漏**（排除未改动的 `test_YByteArray` 测试自身 5 字节缓冲区 `strcpy` 6 字节越界，ASan 报 heap-buffer-overflow）；`YY_LOG_NO_FILE_SAVE=ON` 库构建通过。Android NDK r27d arm64-v8a：全量库+测试交叉编译通过。QNX 7.1 aarch64：库及本次生命周期相关目标交叉编译通过（全量测试构建被既有 `YDtoa.h` 浮点 `std::to_chars` 删除重载阻塞）。Windows MinGW i686：本次修改的 5 个库源文件目标编译通过（全库被既有 `YBacktrace.cpp` 与 `dbghelp.h` 的 `WINBOOL` 声明冲突阻塞）。Windows/Android/QNX 均为交叉编译，未做实机运行 | 本文件 §五；归档 `backup/docs_archive_20261231/静态资源生命周期修复方案.md` §十一 |
 
 > 注（2026-12-21 复核）：上表「Qt 风格能力补齐批次」那行记的"42/42 demo"与当时仓库实际
 > 可执行目标数不一致（另有 `serialize_demo.cpp` 等非 `demo_*.cpp` 命名目标）；

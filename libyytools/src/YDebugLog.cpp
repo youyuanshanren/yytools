@@ -37,11 +37,12 @@
 #include <exception>
 #include <mutex>
 #include <thread>
+#include <memory>
 #include <utility>
 #include <vector>
 
-#include "crash_exit.h"
 #include "debug_log_save.h"
+#include "library_runtime.h"
 
 #include "yy/YString.h"
 #include "yy/platform_compat.h"
@@ -67,10 +68,6 @@
 #define BOLDWHITE   "\033[1m\033[37m"
 
 namespace yy {
-
-#ifndef YY_LOG_NO_FILE_SAVE
-extern LogSaveCtrl& g_ctrl;
-#endif
 
 namespace {
 
@@ -111,7 +108,7 @@ using WriterFn = void ( * )( const RecordView&,
 using SubmitFn = void ( * )( const RecordView& );
 
 //==========================================================================
-// 全局状态（函数内静态 + 有意泄漏，避免静态析构期打日志崩溃）
+// 轻量无析构全局配置与日志运行时状态入口（对象生命周期由 Runtime 槽位持有）
 //==========================================================================
 
 struct EnabledTable
@@ -130,38 +127,44 @@ struct EnabledTable
 
 EnabledTable& enabledTable()
 {
-    static EnabledTable* t = new EnabledTable();
-    return *t;
+    // 值对象正常静态持有，不再堆分配后有意泄漏。
+    static EnabledTable t;
+    return t;
 }
 
 std::atomic<uint8_t> g_level { Level_All };
 std::atomic<uint8_t> g_outtype { Out_Console };
-// 不可变回调对象指针：通过 atomic_load/atomic_store 并发读写，
-// 替换时旧回调对象由已拷贝的 shared_ptr 延长生命周期
-std::shared_ptr<const UserMessageHandler> g_handle;
 std::atomic<FormatFn> g_format_fn { nullptr };
 std::atomic<WriterFn> g_write_fn { nullptr };
 std::atomic<SubmitFn> g_submit_fn { nullptr };
-std::atomic<const struct PatternData*> g_pattern { nullptr };
 std::atomic<bool> g_unknownPlaceholderWarned { false };
 
-// 供 CrashExit 注册/注销使用的稳定句柄地址
-char g_outtypeToken = 0;
-
-// 异步队列指针（全局唯一，惰性创建，永不销毁）
 class AsyncQueue;
-std::atomic<AsyncQueue*> g_async_queue { nullptr };
-std::atomic<bool> g_exitFlushRegistered { false };
+struct PatternData;
+
+struct LogRuntimeState
+{
+    std::shared_ptr<const std::string> category {
+        std::make_shared<const std::string>( YString::getSelfProcessName() )
+    };
+    std::shared_ptr<const UserMessageHandler> handle;
+    std::shared_ptr<const PatternData> pattern;
+#ifndef YY_LOG_NO_FILE_SAVE
+    std::shared_ptr<LogSaveCtrl> log_save;
+#endif
+    std::shared_ptr<AsyncQueue> async_queue;
+    std::mutex create_mutex;
+    std::atomic<bool> stopping { false };
+
+    void shutdown();
+};
+
+std::shared_ptr<LogRuntimeState> logState( bool create );
+std::shared_ptr<AsyncQueue> asyncQueue( bool create );
 
 //==========================================================================
 // 工具函数
 //==========================================================================
-
-std::string& getCategory()
-{
-    static std::string* s = new std::string( YString::getSelfProcessName() );
-    return *s;
-}
 
 inline int64_t getTid()
 {
@@ -404,7 +407,14 @@ void formatDefault( const RecordView& r,
     line.push_back( ']' );
     // [类别]
     line.push_back( '[' );
-    line.append( getCategory() );
+    if ( auto st = logState( detail::runtimeLogAllowed() ) )
+    {
+        auto category = std::atomic_load( &st->category );
+        if ( category )
+        {
+            line.append( *category );
+        }
+    }
     line.push_back( ']' );
     // [模块]
     line.push_back( '[' );
@@ -544,7 +554,9 @@ void formatPattern( const RecordView& r,
     ranges.clear();
     s.openStack.clear();
 
-    const PatternData* data = g_pattern.load( std::memory_order_acquire );
+    auto st   = logState( false );
+    auto data = st ? std::atomic_load( &st->pattern )
+                   : std::shared_ptr<const PatternData> {};
     if ( data == nullptr )
     {
         formatDefault( r, line, ranges );
@@ -730,10 +742,17 @@ void writeConsoleLine( const RecordView& r,
     }
 }
 
+#ifndef YY_LOG_NO_FILE_SAVE
+std::shared_ptr<LogSaveCtrl> fileSaveCtrl( bool create );
+#endif
+
 void writeFileLine( const std::string& line )
 {
 #ifndef YY_LOG_NO_FILE_SAVE
-    g_ctrl.saveMessage( line.data(), line.size() );
+    if ( auto ctrl = fileSaveCtrl( true ) )
+    {
+        ctrl->saveMessage( line.data(), line.size() );
+    }
 #else
     (void)line;
 #endif
@@ -741,7 +760,10 @@ void writeFileLine( const std::string& line )
 
 void writeUserCallback( const RecordView& r )
 {
-    auto holder = std::atomic_load( &g_handle );
+    auto st = logState( false );
+    auto holder =
+        st ? std::atomic_load( &st->handle )
+           : std::shared_ptr<const UserMessageHandler> {};
     if ( !holder || !( *holder ) )
     {
         return;
@@ -927,19 +949,19 @@ public:
         , batch_( std::min( capacity_, kAsyncBatchSize ) )
     {
         worker_ = std::thread( [ this ]() { workerLoop(); } );
-        worker_.detach();
-        workerThreadId_.store( workerIdGuess(), std::memory_order_release );
     }
 
-    ~AsyncQueue() = default;
+    ~AsyncQueue() { stopAndJoin(); }
 
-    void push( const RecordView& v )
+    bool push( const RecordView& v )
     {
         std::unique_lock<std::mutex> lk( mutex_ );
-        while ( count_ >= capacity_ )
+        cv_space_.wait( lk, [ this ]() {
+            return count_ < capacity_ || stopping_;
+        } );
+        if ( stopping_ )
         {
-            // 默认 Block 策略：背压等待空槽
-            cv_space_.wait( lk, [ this ]() { return count_ < capacity_; } );
+            return false;
         }
 
         QueueSlot& slot = slots_[ tail_ ];
@@ -956,6 +978,7 @@ public:
         ++count_;
         lk.unlock();
         cv_not_empty_.notify_one();
+        return true;
     }
 
     void flush()
@@ -965,19 +988,42 @@ public:
             return;
         }
         std::unique_lock<std::mutex> lk( mutex_ );
-        cv_done_.wait( lk, [ this ]() { return count_ == 0 && !processing_; } );
+        cv_done_.wait( lk, [ this ]() {
+            return ( count_ == 0 && !processing_ ) || stopping_;
+        } );
+    }
+
+    bool stopAndJoin()
+    {
+        {
+            std::lock_guard<std::mutex> lk( mutex_ );
+            stopping_ = true;
+        }
+        cv_not_empty_.notify_all();
+        cv_space_.notify_all();
+        cv_done_.notify_all();
+
+        std::lock_guard<std::mutex> joinLk( join_mutex_ );
+        if ( !worker_.joinable() )
+        {
+            return true;
+        }
+        if ( isWorkerThread() )
+        {
+            // 日志工作线程不能 join 自身；后续普通停机线程负责最终 join。
+            return false;
+        }
+        worker_.join();
+        return true;
     }
 
     bool isWorkerThread() const
     {
-        return workerThreadId_.load( std::memory_order_acquire )
-                   == yy::compat::currentThreadId()
-               && workerThreadId_.load( std::memory_order_acquire ) != 0;
+        const auto id = workerThreadId_.load( std::memory_order_acquire );
+        return id != 0 && id == yy::compat::currentThreadId();
     }
 
 private:
-    static int64_t workerIdGuess() { return 0; }
-
     void workerLoop()
     {
         workerThreadId_.store( yy::compat::currentThreadId(),
@@ -987,17 +1033,27 @@ private:
             size_t n = 0;
             {
                 std::unique_lock<std::mutex> lk( mutex_ );
-                cv_not_empty_.wait( lk, [ this ]() { return count_ > 0; } );
+                cv_not_empty_.wait( lk, [ this ]() {
+                    return count_ > 0 || stopping_;
+                } );
+                if ( count_ == 0 && stopping_ )
+                {
+                    processing_ = false;
+                    lk.unlock();
+                    cv_space_.notify_all();
+                    cv_done_.notify_all();
+                    break;
+                }
                 processing_ = true;
                 while ( count_ > 0 && n < batch_.size() )
                 {
-                    QueueSlot& slot        = slots_[ head_ ];
-                    batch_[ n ].level      = slot.level;
-                    batch_[ n ].model      = slot.model;
-                    batch_[ n ].file       = slot.file;
-                    batch_[ n ].func       = slot.func;
-                    batch_[ n ].line       = slot.line;
-                    batch_[ n ].tid        = slot.tid;
+                    QueueSlot& slot   = slots_[ head_ ];
+                    batch_[ n ].level = slot.level;
+                    batch_[ n ].model = slot.model;
+                    batch_[ n ].file  = slot.file;
+                    batch_[ n ].func  = slot.func;
+                    batch_[ n ].line  = slot.line;
+                    batch_[ n ].tid   = slot.tid;
                     batch_[ n ].time_point = slot.time_point;
                     batch_[ n ].text.swap( slot.text );
                     head_ = ( head_ + 1 ) % capacity_;
@@ -1028,6 +1084,7 @@ private:
             }
             cv_done_.notify_all();
         }
+        workerThreadId_.store( 0, std::memory_order_release );
     }
 
     size_t capacity_ { 0 };
@@ -1037,7 +1094,9 @@ private:
     size_t tail_ { 0 };
     size_t count_ { 0 };
     bool processing_ { false };
+    bool stopping_ { false };
     std::mutex mutex_;
+    std::mutex join_mutex_;
     std::condition_variable cv_not_empty_;
     std::condition_variable cv_space_;
     std::condition_variable cv_done_;
@@ -1045,54 +1104,105 @@ private:
     mutable std::atomic<int64_t> workerThreadId_ { 0 };
 };
 
-void onProcessExit()
+std::shared_ptr<LogRuntimeState> logState( bool create )
 {
-    AsyncQueue* q = g_async_queue.load( std::memory_order_acquire );
-    if ( q != nullptr )
+    std::lock_guard<std::mutex> lock( detail::runtimeResourceMutex() );
+    auto& slot = detail::runtimeLogSlot();
+    if ( !slot )
     {
-        q->flush();
+        if ( !create || !detail::runtimeLogAllowed() )
+        {
+            return nullptr;
+        }
+        slot = std::make_shared<LogRuntimeState>();
     }
+    return std::static_pointer_cast<LogRuntimeState>( slot );
+}
+
+std::shared_ptr<AsyncQueue> asyncQueue( bool create )
+{
+    auto st = logState( create );
+    if ( !st )
+    {
+        return nullptr;
+    }
+    auto q = std::atomic_load( &st->async_queue );
+    if ( q || !create )
+    {
+        return q;
+    }
+
+    std::lock_guard<std::mutex> lk( st->create_mutex );
+    if ( st->stopping.load( std::memory_order_acquire )
+         || !detail::runtimeLogAllowed() )
+    {
+        return std::atomic_load( &st->async_queue );
+    }
+    q = std::atomic_load( &st->async_queue );
+    if ( !q )
+    {
+        q = std::make_shared<AsyncQueue>( kAsyncQueueCapacity );
+        std::atomic_store( &st->async_queue, q );
+    }
+    return q;
+}
+
 #ifndef YY_LOG_NO_FILE_SAVE
-    g_ctrl.flush();
+std::shared_ptr<LogSaveCtrl> fileSaveCtrl( bool create )
+{
+    auto st = logState( create );
+    if ( !st )
+    {
+        return nullptr;
+    }
+    auto ctrl = std::atomic_load( &st->log_save );
+    if ( ctrl || !create )
+    {
+        return ctrl;
+    }
+
+    std::lock_guard<std::mutex> lk( st->create_mutex );
+    if ( st->stopping.load( std::memory_order_acquire )
+         || !detail::runtimeLogAllowed() )
+    {
+        return nullptr;
+    }
+    ctrl = std::atomic_load( &st->log_save );
+    if ( !ctrl )
+    {
+        ctrl = std::make_shared<LogSaveCtrl>();
+        std::atomic_store( &st->log_save, ctrl );
+    }
+    return ctrl;
+}
 #endif
-}
 
-void registerExitFlushOnce()
+void LogRuntimeState::shutdown()
 {
-    if ( !g_exitFlushRegistered.exchange( true, std::memory_order_acq_rel ) )
+    bool expected = false;
+    if ( !stopping.compare_exchange_strong( expected, true ) )
     {
-        std::atexit( &onProcessExit );
+        return;
     }
-}
-
-std::mutex* queueInitMutex()
-{
-    static std::mutex* m = new std::mutex();
-    return m;
-}
-
-AsyncQueue& asyncQueue()
-{
-    AsyncQueue* q = g_async_queue.load( std::memory_order_acquire );
-    if ( q != nullptr )
+    if ( auto q = std::atomic_load( &async_queue ) )
     {
-        return *q;
+        q->stopAndJoin();
     }
-    std::lock_guard<std::mutex> lk( *queueInitMutex() );
-    q = g_async_queue.load( std::memory_order_acquire );
-    if ( q == nullptr )
+    std::atomic_store( &async_queue, std::shared_ptr<AsyncQueue> {} );
+#ifndef YY_LOG_NO_FILE_SAVE
+    if ( auto ctrl = std::atomic_load( &log_save ) )
     {
-        registerExitFlushOnce();
-        q = new AsyncQueue( kAsyncQueueCapacity );
-        g_async_queue.store( q, std::memory_order_release );
+        ctrl->flush();
     }
-    return *q;
+    std::atomic_store( &log_save, std::shared_ptr<LogSaveCtrl> {} );
+#endif
+    std::atomic_store( &handle, std::shared_ptr<const UserMessageHandler> {} );
+    std::atomic_store( &pattern, std::shared_ptr<const PatternData> {} );
 }
 
 void flushAsyncQueue()
 {
-    AsyncQueue* q = g_async_queue.load( std::memory_order_acquire );
-    if ( q != nullptr )
+    if ( auto q = asyncQueue( false ) )
     {
         q->flush();
     }
@@ -1100,14 +1210,16 @@ void flushAsyncQueue()
 
 void submitAsync( const RecordView& v )
 {
-    // 后台线程自身再次打日志（如用户回调内）时直接同步处理，避免满队列自锁
-    AsyncQueue* q = g_async_queue.load( std::memory_order_acquire );
-    if ( q != nullptr && q->isWorkerThread() )
+    if ( auto q = asyncQueue( true ) )
     {
-        processRecord( v );
-        return;
+        // 后台线程自身再次打日志（如用户回调内）时直接同步处理，避免满队列自锁。
+        if ( q->isWorkerThread() )
+        {
+            processRecord( v );
+            return;
+        }
+        q->push( v );
     }
-    asyncQueue().push( v );
 }
 
 // 同步提交：直接在当前线程处理
@@ -1124,6 +1236,19 @@ void commitRecord( const RecordView& v )
 {
     if ( !YMessageLoggerCtrl::isEnabled( v.level ) )
     {
+        return;
+    }
+    if ( !detail::runtimeLogAllowed() )
+    {
+        // 正常停机后的晚到错误日志：只写 stderr，不触碰已释放队列/文件状态。
+        if ( v.level >= Level_Fatal && v.level <= Level_Error )
+        {
+            if ( v.text != nullptr && v.text_len > 0 )
+            {
+                std::fwrite( v.text, 1, v.text_len, stderr );
+            }
+            std::fputc( '\n', stderr );
+        }
         return;
     }
     try
@@ -1146,6 +1271,55 @@ TimePoint nowTimePoint()
 }
 
 }  // namespace
+
+namespace detail {
+
+void shutdownLogSystemServices()
+{
+    std::shared_ptr<LogRuntimeState> state;
+    {
+        std::lock_guard<std::mutex> lock( runtimeResourceMutex() );
+        state = std::static_pointer_cast<LogRuntimeState>( runtimeLogSlot() );
+    }
+    if ( !state )
+    {
+        runtimeSetLogAllowed( false );
+        return;
+    }
+
+    // 保持槽位和 log_allowed 可用（若此前未被信号模式关闭），让 worker 排空已有记录时仍能读到
+    // category/pattern/handle/log_save；外部新投递会被 state->stopping 拦截。
+    state->shutdown();
+    runtimeSetLogAllowed( false );
+
+    {
+        std::lock_guard<std::mutex> lock( runtimeResourceMutex() );
+        if ( runtimeLogSlot() == state )
+        {
+            runtimeLogSlot().reset();
+        }
+    }
+}
+
+bool isInternalLogWorkerThread() noexcept
+{
+    try
+    {
+        auto state = logState( false );
+        if ( !state )
+        {
+            return false;
+        }
+        auto q = std::atomic_load( &state->async_queue );
+        return q && q->isWorkerThread();
+    }
+    catch ( ... )
+    {
+        return false;
+    }
+}
+
+}  // namespace detail
 
 //==========================================================================
 // YDebug 实现
@@ -1544,45 +1718,36 @@ YDebug YMessageLogger::noDebug() const
 
 void YMessageLoggerCtrl::setOutType( OutType type )
 {
+    // 输出类型只切换写函数指针；文件刷盘由日志自身的运行时停机负责，
+    // 不再向 CrashExit 注册临时 yyFatal 任务。
     g_outtype.store( static_cast<uint8_t>( type ), std::memory_order_release );
     g_write_fn.store( selectWriter( type ), std::memory_order_release );
-
-    if ( ( type & Out_File ) != 0 )
-    {
-        auto log_exit = []( int32_t id )
-        { yyFatal( "get signal %d, eixt!", id ); };
-        CrashExit::getCrashExit().regeditSigalWork( &g_outtypeToken,
-                                                    std::move( log_exit ) );
-    }
-    else
+    if ( ( type & Out_File ) == 0 )
     {
         flush();
-        CrashExit::getCrashExit().removeSigaWork( &g_outtypeToken );
     }
 }
 
 bool YMessageLoggerCtrl::setPattern( const std::string& pattern )
 {
-    if ( pattern.empty() )
+    std::shared_ptr<const PatternData> next;
+    if ( !pattern.empty() )
     {
-        g_pattern.store( nullptr, std::memory_order_release );
-        g_format_fn.store( &formatDefault, std::memory_order_release );
-        return true;
+        std::vector<PatternFragment> frags = compilePattern( pattern );
+        if ( !frags.empty() )
+        {
+            auto data     = std::make_shared<PatternData>();
+            data->frags   = std::move( frags );
+            next          = std::move( data );
+        }
     }
 
-    std::vector<PatternFragment> frags = compilePattern( pattern );
-    if ( frags.empty() )
+    if ( auto st = logState( true ) )
     {
-        g_pattern.store( nullptr, std::memory_order_release );
-        g_format_fn.store( &formatDefault, std::memory_order_release );
-        return true;
+        std::atomic_store( &st->pattern, next );
     }
-
-    // pattern 编译产物有意泄漏：热路径无锁读取，setPattern 极少调用
-    PatternData* data = new PatternData();
-    data->frags       = std::move( frags );
-    g_pattern.store( data, std::memory_order_release );
-    g_format_fn.store( &formatPattern, std::memory_order_release );
+    g_format_fn.store( next ? &formatPattern : &formatDefault,
+                       std::memory_order_release );
     return true;
 }
 
@@ -1590,7 +1755,12 @@ void YMessageLoggerCtrl::setGlobalCategory( const char* category )
 {
     if ( category != nullptr && std::strlen( category ) > 1 )
     {
-        getCategory() = category;
+        if ( auto st = logState( true ) )
+        {
+            std::shared_ptr<const std::string> next =
+                std::make_shared<const std::string>( category );
+            std::atomic_store( &st->category, next );
+        }
     }
 }
 
@@ -1619,8 +1789,11 @@ bool YMessageLoggerCtrl::isEnabled( uint32_t level ) noexcept
 void YMessageLoggerCtrl::setMsgLogCfg( MsgLogCfg& cfg )
 {
 #ifndef YY_LOG_NO_FILE_SAVE
-    g_ctrl.setLogCfg( cfg );
-    g_ctrl.init();
+    if ( auto ctrl = fileSaveCtrl( true ) )
+    {
+        ctrl->setLogCfg( cfg );
+        ctrl->init();
+    }
 #else
     (void)cfg;
 #endif
@@ -1630,14 +1803,21 @@ void YMessageLoggerCtrl::flush()
 {
     flushAsyncQueue();
 #ifndef YY_LOG_NO_FILE_SAVE
-    g_ctrl.flush();
+    if ( auto ctrl = fileSaveCtrl( false ) )
+    {
+        ctrl->flush();
+    }
 #endif
 }
 
 std::string YMessageLoggerCtrl::getLastFileLogError()
 {
 #ifndef YY_LOG_NO_FILE_SAVE
-    return g_ctrl.getLastError();
+    if ( auto ctrl = fileSaveCtrl( false ) )
+    {
+        return ctrl->getLastError();
+    }
+    return std::string();
 #else
     return std::string();
 #endif
@@ -1656,7 +1836,10 @@ void YMessageLoggerCtrl::setUserMessageHandler( UserMessageHandler handle )
     {
         next = std::make_shared<const UserMessageHandler>( std::move( handle ) );
     }
-    std::atomic_store( &g_handle, std::move( next ) );
+    if ( auto st = logState( true ) )
+    {
+        std::atomic_store( &st->handle, std::move( next ) );
+    }
 }
 
 // 进程启动即建立默认函数指针配置（仅静态基础配置，不创建线程/文件）
@@ -1674,18 +1857,5 @@ struct StaticInitializer
 
 StaticInitializer g_staticInitializer;
 }  // namespace
-
-//==========================================================================
-// LogSaveCtrl 全局实例（保留 YY_LOG_NO_FILE_SAVE 裁剪语义）
-//==========================================================================
-#ifndef YY_LOG_NO_FILE_SAVE
-LogSaveCtrl& getLogSaveCtrl()
-{
-    static LogSaveCtrl* ctrl = new LogSaveCtrl();
-    return *ctrl;
-}
-
-LogSaveCtrl& g_ctrl = getLogSaveCtrl();
-#endif
 
 }  // namespace yy

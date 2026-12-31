@@ -155,7 +155,7 @@ void strandDeliver( SubBase& sub,
         return;
     }
     st->inflight.fetch_add( 1, std::memory_order_relaxed );
-    st->pool.pushBack(
+    const bool submitted = st->pool.pushBack(
         [ self, st ]()
         {
             try
@@ -169,6 +169,12 @@ void strandDeliver( SubBase& sub,
             }
             st->inflight.fetch_sub( 1, std::memory_order_relaxed );
         } );
+    if ( !submitted )
+    {
+        st->inflight.fetch_sub( 1, std::memory_order_relaxed );
+        std::lock_guard<std::mutex> slk( sub.strand_mutex );
+        sub.scheduled = false;
+    }
 }
 
 bool strandNext( SubBase& sub, YSample& s )

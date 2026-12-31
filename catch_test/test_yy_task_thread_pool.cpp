@@ -484,3 +484,21 @@ TEST_CASE( "case 11: 停止后 commit 同步执行（旧行为回归）" )
     CHECK( stats.tasks_completed == 1 );  // 同步执行也计数
     pool.waitStop();
 }
+
+TEST_CASE( "stopped pool rejects async push and can restart" )
+{
+    YTaskThreadPool pool( 1 );
+    pool.waitStop();
+
+    CHECK( !pool.pushBack( []() {} ) );
+    pool.pushFront( []() {} );
+    CHECK( pool.getTaskNum() == 0 );
+
+    auto syncFuture = pool.commit( []() { return 42; } );
+    CHECK( syncFuture.get() == 42 );
+
+    pool.startRun( 1 );
+    CHECK_FALSE( pool.isStop() );
+    CHECK( pool.pushBack( []() {} ) );
+    pool.waitStop();
+}

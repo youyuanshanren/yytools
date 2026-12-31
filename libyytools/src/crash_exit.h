@@ -33,8 +33,9 @@
  ************************************************************************/
 #pragma once
 #include <functional>
-#include <map>
 #include <mutex>
+#include <utility>
+#include <vector>
 
 #if defined( _WIN32 )
 // SEH 回调需 EXCEPTION_POINTERS / LONG WINAPI
@@ -46,30 +47,27 @@
 using ExitTask = std::function<void( int32_t )>;
 
 namespace yy {
+namespace detail {
+struct CoreObjects;
+}
+
 class CrashExit
 {
     DELETE_COPY_MOVE( CrashExit )
 
 public:
     /************************************************************************
-     * @brief   获取 Crash Exit
+     * @brief   获取 CrashExit 回调表实例
      * @return  CrashExit&
      * **********************************************************************
-     * @remarks  注意：有意泄漏（永不销毁）。atexit(normalExit) 回调在构造
-        函数内注册，即先于本函数局部静态对象的析构函数注册。退出时
-        析构函数会先运行并销毁 _listTask，随后 normalExit 将使用已
-        销毁的对象（双重释放）。保持泄漏可使其一直存活。
+     * @remarks 由库内核心静态对象普通持有，正常退出协调器先于其析构执行。
      ************************************************************************/
-    static CrashExit& getCrashExit()
-    {
-        static CrashExit* crash = new CrashExit();
-        return *crash;
-    }
+    static CrashExit& getCrashExit();
 
     /************************************************************************
-     * @brief   regedit Sigal Work
-     * @param   handle
-     * @param   task
+     * @brief   注册正常退出时的外部资源清理回调（不在异常信号中执行）
+     * @param   handle 稳定句柄（重复 handle 忽略）
+     * @param   task 回调函数
      * **********************************************************************
      * @remarks
      ************************************************************************/
@@ -118,7 +116,15 @@ protected:
     CrashExit();
 
 private:
-    std::map<void*, ExitTask> _listTask;
+    friend struct detail::CoreObjects;
+
+    using SignalHandlerFn = void ( * )( int );
+    std::vector<std::pair<void*, ExitTask>> _listTask;
     std::mutex _mutex;
+    std::vector<std::pair<int, SignalHandlerFn>> _previousSignals;
+#if defined( _WIN32 )
+    LPTOP_LEVEL_EXCEPTION_FILTER _previousFilter = nullptr;
+    bool _filterRegistered = false;
+#endif
 };
 }  // namespace yy

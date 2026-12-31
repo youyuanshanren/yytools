@@ -9,12 +9,15 @@
  * @date    2026-12-21
  * **********************************************************************
  * @remarks
- * 覆盖 yy/YLibraryGuard.h：栈上构造/析构不崩溃、两个 LibraryGuard
- * 先后构造析构（shutdown 幂等）、作用域嵌套。本测试只验证「正常 +
- * 边界不崩溃」，不校验内部资源状态。
+ * 覆盖 yy/YLibraryGuard.h：引用计数嵌套、顺序重启、停机后默认池拒绝入队。
  ************************************************************************/
 
 #include "yy/YLibraryGuard.h"
+#include "yy/YTaskThreadPool.h"
+
+#include <atomic>
+#include <chrono>
+#include <thread>
 
 #include "catch.hpp"
 
@@ -28,33 +31,63 @@ TEST_CASE( "library guard construct and destruct on stack" )
     // 出作用域析构
 }
 
-TEST_CASE( "library guard sequential instances are idempotent" )
+namespace {
+
+bool runOnePoolTask()
+{
+    auto& pool = YTaskThreadPool::getDefaultQueue();
+    std::atomic<int> done { 0 };
+    if ( !pool.pushBack( [ &done ]() { done.store( 1 ); } ) )
+    {
+        return false;
+    }
+    for ( int i = 0; i < 200 && done.load() == 0; ++i )
+    {
+        std::this_thread::sleep_for( std::chrono::milliseconds( 5 ) );
+    }
+    return done.load() == 1;
+}
+
+}  // namespace
+
+TEST_CASE( "library guard sequential instances restart services" )
 {
     {
         LibraryGuard first;
+        CHECK( runOnePoolTask() );
     }
-    // 第一个实例析构（shutdown）后，第二个实例再次 init + shutdown
+    CHECK( YTaskThreadPool::getDefaultQueue().isStop() );
     {
         LibraryGuard second;
+        CHECK( runOnePoolTask() );
     }
-    SUCCEED( "sequential init and shutdown without crash" );
 }
 
-TEST_CASE( "library guard nested scopes" )
+TEST_CASE( "library guard nested scopes keep outer services alive" )
 {
     LibraryGuard outer;
     {
         LibraryGuard inner;
-        // 内层析构先于外层
+        CHECK( runOnePoolTask() );
     }
-    // 外层析构在后，幂等 shutdown 不崩溃
-    SUCCEED( "nested scopes destruct in order" );
+    CHECK_FALSE( YTaskThreadPool::getDefaultQueue().isStop() );
+    CHECK( runOnePoolTask() );
 }
 
 TEST_CASE( "library guard destructs in reverse construction order" )
 {
-    LibraryGuard a;
-    LibraryGuard b;
-    LibraryGuard c;
-    // a b c 逆序析构
+    auto& pool = YTaskThreadPool::getDefaultQueue();
+    {
+        LibraryGuard a;
+        {
+            LibraryGuard b;
+            LibraryGuard c;
+        }
+        CHECK_FALSE( pool.isStop() );
+        CHECK( runOnePoolTask() );
+    }
+    CHECK( pool.isStop() );
+    CHECK_FALSE( pool.pushBack( []() {} ) );
+    pool.pushFront( []() {} );
+    CHECK( pool.getTaskNum() == 0 );
 }
